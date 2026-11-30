@@ -159,117 +159,9 @@ export function RuleBlockCard({
         )}
       </div>
 
-      {/* Section + Action Fields — side by side on desktop */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Section picker */}
-        <div>
-          <FieldLabel>Section</FieldLabel>
-          {availableSections.length > 0 ? (
-            <select
-              value={block.selectedSectionCode}
-              onChange={(e) => handleSectionChange(e.target.value)}
-              className={surfaceSelectClassName}
-            >
-              <option value="">-- Select a section --</option>
-              {availableSections.map((sec, idx) => (
-                <option key={`${sec.code}-${idx}`} value={sec.code}>
-                  {sec.label}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <p className="text-xs text-slate-500 italic">No unused sections available.</p>
-          )}
-        </div>
-
-        {/* Action Fields */}
-        <div>
-          <FieldLabel>Action Fields ({block.actionApiNames.length} selected)</FieldLabel>
-          <MultiCheckSelect
-            options={actionOptions}
-            values={block.actionApiNames}
-            onChange={(vals) => onChange({ actionApiNames: vals })}
-            listLabel="Section Fields"
-            placeholder="Select action fields..."
-            searchPlaceholder="Search fields..."
-            disabled={actionOptions.length === 0}
-          />
-        </div>
-      </div>
-
-      {/* Timescale / Severity / Missing Data */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div>
-          <FieldLabel>Default Timescale</FieldLabel>
-          <select
-            value={block.defaultTimescale}
-            onChange={(e) => onChange({ defaultTimescale: e.target.value })}
-            className={surfaceSelectClassName}
-          >
-            {TIMESCALE_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <FieldLabel>Default Severity</FieldLabel>
-          <select
-            value={block.defaultSeverity}
-            onChange={(e) => onChange({ defaultSeverity: e.target.value })}
-            className={surfaceSelectClassName}
-          >
-            {SEVERITY_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <FieldLabel>Missing Data Behavior</FieldLabel>
-          <select
-            value={block.missingDataBehavior}
-            onChange={(e) => onChange({ missingDataBehavior: e.target.value })}
-            className={surfaceSelectClassName}
-          >
-            {MISSING_DATA_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Category + Ignore Values */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div>
-          <FieldLabel>Default Category</FieldLabel>
-          <input
-            type="text"
-            value={block.defaultCategory}
-            onChange={(e) => onChange({ defaultCategory: e.target.value })}
-            className={surfaceInputClassName}
-          />
-        </div>
-
-        <div>
-          <FieldLabel>Ignore Values (comma-separated)</FieldLabel>
-          <input
-            type="text"
-            value={block.ignoreValuesText}
-            onChange={(e) => onChange({ ignoreValuesText: e.target.value })}
-            placeholder="1, , None"
-            className={`${surfaceInputClassName} font-mono`}
-          />
-        </div>
-      </div>
-
-      {/* Trigger Condition */}
-      <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+      {/* Trigger Condition — always visible at top */}
+      <div className="space-y-3 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={block.hasTrigger}
@@ -390,6 +282,119 @@ export function RuleBlockCard({
           </div>
         )}
       </div>
+
+      {/* Rest of fields — only shown when trigger is selected */}
+      {block.hasTrigger && (
+        <>
+          {/* Section + Action Fields — side by side on desktop */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {/* Section picker */}
+            <div>
+              <FieldLabel>Section</FieldLabel>
+              {availableSections.length > 0 ? (
+                <select
+                  value={block.selectedSectionCode}
+                  onChange={(e) => handleSectionChange(e.target.value)}
+                  className={surfaceSelectClassName}
+                >
+                  <option value="">-- Select a section --</option>
+                  {availableSections.map((sec, idx) => (
+                    <option key={`${sec.code}-${idx}`} value={sec.code}>
+                      {sec.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-xs text-slate-500 italic">No unused sections available.</p>
+              )}
+            </div>
+
+            {/* Action Fields */}
+            <div>
+              <FieldLabel>Action Fields ({block.actionApiNames.length} selected)</FieldLabel>
+              <MultiCheckSelect
+                options={actionOptions}
+                values={block.actionApiNames}
+                onChange={(vals) => onChange({ actionApiNames: vals })}
+                listLabel="Section Fields"
+                placeholder="Select action fields..."
+                searchPlaceholder="Search fields..."
+                disabled={actionOptions.length === 0}
+              />
+            </div>
+          </div>
+
+          {/* Timescale / Severity / Missing Data */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <FieldLabel>Default Timescale</FieldLabel>
+              <select
+                value={block.defaultTimescale}
+                onChange={(e) => onChange({ defaultTimescale: e.target.value })}
+                className={surfaceSelectClassName}
+              >
+                {TIMESCALE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <FieldLabel>Default Severity</FieldLabel>
+              <select
+                value={block.defaultSeverity}
+                onChange={(e) => onChange({ defaultSeverity: e.target.value })}
+                className={surfaceSelectClassName}
+              >
+                {SEVERITY_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <FieldLabel>Missing Data Behavior</FieldLabel>
+              <select
+                value={block.missingDataBehavior}
+                onChange={(e) => onChange({ missingDataBehavior: e.target.value })}
+                className={surfaceSelectClassName}
+              >
+                {MISSING_DATA_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Category + Ignore Values */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div>
+              <FieldLabel>Default Category</FieldLabel>
+              <input
+                type="text"
+                value={block.defaultCategory}
+                onChange={(e) => onChange({ defaultCategory: e.target.value })}
+                className={surfaceInputClassName}
+              />
+            </div>
+
+            <div>
+              <FieldLabel>Ignore Values (comma-separated)</FieldLabel>
+              <input
+                type="text"
+                value={block.ignoreValuesText}
+                onChange={(e) => onChange({ ignoreValuesText: e.target.value })}
+                placeholder="1, , None"
+                className={`${surfaceInputClassName} font-mono`}
+              />
+            </div>
+          </div>
+        </>
+      )}
     </SurfaceShell>
   );
 }

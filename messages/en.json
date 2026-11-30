@@ -705,6 +705,10 @@
           "taxes": {
             "title": "Taxes",
             "description": "Configure tax rates and percentages applied to transactions."
+          },
+          "moduleFolderTemplates": {
+            "title": "Dynamic Folder Templates",
+            "description": "Configure default folder structures for modules."
           }
         }
       }

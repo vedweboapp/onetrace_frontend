@@ -99,5 +99,8 @@ export const routes = {
     settingsRulesDetail: (projectFormId: number | string) => `/settings/rules/${projectFormId}`,
     settingsRulesCreate: (projectFormId?: number | string) =>
       projectFormId ? `/settings/rules/create?project_form=${projectFormId}` : "/settings/rules/create",
+    settingsModuleFolderTemplates: "/settings/module-folder-templates",
+    settingsModuleFolderTemplatesCreate: (moduleId: number | string) =>
+      `/settings/module-folder-templates/create?module=${moduleId}`,
   },
 } as const;
