@@ -1,9 +1,11 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import {
   ArrowLeft,
   Check,
+  ClipboardPaste,
+  Copy,
   Download,
   Edit3,
   File,
@@ -11,8 +13,10 @@ import {
   FileSpreadsheet,
   FileText,
   Folder,
+  FolderInput,
   FolderPlus,
   Loader2,
+  MoreVertical,
   Pencil,
   Trash2,
   Upload,
@@ -393,6 +397,11 @@ export function MaterialRequestAttachmentsTab({ detail, onSaved }: MaterialReque
   }
 
   const [movingAttachmentId, setMovingAttachmentId] = React.useState<number | null>(null);
+  const [pendingMoveAttachment, setPendingMoveAttachment] =
+    React.useState<EntityAttachment | null>(null);
+  const [pendingCopyAttachment, setPendingCopyAttachment] =
+    React.useState<EntityAttachment | null>(null);
+  const [copyingAttachment, setCopyingAttachment] = React.useState(false);
 
   const handleMoveAttachment = React.useCallback(
     async (attachmentId: number, targetFolderId: number | null) => {
@@ -413,6 +422,43 @@ export function MaterialRequestAttachmentsTab({ detail, onSaved }: MaterialReque
       }
     },
     [detail.id, movingAttachmentId, onSaved, t],
+  );
+
+  const handleCopyAttachment = React.useCallback(
+    async (attachment: EntityAttachment, targetFolderId: number | null) => {
+      const url =
+        attachment.file ||
+        attachment.file_url ||
+        attachment.attachment ||
+        attachment.url ||
+        "";
+      const name =
+        attachment.file_name ||
+        (typeof attachment.file === "string"
+          ? attachment.file.split("/").pop()
+          : null) ||
+        "attachment";
+      if (!url || copyingAttachment) return;
+      setCopyingAttachment(true);
+      try {
+        const res = await api.get<Blob>(url, { responseType: "blob" });
+        const blob = res.data;
+        const fileInit: FilePropertyBag = { type: blob.type || "application/octet-stream" };
+        const file = new globalThis.File([blob], name, fileInit);
+        await updateMaterialRequestAttachments(
+          detail.id,
+          [{ file, folder: targetFolderId ?? undefined }],
+          { folderId: targetFolderId },
+        );
+        toastSuccess("File copied successfully");
+        await onSaved();
+      } catch (error) {
+        toastApiError(error, "Failed to copy file");
+      } finally {
+        setCopyingAttachment(false);
+      }
+    },
+    [copyingAttachment, detail.id, onSaved],
   );
 
   const handleContainerDragEnter = (e: React.DragEvent) => {
@@ -774,6 +820,9 @@ export function MaterialRequestAttachmentsTab({ detail, onSaved }: MaterialReque
                       attachment={att}
                       onDelete={() => void handleDeleteAttachment(att.id)}
                       deleting={deletingAttachmentId === att.id}
+                      onMoveTo={() => setPendingMoveAttachment(att)}
+                      onCopyTo={() => setPendingCopyAttachment(att)}
+                      isPendingMove={pendingMoveAttachment?.id === att.id}
                       tDownload={t("attachmentsTab.download")}
                       tRemove={t("attachmentsTab.remove")}
                     />
@@ -843,6 +892,9 @@ export function MaterialRequestAttachmentsTab({ detail, onSaved }: MaterialReque
                     attachment={att}
                     onDelete={() => void handleDeleteAttachment(att.id)}
                     deleting={deletingAttachmentId === att.id}
+                    onMoveTo={() => setPendingMoveAttachment(att)}
+                    onCopyTo={() => setPendingCopyAttachment(att)}
+                    isPendingMove={pendingMoveAttachment?.id === att.id}
                     tDownload={t("attachmentsTab.download")}
                     tRemove={t("attachmentsTab.remove")}
                   />
@@ -902,6 +954,72 @@ export function MaterialRequestAttachmentsTab({ detail, onSaved }: MaterialReque
           />
         </form>
       </AppModal>
+
+      {pendingMoveAttachment ? (
+        <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPendingMoveAttachment(null)}
+            title="Cancel move"
+            aria-label="Cancel move"
+            className="inline-flex size-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <X className="size-4" />
+          </button>
+          <AppButton
+            type="button"
+            disabled={movingAttachmentId != null || pendingMoveAttachment.id == null}
+            onClick={async () => {
+              if (pendingMoveAttachment.id == null) return;
+              await handleMoveAttachment(
+                pendingMoveAttachment.id,
+                activeFolder?.id ?? null,
+              );
+              setPendingMoveAttachment(null);
+            }}
+            title="Paste here (Move)"
+            aria-label="Paste here"
+            className="size-11 rounded-full p-0 shadow-lg"
+          >
+            {movingAttachmentId != null ? (
+              <Loader2 className="size-5 animate-spin" />
+            ) : (
+              <ClipboardPaste className="size-5" />
+            )}
+          </AppButton>
+        </div>
+      ) : null}
+
+      {pendingCopyAttachment ? (
+        <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPendingCopyAttachment(null)}
+            title="Cancel copy"
+            aria-label="Cancel copy"
+            className="inline-flex size-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <X className="size-4" />
+          </button>
+          <AppButton
+            type="button"
+            disabled={copyingAttachment}
+            onClick={async () => {
+              await handleCopyAttachment(pendingCopyAttachment, activeFolder?.id ?? null);
+              setPendingCopyAttachment(null);
+            }}
+            title="Paste here (Copy)"
+            aria-label="Paste copy here"
+            className="size-11 rounded-full p-0 shadow-lg"
+          >
+            {copyingAttachment ? (
+              <Loader2 className="size-5 animate-spin" />
+            ) : (
+              <Copy className="size-5" />
+            )}
+          </AppButton>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -910,16 +1028,35 @@ function AttachmentRowItem({
   attachment,
   onDelete,
   deleting,
+  onMoveTo,
+  onCopyTo,
+  isPendingMove,
   tDownload,
   tRemove,
 }: {
   attachment: EntityAttachment;
   onDelete: () => void;
   deleting: boolean;
+  onMoveTo: () => void;
+  onCopyTo: () => void;
+  isPendingMove?: boolean;
   tDownload: string;
   tRemove: string;
 }) {
   const [downloading, setDownloading] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const menuRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!menuOpen) return;
+    function handleClickOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [menuOpen]);
 
   const url =
     attachment.file ||
@@ -963,6 +1100,7 @@ function AttachmentRowItem({
       className={cn(
         "group flex items-center justify-between gap-3 border-b border-slate-200/80 px-2 py-2 transition-colors hover:bg-slate-50/70 dark:border-slate-800/80 dark:hover:bg-slate-800/40",
         attachment.id != null && "cursor-grab active:cursor-grabbing",
+        isPendingMove && "bg-blue-50/50 dark:bg-blue-950/20",
       )}
     >
       <div className="flex min-w-0 items-center gap-2.5">
@@ -985,22 +1123,12 @@ function AttachmentRowItem({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 opacity-80 transition-opacity group-hover:opacity-100">
-        {url !== "#" ? (
-          <button
-            type="button"
-            disabled={downloading}
-            onClick={() => void handleDownload()}
-            title={tDownload}
-            className="inline-flex size-7 items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-          >
-            {downloading ? (
-              <Loader2 className="size-3.5 animate-spin text-[color:var(--dash-accent,#0284c7)]" />
-            ) : (
-              <Download className="size-3.5" />
-            )}
-          </button>
-        ) : null}
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-1 transition-opacity group-hover:opacity-100",
+          menuOpen ? "opacity-100" : "opacity-80",
+        )}
+      >
         <button
           type="button"
           disabled={deleting}
@@ -1010,6 +1138,66 @@ function AttachmentRowItem({
         >
           <Trash2 className="size-3.5" />
         </button>
+        {attachment.id != null || url !== "#" ? (
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              title="More actions"
+              className="inline-flex size-7 items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <MoreVertical className="size-3.5" />
+            </button>
+            {menuOpen ? (
+              <div className="absolute right-0 top-8 z-20 min-w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                {url !== "#" ? (
+                  <button
+                    type="button"
+                    disabled={downloading}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void handleDownload();
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    {downloading ? (
+                      <Loader2 className="size-3.5 animate-spin text-[color:var(--dash-accent,#0284c7)]" />
+                    ) : (
+                      <Download className="size-3.5 text-slate-500 dark:text-slate-400" />
+                    )}
+                    <span>{tDownload}</span>
+                  </button>
+                ) : null}
+                {attachment.id != null ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onMoveTo();
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <FolderInput className="size-3.5 text-slate-500 dark:text-slate-400" />
+                    <span>Move to</span>
+                  </button>
+                ) : null}
+                {url !== "#" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onCopyTo();
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <Copy className="size-3.5 text-slate-500 dark:text-slate-400" />
+                    <span>Copy to</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );
