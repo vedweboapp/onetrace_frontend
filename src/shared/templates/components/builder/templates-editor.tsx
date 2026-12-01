@@ -1,4 +1,4 @@
-"use client";
+  "use client";
 
 import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "@/i18n/navigation";
@@ -140,6 +140,8 @@ export default function TemplatesEditor({
   const dirtyRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [viewMode, setViewMode] = useState<"compose" | "html">("compose");
+  const [htmlDraft, setHtmlDraft] = useState(hydratedInitialContent);
   const [editingName, setEditingName] = useState(false);
 
   // Track which attachments were ACTUALLY present in the initial content when opened
@@ -287,6 +289,43 @@ export default function TemplatesEditor({
 
         <div className="flex-1" />
 
+        {/* Compose / HTML mode switcher */}
+        <div className="flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+          <button
+            type="button"
+            onClick={() => {
+              if (viewMode === "html") {
+                contentRef.current = htmlDraft;
+                setDirty(true);
+                setViewMode("compose");
+              }
+            }}
+            className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+              viewMode === "compose"
+                ? "bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100"
+                : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+            }`}
+          >
+            Compose
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (viewMode === "compose") {
+                setHtmlDraft(contentRef.current);
+                setViewMode("html");
+              }
+            }}
+            className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+              viewMode === "html"
+                ? "bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100"
+                : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+            }`}
+          >
+            HTML
+          </button>
+        </div>
+
         {/* Save button */}
         <AppButton
           variant="primary"
@@ -303,16 +342,25 @@ export default function TemplatesEditor({
 
       {/* ── Editor ── */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        <TemplateDocEditor
-          value={hydratedInitialContent}
-          onChange={handleContentChange}
-          autoFocus={isNew}
-          moduleName={resolvedModuleName}
-          formId={effectiveFormId}
-          onSectionWithLabelChange={(keys) => {
-            withLabelKeysRef.current = keys;
-          }}
-        />
+        {viewMode === "html" ? (
+          <textarea
+            value={htmlDraft}
+            onChange={(e) => setHtmlDraft(e.target.value)}
+            className="h-full w-full resize-none bg-slate-950 p-6 font-mono text-xs text-slate-200 outline-none"
+            spellCheck={false}
+          />
+        ) : (
+          <TemplateDocEditor
+            value={contentRef.current || hydratedInitialContent}
+            onChange={handleContentChange}
+            autoFocus={isNew}
+            moduleName={resolvedModuleName}
+            formId={effectiveFormId}
+            onSectionWithLabelChange={(keys) => {
+              withLabelKeysRef.current = keys;
+            }}
+          />
+        )}
       </div>
     </div>
   );

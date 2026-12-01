@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
-import { mergeAttributes, Extension } from "@tiptap/core";
+import { mergeAttributes, Extension, Node as TiptapNode } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import TextAlign from "@tiptap/extension-text-align";
@@ -2406,6 +2406,36 @@ const CustomTableHeader = TableHeader.extend({
   },
 });
 
+const GenericDivExtension = TiptapNode.create({
+  name: "genericDiv",
+  group: "block",
+  content: "block*",
+  defining: true,
+  priority: 50,
+  addAttributes() {
+    return {
+      style: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute("style"),
+        renderHTML: (attrs: Record<string, unknown>) =>
+          attrs.style ? { style: attrs.style } : {},
+      },
+      class: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute("class"),
+        renderHTML: (attrs: Record<string, unknown>) =>
+          attrs.class ? { class: attrs.class } : {},
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "div" }];
+  },
+  renderHTML({ HTMLAttributes }: { HTMLAttributes: Record<string, unknown> }) {
+    return ["div", HTMLAttributes, 0];
+  },
+});
+
 export default function TemplateDocEditor({
   value = "",
   onChange,
@@ -2483,6 +2513,7 @@ export default function TemplateDocEditor({
       ImageLayoutExtension,
       SubformTableExtension,
       TemplateVariablePillExtension,
+      GenericDivExtension,
       Placeholder.configure({ placeholder }),
       PaginationPlus.configure({
         pageWidth: PAGE_SIZES.A4.pageWidth,
