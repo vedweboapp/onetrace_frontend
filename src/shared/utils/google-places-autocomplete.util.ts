@@ -150,6 +150,11 @@ function buildAutocompleteRequest(
     }
   }
 
+  // Pincode searches should return geocode / postal results, not businesses.
+  if (isPincodeLikeQuery(input)) {
+    request.includedPrimaryTypes = ["geocode"];
+  }
+
   return request;
 }
 

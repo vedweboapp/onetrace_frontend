@@ -1,8 +1,12 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
 import type { ApiEnvelope } from "@/core/types/api.types";
 import { assertApiSuccess } from "@/core/types/api.types";
+import type { EntityAttachmentWriteRef } from "@/shared/attachments/entity-attachment.types";
+import { updateEntityAttachments } from "@/shared/attachments/update-entity-attachments.util";
 import { MATERIAL_REQUEST_PATHS } from "./material-request.paths";
 import { DISPATCH_PATHS } from "@/features/dispatches/api/dispatch.paths";
 import type { MaterialRequestDispatchPayload } from "../types/material-request-dispatch.types";
@@ -120,6 +124,46 @@ export async function updateMaterialRequest(
   );
   assertApiSuccess(data);
   return normalizeMaterialRequestRow(data.data);
+}
+
+import type { MaterialRequestFolder } from "@/features/material-requests/types/material-request-folder.types";
+
+export async function fetchMaterialRequestFolders(id: number): Promise<EntityAttachmentsLibrary> {
+  try {
+    const { data } = await api.get(MATERIAL_REQUEST_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
+  } catch {
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
+  }
+}
+
+export async function createMaterialRequestFolder(entityId: number, name: string): Promise<MaterialRequestFolder> {
+  const { data } = await api.post<ApiEnvelope<MaterialRequestFolder> | MaterialRequestFolder>(MATERIAL_REQUEST_PATHS.folders(entityId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as MaterialRequestFolder;
+}
+
+export async function updateMaterialRequestFolder(entityId: number, folderId: number, name: string): Promise<MaterialRequestFolder> {
+  const { data } = await api.patch<ApiEnvelope<MaterialRequestFolder> | MaterialRequestFolder>(MATERIAL_REQUEST_PATHS.folderDetail(entityId, folderId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as MaterialRequestFolder;
+}
+
+export async function deleteMaterialRequestFolder(entityId: number, folderId: number): Promise<void> {
+  await api.delete(MATERIAL_REQUEST_PATHS.folderDetail(entityId, folderId));
+}
+
+export async function updateMaterialRequestAttachments(
+  id: number,
+  refs: EntityAttachmentWriteRef[],
+  options?: { folderId?: number | null },
+): Promise<MaterialRequestDetail> {
+  const saved = await updateEntityAttachments<MaterialRequestDetail>(
+    MATERIAL_REQUEST_PATHS.detail(id),
+    refs,
+    options,
+  );
+  return normalizeMaterialRequestRow(saved);
 }
 
 export async function fetchMaterialRequestLogs(id: number): Promise<MaterialRequestLogEntry[]> {

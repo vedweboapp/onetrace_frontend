@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
+import { AuditTrailActorChip } from "@/features/audit-trails/components/audit-trail-actor-chip";
 import type { AuditTrailEntry } from "@/features/audit-trails/types/audit-trail.types";
 import {
   auditTrailActionLabel,
   auditTrailActorFromEntry,
   auditTrailOccurredAt,
-  auditTrailUserLabel,
   parseAuditTrailFieldChanges,
 } from "@/features/audit-trails/utils/audit-trail-display.util";
 import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
@@ -37,7 +37,6 @@ export function AuditTrailFieldChangesModal({
   if (!entry) return null;
 
   const actor = auditTrailActorFromEntry(entry);
-  const actorName = auditTrailUserLabel(actor) ?? t("unknownUser");
   const when = auditTrailOccurredAt(entry);
   const action = auditTrailActionLabel(entry) || t("actionFallback");
   const ip = entry.ip_address?.trim();
@@ -62,15 +61,18 @@ export function AuditTrailFieldChangesModal({
       }
     >
       <div className="space-y-4">
-        <div className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
+        <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
           <p className="font-medium text-slate-800 dark:text-slate-100">
             {action}
             {when ? ` · ${formatFlexibleApiDate(when, dateFmt)}` : ""}
           </p>
-          <p>
-            {t("changesModal.changedBy", { name: actorName })}
-            {ip ? ` · ${t("changesModal.ip", { ip })}` : ""}
-          </p>
+          <AuditTrailActorChip
+            actor={actor}
+            fallbackName={t("unknownUser")}
+            ip={ip}
+            ipLabel={ip ? t("changesModal.ip", { ip }) : undefined}
+            size="md"
+          />
         </div>
 
         {changes.length === 0 ? (

@@ -13,11 +13,13 @@ import {
 } from "@/features/groups/utils/group-linked-item-display.util";
 import { EntityDataTable, entityCol } from "@/shared/components/entity";
 import { toastSuccess, getApiErrorDisplayMessage } from "@/shared/feedback/app-toast";
+import { ListPageActionGroup, ModuleImportControl } from "@/shared/import";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
 import { useSimpleListEmptyState } from "@/shared/hooks/use-simple-list-empty-state";
 import { hasListActiveFilters, useListUrlState } from "@/shared/hooks/use-list-url-state";
 import { useListRowHighlight } from "@/shared/hooks/use-list-row-highlight";
 import {
+  DashboardLoadErrorState,
   ActiveStatusBadge,
   AddButton,
   ConfirmDialog,
@@ -43,6 +45,7 @@ import {
   massSelectionColumn,
   useEntityListMassActions,
 } from "@/shared/mass-actions";
+import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
 
 const EMPTY_COMPOSITE_BY_ID = new Map<number, never>();
 
@@ -246,6 +249,7 @@ export function GroupsPanel() {
 
   return (
     <div className={listPageRootClassName()}>
+      <MaterialsCatalogueTabs />
       {!hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}
@@ -254,7 +258,14 @@ export function GroupsPanel() {
           tableViewLabel={tList("tableView")}
           listViewLabel={tList("listView")}
           action={
-            <AddButton type="button" onClick={openCreate} />
+            <ListPageActionGroup>
+              <ModuleImportControl
+                resource="groups"
+                moduleLabel={t("title")}
+                onSuccess={() => setRefreshNonce((n) => n + 1)}
+              />
+              <AddButton type="button" onClick={openCreate} />
+            </ListPageActionGroup>
           }
           controls={
             <div className="flex min-w-0 w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -279,7 +290,10 @@ export function GroupsPanel() {
 
       <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome)}>
         {loadError ? (
-          <p className="p-8 text-center text-sm text-red-600 dark:text-red-400">{loadError}</p>
+          <DashboardLoadErrorState
+            message={loadError}
+            onRetry={() => setRefreshNonce((n) => n + 1)}
+          />
         ) : listLoading ? (
           listViewMode === "list" ? (
             
@@ -304,7 +318,6 @@ export function GroupsPanel() {
               iconName: "groups",
               title: t("emptyTitle"),
               description: t("emptyDescription"),
-              action: <AddButton type="button" onClick={openCreate} />,
             }}
             onClearFilters={() => setUrl({ search: null, page: null }, { replace: true })}
           />

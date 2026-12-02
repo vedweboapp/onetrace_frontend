@@ -4,11 +4,14 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
-import { fetchAuditTrailsPage } from "@/features/audit-trails/api/audit-trail.api";
-import { AuditTrailFieldChangesModal } from "@/features/audit-trails/components/audit-trail-field-changes-modal";
 import {
-  AUDIT_TRAIL_MODULE_OPTIONS,
-} from "@/features/audit-trails/constants/audit-trail-modules";
+  fetchAuditActionOptions,
+  fetchAuditModuleNameOptions,
+  fetchAuditTrailsPage,
+  type AuditTrailFilterOption,
+} from "@/features/audit-trails/api/audit-trail.api";
+import { AuditTrailActorChip } from "@/features/audit-trails/components/audit-trail-actor-chip";
+import { AuditTrailFieldChangesModal } from "@/features/audit-trails/components/audit-trail-field-changes-modal";
 import type { AuditTrailEntry } from "@/features/audit-trails/types/audit-trail.types";
 import {
   auditTrailActionLabel,
@@ -16,7 +19,6 @@ import {
   auditTrailHasFieldChanges,
   auditTrailModuleLabel,
   auditTrailOccurredAt,
-  auditTrailUserLabel,
   parseAuditTrailFieldChanges,
 } from "@/features/audit-trails/utils/audit-trail-display.util";
 import {
@@ -32,6 +34,7 @@ import { getListPageRange } from "@/shared/utils/list-pagination-range.util";
 import { listPageSizeSelectOptions } from "@/shared/utils/list-page-size.util";
 import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 import {
+  DashboardLoadErrorState,
   CheckmarkSelect,
   DataTablePaginationBar,
   DataTableScroll,
@@ -122,35 +125,56 @@ export function AuditLogsPanel() {
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<AuditTrailEntry | null>(null);
+  const [moduleNameOptions, setModuleNameOptions] = React.useState<AuditTrailFilterOption[]>([]);
+  const [actionNameOptions, setActionNameOptions] = React.useState<AuditTrailFilterOption[]>([]);
 
-  const moduleOptions = React.useMemo(
-    () => [
+  const moduleOptions = React.useMemo(() => {
+    const opts: { value: string; label: string }[] = [
       { value: "", label: t("filters.allModules") },
-      ...AUDIT_TRAIL_MODULE_OPTIONS.map((opt) => ({
-        value: opt.value,
-        label: t(`modules.${opt.labelKey}`),
-      })),
-    ],
-    [t],
-  );
+      ...moduleNameOptions,
+    ];
+    if (moduleFilter && !moduleNameOptions.some((opt) => opt.value === moduleFilter)) {
+      opts.push({
+        value: moduleFilter,
+        label: moduleFilter.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+      });
+    }
+    return opts;
+  }, [moduleNameOptions, moduleFilter, t]);
 
   const actionOptions = React.useMemo(() => {
-    const seen = new Set<string>();
-    const opts: { value: string; label: string }[] = [{ value: "", label: t("filters.allActions") }];
-    for (const row of items) {
-      const action = row.action?.trim();
-      if (!action || seen.has(action)) continue;
-      seen.add(action);
-      opts.push({ value: action, label: auditTrailActionLabel(row) || action });
-    }
-    if (actionFilter && !seen.has(actionFilter)) {
+    const opts: { value: string; label: string }[] = [
+      { value: "", label: t("filters.allActions") },
+      ...actionNameOptions,
+    ];
+    if (actionFilter && !actionNameOptions.some((opt) => opt.value === actionFilter)) {
       opts.push({
         value: actionFilter,
         label: actionFilter.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
       });
     }
     return opts;
-  }, [items, actionFilter, t]);
+  }, [actionNameOptions, actionFilter, t]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [modulesResult, actionsResult] = await Promise.allSettled([
+        fetchAuditModuleNameOptions(),
+        fetchAuditActionOptions(),
+      ]);
+      if (cancelled) return;
+      setModuleNameOptions(
+        modulesResult.status === "fulfilled" ? modulesResult.value : [],
+      );
+      setActionNameOptions(
+        actionsResult.status === "fulfilled" ? actionsResult.value : [],
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -283,7 +307,7 @@ export function AuditLogsPanel() {
 
       <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome)}>
         {loadError ? (
-          <p className="p-8 text-center text-sm text-red-600 dark:text-red-400">{loadError}</p>
+          <DashboardLoadErrorState message={loadError} />
         ) : listLoading ? (
           <div className="space-y-2 p-6">
             {Array.from({ length: 6 }, (_, i) => (
@@ -324,7 +348,6 @@ export function AuditLogsPanel() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {items.map((row, index) => {
                     const actor = auditTrailActorFromEntry(row);
-                    const actorName = auditTrailUserLabel(actor) ?? t("unknownUser");
                     const when = auditTrailOccurredAt(row);
                     const action = auditTrailActionLabel(row) || "—";
                     const moduleLabel = auditTrailModuleLabel(row) || "—";
@@ -340,14 +363,13 @@ export function AuditLogsPanel() {
                           {when ? formatFlexibleApiDate(when, dateFmt) : "—"}
                         </td>
                         <td className={cn("px-4 py-3 sm:px-6", cellTextClass)}>
-                          <p className={cn("font-medium text-slate-900 dark:text-slate-50", cellTextClass)}>
-                            {actorName}
-                          </p>
-                          {ip ? (
-                            <p className={cn("text-xs text-slate-400", cellTextClass)}>
-                              {t("table.ip", { ip })}
-                            </p>
-                          ) : null}
+                          <AuditTrailActorChip
+                            actor={actor}
+                            fallbackName={t("unknownUser")}
+                            ip={ip}
+                            ipLabel={ip ? t("table.ip", { ip }) : undefined}
+                            nameClassName={cellTextClass}
+                          />
                         </td>
                         <td className="px-4 py-3 sm:px-6">
                           <span
@@ -361,11 +383,19 @@ export function AuditLogsPanel() {
                         </td>
                         <td className={cn("px-4 py-3 sm:px-6", cellTextClass)}>
                           {resourceHref ? (
-                            <DetailEntityLink href={resourceHref} className={cn("font-medium", cellTextClass)}>
+                            <DetailEntityLink
+                              href={resourceHref}
+                              className={cn("font-mono font-medium tabular-nums", cellTextClass)}
+                            >
                               {resourceLabel}
                             </DetailEntityLink>
                           ) : (
-                            <span className={cn("block text-slate-700 dark:text-slate-200", cellTextClass)}>
+                            <span
+                              className={cn(
+                                "block font-mono tabular-nums text-slate-700 dark:text-slate-200",
+                                cellTextClass,
+                              )}
+                            >
                               {resourceLabel}
                             </span>
                           )}

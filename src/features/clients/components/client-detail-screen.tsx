@@ -6,11 +6,14 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
-import { fetchClient } from "@/features/clients/api/client.api";
+import { fetchClient, updateClientAttachments } from "@/features/clients/api/client.api";
+import { CLIENT_PATHS } from "@/features/clients/api/client.paths";
 import { ClientContactsTab } from "@/features/clients/components/client-contacts-tab";
 import { ClientDetailBody } from "@/features/clients/components/client-detail-body";
 import { ClientProjectsTab } from "@/features/clients/components/client-projects-tab";
 import { ClientSitesTab } from "@/features/clients/components/client-sites-tab";
+import { ClientAttachmentsTab } from "./client-attachments-tab";
+import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailEditButton,
   EntityDetailErrorState,
@@ -19,8 +22,10 @@ import {
   EntityDetailTabLoadingState,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
-import { AppTabs, type AppTabItem } from "@/shared/ui";
+import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
+import { CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
 
 type Props = {
   clientId: number;
@@ -29,28 +34,31 @@ type Props = {
 
 export function ClientDetailScreen({ clientId, className }: Props) {
   const t = useTranslations("Dashboard.clients");
+  const tNav = useTranslations("Dashboard.sidebar");
+  const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const tabsStorageKey = useTabOrderStorageKey("clientDetail");
   const detailTabs = React.useMemo<AppTabItem[]>(
     () => [
       { id: "details", label: t("detail.tabs.details") },
       { id: "contacts", label: t("detail.tabs.contacts") },
       { id: "sites", label: t("detail.tabs.sites") },
       { id: "projects", label: t("detail.tabs.projects") },
+      { id: "attachments", label: t("detail.tabs.attachments") },
+      { id: "notes", label: tCommon("notesTab.title") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
-    [t, tAudit],
+    [t, tAudit, tCommon],
   );
 
   const allowedDetailTabIds = React.useMemo(() => new Set(detailTabs.map((x) => x.id)), [detailTabs]);
 
   const tabFromUrl = searchParams.get("tab");
   const [activeTab, setActiveTab] = React.useState(() =>
-    tabFromUrl && ["details", "contacts", "sites", "projects", "timeline"].includes(tabFromUrl)
-      ? tabFromUrl
-      : "details",
+    tabFromUrl && allowedDetailTabIds.has(tabFromUrl) ? tabFromUrl : "details",
   );
 
   React.useEffect(() => {
@@ -72,7 +80,14 @@ export function ClientDetailScreen({ clientId, className }: Props) {
       listRoute={routes.dashboard.clients}
       loadError={t("detailLoadError")}
       fetch={fetchClient}
-      getTitle={(detail) => detail.name}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("clients"), href: routes.dashboard.clients },
+            { label: detail.name },
+          ]}
+        />
+      )}
       labels={{
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),
@@ -80,7 +95,7 @@ export function ClientDetailScreen({ clientId, className }: Props) {
       }}
 
       headerExtension={
-        <AppTabs
+        <CustomizableAppTabs
           tabs={detailTabs}
           value={activeTab}
           onValueChange={(tab) => {
@@ -91,6 +106,7 @@ export function ClientDetailScreen({ clientId, className }: Props) {
             const qs = p.toString();
             router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
           }}
+          storageKey={tabsStorageKey}
           ariaLabel={t("detail.tabsAria")}
           panelIdPrefix="client-detail-tab"
           className="-mx-1 px-1 sm:-mx-0 sm:px-0"
@@ -138,6 +154,10 @@ export function ClientDetailScreen({ clientId, className }: Props) {
             <ClientSitesTab clientId={detail.id} />
           ) : detail && activeTab === "projects" ? (
             <ClientProjectsTab clientId={detail.id} />
+          ) : detail && activeTab === "attachments" ? (
+            <ClientAttachmentsTab detail={detail} onSaved={retry} />
+          ) : detail && activeTab === "notes" ? (
+            <EntityNotesTab detailPath={CLIENT_PATHS.detail(detail.id)} />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.client}
@@ -150,6 +170,5 @@ export function ClientDetailScreen({ clientId, className }: Props) {
     />
   );
 }
-
 
 

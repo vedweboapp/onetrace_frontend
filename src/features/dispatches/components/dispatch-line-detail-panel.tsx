@@ -68,11 +68,14 @@ export function DispatchLineDetailPanel({ dispatchId, line, dateFmt, onRestocked
       <div className="space-y-4 text-sm">
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("table.workerName")}</dt>
+            <dt className="text-xs font-semibold uppercase 
+            tracking-wide text-slate-500">{t("table.workerName")}</dt>
             <dd className="mt-1 font-medium">{dispatchWorkerLabel(line.worker_name)}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("table.requested")}</dt>
+            <dt className="text-xs font-semibold 
+            
+            uppercase tracking-wide text-slate-500">{t("table.requested")}</dt>
             <dd className="mt-1 tabular-nums font-medium">{line.requested_quantity.toFixed(0)}</dd>
           </div>
           <div>
@@ -94,7 +97,9 @@ export function DispatchLineDetailPanel({ dispatchId, line, dateFmt, onRestocked
             <dd className="mt-1 tabular-nums">{line.restocked_quantity.toFixed(0)}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("fields.dispatchDate")}</dt>
+            <dt className="text-xs font-semibold 
+            
+             uppercase tracking-wide text-slate-500">{t("fields.dispatchDate")}</dt>
             <dd className="mt-1">
               {line.dispatched_at ? formatFlexibleApiDate(line.dispatched_at, dateFmt) : "—"}
             </dd>
@@ -106,7 +111,9 @@ export function DispatchLineDetailPanel({ dispatchId, line, dateFmt, onRestocked
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
               {t("detail.restockHistory")}
             </h3>
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+            <ul className="divide-y divide-slate-100 
+
+rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
               {line.restock_history.map((entry, index) => (
                 <li key={`${entry.restocked_at}-${index}`} className="flex justify-between gap-3 px-3 py-2">
                   <span className="tabular-nums font-medium">+{entry.quantity.toFixed(0)} {t("units")}</span>
@@ -120,7 +127,11 @@ export function DispatchLineDetailPanel({ dispatchId, line, dateFmt, onRestocked
         ) : null}
 
         {returnable > 0 ? (
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/40">
+          <div className="rounded-lg border 
+ 
+           border-slate-200 bg-slate-50 p-3
+
+           dark:border-slate-700 dark:bg-slate-900/40">
             <p className="mb-2 text-xs text-slate-600 dark:text-slate-400">{t("restock.hint")}</p>
             <label className="flex items-center justify-between gap-3">
               <span className="text-sm font-medium">{t("restock.returnQty")}</span>

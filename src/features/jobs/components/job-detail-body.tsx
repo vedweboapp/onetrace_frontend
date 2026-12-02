@@ -29,6 +29,7 @@ import type { JobChecklistItem } from "@/features/jobs/types/job.types";
 import { JobChecklistsSection } from "@/features/jobs/components/job-checklists-section";
 import { JobDetailWorkScopeEditor } from "@/features/jobs/components/job-detail-work-scope-editor";
 import { DetailEntityLink, DetailSystemMetadataSection } from "@/shared/components/entity";
+import type { ProjectContactPerson, ProjectContactPersonContactRef } from "@/features/projects/types/project.types";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import { DetailMultiValue, DetailMultiValueItem } from "@/shared/components/layout/detail-multi-value";
 import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
@@ -62,6 +63,7 @@ import {
   extractTrimmedPinsFromJob,
   fetchAndBuildJobTrimmedPins,
 } from "@/features/projects/utils/pin-preview-navigation.util";
+import { saveJobFormBackHref } from "@/features/job-forms/utils/job-form-navigation.util";
 
 type JobDrawingPlot = Omit<DrawingPlot, "coordinates"> & {
   coordinates?: number[][];
@@ -540,12 +542,76 @@ function PlotPinsBlock({
   );
 }
 
+function resolveContactRoleRows(
+  contacts: ProjectContactPerson[] | null | undefined,
+): { id?: number; titleName: string; name: string; email: string; phone: string }[] {
+  if (!Array.isArray(contacts)) return [];
+  return contacts.map((entry) => {
+    const flatName = entry.contact_name ?? null;
+    const flatEmail = entry.contact_email ?? null;
+    const flatPhone = entry.contact_phone ?? null;
+    const flatTitleName = entry.title_name ?? null;
+    const ref =
+      entry.contact && typeof entry.contact === "object"
+        ? (entry.contact as ProjectContactPersonContactRef)
+        : null;
+    const name =
+      flatName ||
+      (ref ? `${ref.first_name ?? ""} ${ref.last_name ?? ""}`.trim() || ref.name?.trim() || "" : "");
+    const email = flatEmail || ref?.email || "";
+    const phone = flatPhone || ref?.phone || "";
+    const titleName = flatTitleName || (typeof entry.title === "string" ? entry.title : "") || "";
+    return { id: entry.id, titleName, name, email, phone };
+  });
+}
+
+function ContactRolesPanel({
+  rows,
+  title,
+  emptyLabel,
+}: {
+  rows: { id?: number; titleName: string; name: string; email: string; phone: string }[];
+  title: string;
+  emptyLabel: string;
+}) {
+  return (
+    <DetailPanelCard title={title}>
+      {rows.length === 0 ? (
+        <p className="text-sm text-slate-500 dark:text-slate-400">{emptyLabel}</p>
+      ) : (
+        <div className="w-full">
+          {rows.map((row, idx) => (
+            <div key={row.id ?? idx} className="w-full flex px-10">
+              <div
+                className="grid items-baseline gap-x-6 gap-y-0 py-2 text-sm text-slate-700 dark:text-slate-300 w-full"
+                style={{ gridTemplateColumns: "auto 1fr 1fr 1fr" }}
+              >
+                <span className="w-fit rounded bg-blue-50 px-2 py-0.5 text-xs font-semibold leading-none text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                  {row.titleName || "—"}
+                </span>
+                <span className="truncate leading-none">{row.name || "—"}</span>
+                <span className="truncate leading-none text-slate-500 dark:text-slate-400">
+                  {row.email || "—"}
+                </span>
+                <span className="truncate leading-none text-slate-500 dark:text-slate-400">
+                  {row.phone || "—"}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </DetailPanelCard>
+  );
+}
+
 export function JobDetailBody({
   detail,
   dateFmt,
   onChecklistsUpdated,
   onSaved,
   onOpenScheduling,
+  formsBackHref,
 }: {
   detail: Job;
   dateFmt: Intl.DateTimeFormat;
@@ -553,6 +619,11 @@ export function JobDetailBody({
   /** Refresh detail after a successful quick-edit PATCH. */
   onSaved?: () => void;
   onOpenScheduling?: () => void;
+  /**
+   * Where form fill / pin form screens should return.
+   * Defaults to this job’s detail page; quotation Job tab passes the quote URL.
+   */
+  formsBackHref?: string;
 }) {
   const t = useTranslations("Dashboard.jobs");
   const tMeta = useTranslations("Dashboard.common.detail");
@@ -566,6 +637,8 @@ export function JobDetailBody({
   const [gateSaving, setGateSaving] = React.useState(false);
   const [pendingHref, setPendingHref] = React.useState<string | null>(null);
   const [pendingFormLabel, setPendingFormLabel] = React.useState("");
+  const resolvedFormsBackHref =
+    formsBackHref?.trim() || `${routes.dashboard.jobs}/${detail.id}`;
 
   const [pinStatuses, setPinStatuses] = React.useState<WorkflowColourStatus[]>([]);
   const [jobStatuses, setJobStatuses] = React.useState<WorkflowColourStatus[]>([]);
@@ -749,20 +822,28 @@ export function JobDetailBody({
         (matchedSubmission && matchedSubmission.id > 0 ? matchedSubmission.id : null);
       const isSubmitted = meta.submitted || Boolean(matchedSubmission);
 
-      const baseHref = `${routes.dashboard.jobFormFill(detail.id, meta.projectFormId, meta.jobFormId)}&name=${encodeURIComponent(
-        meta.label,
-      )}&back=${encodeURIComponent(`${routes.dashboard.jobs}/${detail.id}`)}&job_pin_id=${targetPinId}`;
+      saveJobFormBackHref(detail.id, resolvedFormsBackHref);
+      const params = new URLSearchParams();
+      params.set("formId", String(meta.projectFormId));
+      params.set("job_form_id", String(meta.jobFormId));
+      params.set("name", meta.label);
+      params.set("back", resolvedFormsBackHref);
+      params.set("job_pin_id", String(targetPinId));
+      if (isSubmitted && effectiveSubmissionId) {
+        params.set("submission_id", String(effectiveSubmissionId));
+      }
+      const href = `${routes.dashboard.jobs}/${detail.id}/form?${params.toString()}`;
 
       return {
         label: meta.label,
-        href: isSubmitted && effectiveSubmissionId ? `${baseHref}&submission_id=${effectiveSubmissionId}` : baseHref,
+        href,
         projectFormId: meta.projectFormId,
         jobFormId: meta.jobFormId,
         submissionId: effectiveSubmissionId,
         submitted: isSubmitted,
       };
     },
-    [detail.id, formEntries, submittedForms],
+    [detail.id, formEntries, submittedForms, resolvedFormsBackHref],
   );
 
   const assignedWorkers = React.useMemo(() => getJobAssignedWorkerRows(detail), [detail]);
@@ -837,14 +918,14 @@ export function JobDetailBody({
               </div>
             </DetailMetricCard>
             <DetailEditableField
+              span="full"
               label={t("fields.description")}
               value={detail.description ?? ""}
               kind="text"
               multiline
               textareaBox
-              span="full"
               editAriaLabel={tActions("edit")}
-              empty="—"
+              empty=""
               onSave={(next) => patchField({ description: next })}
             />
           </DetailMetricsGrid>
@@ -902,7 +983,7 @@ export function JobDetailBody({
             forms={formEntries}
             checklists={checklistEntries}
             checklistMarked={checklistMarked}
-            backHref={`${routes.dashboard.jobs}/${detail.id}`}
+            backHref={resolvedFormsBackHref}
             onChecklistsUpdated={onChecklistsUpdated}
           />
         </DetailPanelCard>
@@ -1002,13 +1083,12 @@ export function JobDetailBody({
                               if (trimmed.length > 0) {
                                 savePinsToSessionStorage(detail.id, trimmed);
                               }
-                              const backHref = `${routes.dashboard.jobs}/${detail.id}`;
                               const baseRoute =
                                 projectId != null
                                   ? routes.dashboard.projectPinDetail(projectId, pin.id)
                                   : routes.dashboard.jobPinDetail(detail.id, pin.id);
 
-                              const params = new URLSearchParams({ back: backHref });
+                              const params = new URLSearchParams({ back: resolvedFormsBackHref });
                               if (level?.id != null) {
                                 params.set("drawingId", String(level.id));
                               }
@@ -1052,6 +1132,17 @@ export function JobDetailBody({
             </div>
           </DetailPanelCard>
         )}
+
+        <ContactRolesPanel
+          rows={resolveContactRoleRows(
+            detail.contacts ??
+              (detail as any).job_contact_persons ??
+              (detail as any).project_contact_persons ??
+              (detail as any).contact_persons,
+          )}
+          title={t("detail.panelContactRoles")}
+          emptyLabel={t("detail.contactRolesEmpty")}
+        />
 
         <DetailSystemMetadataSection
           createdAt={detail.created_at}

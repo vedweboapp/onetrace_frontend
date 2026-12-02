@@ -8,12 +8,15 @@ import { fetchSitesPage } from "@/features/sites/api/site.api";
 import { fetchClientsPage } from "@/features/clients/api/client.api";
 import { useRouter } from "@/i18n/navigation";
 import { fetchProjectTypesPage } from "@/features/project-types/api/project-type.api";
+import { ProjectTypeFormModal } from "@/features/project-types/components/project-type-form-modal";
+import type { ProjectType } from "@/features/project-types/types/project-type.types";
 import { formatProjectTypeLabel } from "@/features/project-types/utils/project-type-display.util";
 import { createProject, updateProject } from "@/features/projects/api/project.api";
 import { createProjectFormSchema, type ProjectFormValues } from "@/features/projects/schemas/project-form-schema";
 import type { Project } from "@/features/projects/types/project.types";
 import {
   emptyProjectFormDefaults,
+  mapProjectFormToDirtyPayload,
   mapProjectFormToPayload,
   projectToFormDefaults,
 } from "@/features/projects/utils/project-form-map";
@@ -24,7 +27,7 @@ import { FIELD_MAX_LENGTH, rhfRegisterOptions } from "@/shared/form";
 import { routes } from "@/shared/config/routes";
 import { buildEntityDetailHrefAfterSave } from "@/shared/utils/detail-from-list.util";
 import { sanitizeTitleInput } from "@/shared/form/field-input.util";
-import { useQuickCreate } from "@/shared/hooks/use-quick-create";
+import { useQuickCreate, useSettingsQuickAdd } from "@/shared/hooks/use-quick-create";
 import { fetchUsersPage } from "@/features/users/api/user.api";
 import {
   resolveAppRoleIdMap,
@@ -40,7 +43,10 @@ import {
   MultiCheckSelect,
   SurfaceDateInput,
   surfaceInputClassName,
+  surfaceTextareaClassName,
 } from "@/shared/ui";
+import ImageUploadField from "@/shared/form/components/image-upload-field";
+import { ProjectContactPersonsFields } from "@/features/projects/components/project-contact-persons-fields";
 
 const FORM_DOM_ID = "project-upsert-form";
 
@@ -94,6 +100,9 @@ export function ProjectFormModal({
         startDate: t("validation.startDate"),
         endDate: t("validation.endDate"),
         dateOrder: t("validation.dateOrder"),
+        contactPersonTitle: t("validation.contactPersonTitle"),
+        contactPerson: t("validation.contactPerson"),
+        contactPersonDuplicate: t("validation.contactPersonDuplicate"),
       }),
     [t],
   );
@@ -103,9 +112,10 @@ export function ProjectFormModal({
     register,
     reset,
     setValue,
+    getValues,
     setError,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<ProjectFormValues>({
     resolver: zodResolver(schema),
     defaultValues: emptyProjectFormDefaults(),
@@ -150,27 +160,39 @@ export function ProjectFormModal({
   const clientIdForQuick =
     selectedClient && /^\d+$/.test(selectedClient) ? Number.parseInt(selectedClient, 10) : undefined;
 
+  const siteFetchSeq = React.useRef(0);
   const reloadSites = React.useCallback(async (searchQuery?: string) => {
+    const seq = ++siteFetchSeq.current;
     if (!clientIdForQuick || clientIdForQuick <= 0) {
       setSiteOptions([]);
       return;
     }
     try {
       const { items } = await fetchSitesPage(1, 20, { client: clientIdForQuick, search: searchQuery, dropdown: true });
+      if (seq !== siteFetchSeq.current) return;
       const newOptions = items.map((s) => ({ value: String(s.id), label: s.site_name }));
       newOptions.forEach((opt) => {
         accumulatedSiteLabels.current[opt.value] = opt.label;
       });
       setSiteOptions(newOptions);
     } catch {
-      setSiteOptions([]);
+      if (seq === siteFetchSeq.current) setSiteOptions([]);
     }
   }, [clientIdForQuick]);
+
+  const siteClientRef = React.useRef(selectedClient);
+  React.useEffect(() => {
+    if (siteClientRef.current === selectedClient) return;
+    siteClientRef.current = selectedClient;
+    siteFetchSeq.current += 1;
+    if ((getValues("sites") ?? []).length === 0) setSiteOptions([]);
+  }, [selectedClient, getValues]);
 
   React.useEffect(() => {
     if (!selectedClient || !/^\d+$/.test(selectedClient)) {
       setSiteOptions([]);
       setValue("sites", []);
+      setValue("contacts", []);
       return;
     }
     const t = setTimeout(() => {
@@ -266,7 +288,8 @@ export function ProjectFormModal({
     setSaving(true);
     try {
       if (mode === "edit" && project) {
-        await updateProject(project.id, payload);
+        const dirtyPayload = mapProjectFormToDirtyPayload(values, dirtyFields);
+        await updateProject(project.id, dirtyPayload);
         toastSuccess(t("updatedToast"));
         onSaved();
         onClose();
@@ -358,8 +381,29 @@ export function ProjectFormModal({
   const noProjectTypes = projectTypeOptions.length === 0;
 
   const clientQuickCreate = useQuickCreate({ kind: "client" });
+  const [projectTypeModalOpen, setProjectTypeModalOpen] = React.useState(false);
+  const projectTypeQuickAdd = useSettingsQuickAdd({
+    onOpen: () => setProjectTypeModalOpen(true),
+    addLabel: t("placeholders.addProjectType"),
+  });
+
+  const handleProjectTypeCreated = React.useCallback(
+    (row: ProjectType) => {
+      const next = { value: String(row.id), label: formatProjectTypeLabel(row) };
+      accumulatedProjectTypeLabels.current[next.value] = next.label;
+      setProjectTypeOptions((prev) => {
+        if (prev.some((opt) => opt.value === next.value)) {
+          return prev.map((opt) => (opt.value === next.value ? next : opt));
+        }
+        return [...prev, next];
+      });
+      setValue("project_type", next.value, { shouldDirty: true, shouldValidate: true });
+    },
+    [setValue],
+  );
 
   return (
+    <>
     <AppModal
       open={open}
       onClose={handleCloseAttempt}
@@ -431,7 +475,11 @@ export function ProjectFormModal({
                   disabled={saving || noClients}
                   invalid={!!errors.client}
                   onBlur={field.onBlur}
-                  onChange={field.onChange}
+                  onChange={(v) => {
+                    field.onChange(v);
+                    setValue("sites", []);
+                    setValue("contacts", []);
+                  }}
                   onAdd={clientQuickCreate.onAdd}
                   addAriaLabel={clientQuickCreate.addAriaLabel}
                   addLabel={clientQuickCreate.addLabel}
@@ -459,9 +507,9 @@ export function ProjectFormModal({
                   disabled={saving || noProjectTypes}
                   invalid={!!errors.project_type}
                   onBlur={field.onBlur}
-                  onAdd={() => router.push(routes.dashboard.settingsProjectTypes)}
-                  addAriaLabel="Add project type"
-                  addLabel="Add project type"
+                  onAdd={projectTypeQuickAdd.onAdd}
+                  addAriaLabel={projectTypeQuickAdd.addAriaLabel}
+                  addLabel={projectTypeQuickAdd.addLabel}
                   onSearchChange={setProjectTypeSearchQuery}
                   fallbackLabel={projectTypeFallbackLabel}
                   onChange={field.onChange}
@@ -527,8 +575,8 @@ export function ProjectFormModal({
               aria-invalid={errors.description ? true : undefined}
               aria-describedby={errors.description ? "project-desc-err" : undefined}
               className={cn(
-                surfaceInputClassName,
-                "h-auto min-h-[100px] resize-y overflow-y-auto py-3 leading-5 [field-sizing:fixed]",
+                surfaceTextareaClassName,
+                "min-h-[100px] overflow-y-auto [field-sizing:fixed]",
                 errors.description && "border-red-500 dark:border-red-500",
               )}
               maxLength={FIELD_MAX_LENGTH.DESCRIPTION}
@@ -562,8 +610,37 @@ export function ProjectFormModal({
             <FieldErrorText id="project-end-err">{errors.end_date?.message}</FieldErrorText>
           </FieldGroup>
         </FormFieldRow>
+
+        <FormFieldRow cols="2" from="md">
+          <FieldGroup label={t("fields.projectImage")} htmlFor="project-image">
+            <Controller
+              control={control}
+              name="project_image"
+              render={({ field }) => (
+                <ImageUploadField
+                  image={field.value}
+                  setImage={(img) => field.onChange(img)}
+                  readOnly={saving}
+                />
+              )}
+            />
+            <FieldErrorText id="project-image-err">{errors.project_image?.message as string}</FieldErrorText>
+          </FieldGroup>
+        </FormFieldRow>
+        <ProjectContactPersonsFields
+          control={control}
+          setValue={setValue}
+          errors={errors}
+          disabled={saving}
+        />
       </form>
       </>
     </AppModal>
+    <ProjectTypeFormModal
+      open={projectTypeModalOpen}
+      onClose={() => setProjectTypeModalOpen(false)}
+      onSaved={handleProjectTypeCreated}
+    />
+    </>
   );
 }
