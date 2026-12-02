@@ -91,7 +91,7 @@ export async function fetchPurchaseReceiveFolders(
     const { data } = await api.get(PURCHASE_RECEIVE_PATHS.folders(prId));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

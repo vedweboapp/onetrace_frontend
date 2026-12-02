@@ -165,7 +165,7 @@ export async function fetchJobFolders(id: number): Promise<EntityAttachmentsLibr
     const { data } = await api.get(JOB_PATHS.folders(id));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

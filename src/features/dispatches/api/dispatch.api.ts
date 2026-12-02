@@ -161,7 +161,7 @@ export async function fetchDispatchFolders(id: number): Promise<EntityAttachment
     const { data } = await api.get(DISPATCH_PATHS.folders(id));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 
@@ -186,7 +186,7 @@ export async function fetchReturnRequestFolders(id: number): Promise<EntityAttac
     const { data } = await api.get(DISPATCH_RETURN_REQUEST_PATHS.folders(id));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 
