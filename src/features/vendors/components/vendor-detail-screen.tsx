@@ -22,6 +22,7 @@ import {
   EntityDetailTabLoadingState,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
@@ -33,6 +34,7 @@ type Props = {
 
 export function VendorDetailScreen({ vendorId }: Props) {
   const t = useTranslations("Dashboard.vendors");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
@@ -94,7 +96,14 @@ export function VendorDetailScreen({ vendorId }: Props) {
       listRoute={routes.dashboard.vendors}
       loadError={t("detailLoadError")}
       fetch={fetchVendor}
-      getTitle={(detail) => detail.name}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("vendors"), href: routes.dashboard.vendors },
+            { label: detail.name },
+          ]}
+        />
+      )}
       labels={{
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),

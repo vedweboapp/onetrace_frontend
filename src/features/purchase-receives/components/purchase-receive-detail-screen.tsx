@@ -14,6 +14,7 @@ import { PurchaseReceiveAttachmentsTab } from "@/features/purchase-receives/comp
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { CustomizableAppTabs } from "@/shared/ui";
@@ -24,6 +25,7 @@ type Props = {
 
 export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
   const t = useTranslations("Dashboard.purchaseReceives");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tCommon = useTranslations("Dashboard.common");
   const tabsStorageKey = useTabOrderStorageKey("purchaseReceiveDetail");
@@ -85,7 +87,14 @@ export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
       }}
       loadError={t("detailLoadError")}
       fetch={fetchPurchaseReceive}
-      getTitle={(detail) => detail.purchase_receive_number}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("purchaseReceives"), href: routes.dashboard.purchaseReceives },
+            { label: detail.purchase_receive_number },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

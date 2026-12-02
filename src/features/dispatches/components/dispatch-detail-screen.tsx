@@ -9,6 +9,7 @@ import type { DispatchDetail } from "@/features/dispatches/types/dispatch.types"
 import { DispatchAttachmentsTab } from "./dispatch-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { EntityDetailScreen } from "@/shared/components/entity";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
@@ -19,6 +20,7 @@ type Props = {
 
 export function DispatchDetailScreen({ dispatchId }: Props) {
   const t = useTranslations("Dashboard.dispatches");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tabsStorageKey = useTabOrderStorageKey("dispatchDetail");
@@ -54,7 +56,14 @@ export function DispatchDetailScreen({ dispatchId }: Props) {
       }}
       loadError={t("detailLoadError")}
       fetch={fetchDispatch}
-      getTitle={(detail) => detail.dispatch_order_number}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("dispatches"), href: routes.dashboard.dispatches },
+            { label: detail.dispatch_order_number },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

@@ -1,4 +1,6 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import type { ApiEnvelope } from "@/core/types/api.types";
 import { assertApiSuccess } from "@/core/types/api.types";
@@ -85,14 +87,12 @@ export async function updateContact(
 
 import type { ContactFolder } from "@/features/contacts/types/contact-folder.types";
 
-export async function fetchContactFolders(id: number): Promise<ContactFolder[]> {
+export async function fetchContactFolders(id: number): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<ContactFolder[]> | ContactFolder[]>(CONTACT_PATHS.folders(id));
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) return data.data;
-    return [];
+    const { data } = await api.get(CONTACT_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [] };
   }
 }
 

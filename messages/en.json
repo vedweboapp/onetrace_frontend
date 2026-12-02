@@ -327,20 +327,14 @@
       "attachmentDestination": {
         "moveTitle": "Select move destination",
         "copyTitle": "Select copy destination",
-        "movingFile": "File",
-        "attachmentsRoot": "Attachments",
-        "rootFiles": "All files (root)",
-        "rootHint": "Not inside a folder",
-        "folder": "Folder",
+        "rootFiles": "Root",
         "searchPlaceholder": "Search folders…",
-        "chooseLocation": "Choose location",
-        "folderCount": "{count, plural, =0 {No folders} =1 {1 folder} other {# folders}}",
+        "chooseLocation": "Folders",
         "noFolders": "No folders match your search.",
         "current": "Current",
         "cancel": "Cancel",
         "moveHere": "Move here",
-        "copyHere": "Copy here",
-        "working": "Working…"
+        "copyHere": "Copy here"
       },
       "notesTab": {
         "title": "Notes",

@@ -17,7 +17,7 @@ import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
-import { MaterialsPathBreadcrumb } from "@/features/items/components/materials-path-breadcrumb";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 
 type Props = {
   itemId: number;
@@ -66,9 +66,8 @@ export function ItemDetailScreen({ itemId }: Props) {
       loadError={t("loadError")}
       fetch={fetchItem}
       getTitle={(detail) => (
-        <MaterialsPathBreadcrumb
+        <EntityPathBreadcrumb
           segments={[
-            { label: tMaterials("title"), href: routes.dashboard.items },
             { label: tMaterials("tabs.items"), href: routes.dashboard.items },
             { label: detail.name },
           ]}

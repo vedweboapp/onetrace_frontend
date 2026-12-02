@@ -1,21 +1,19 @@
 import api from "@/core/api/axios";
 import type { ApiEnvelope } from "@/core/types/api.types";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import type { EntityAttachmentWriteRef } from "@/shared/attachments/entity-attachment.types";
 import { updateEntityAttachments } from "@/shared/attachments/update-entity-attachments.util";
 import { COMPOSITE_ITEM_PATHS } from "@/features/composite-items/api/composite-item.paths";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import type { CompositeItemFolder } from "@/features/composite-items/types/composite-item-folder.types";
 
-export async function fetchCompositeItemFolders(id: number): Promise<CompositeItemFolder[]> {
+export async function fetchCompositeItemFolders(id: number): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<CompositeItemFolder[]> | CompositeItemFolder[]>(
-      COMPOSITE_ITEM_PATHS.folders(id),
-    );
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) return data.data;
-    return [];
+    const { data } = await api.get(COMPOSITE_ITEM_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [] };
   }
 }
 

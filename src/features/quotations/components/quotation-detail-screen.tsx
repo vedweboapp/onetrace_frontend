@@ -56,6 +56,7 @@ import {
 } from "@/features/users/utils/load-users-by-role.util";
 import { useDropdownCatalogEpoch } from "@/shared/catalog/use-dropdown-catalog-epoch";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import {
   detailTabStandaloneFillClassName,
   entityDetailTabPanelClassName,
@@ -101,6 +102,7 @@ type Props = {
 
 export function QuotationDetailScreen({ quotationId }: Props) {
   const t = useTranslations("Dashboard.quotations");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const dueFmt = useDashboardDateFormat({ dateOnly: true });
@@ -447,7 +449,24 @@ export function QuotationDetailScreen({ quotationId }: Props) {
       listRoute={routes.dashboard.quotations}
       loadError={t("detailLoadError")}
       fetch={fetchDetailWithVendors}
-      getTitle={(detail) => detail.quote_name}
+      getTitle={(detail) => {
+        const category = resolveQuotationQuoteCategory(detail);
+        const isService = category === QUOTE_CATEGORY.service;
+        return (
+          <EntityPathBreadcrumb
+            segments={[
+              { label: tNav("quotations"), href: routes.dashboard.quotations },
+              {
+                label: isService ? tNav("quotationService") : tNav("quotationProject"),
+                href: isService
+                  ? routes.dashboard.quotationService
+                  : routes.dashboard.quotationProject,
+              },
+              { label: detail.quote_name },
+            ]}
+          />
+        );
+      }}
       onDetailChange={setDetailForSite}
       wrapSurface={
         activeTab !== "schedule" || relatedJobs.length === 0

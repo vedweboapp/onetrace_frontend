@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { getCustomerOrders, getKioskById } from "@/features/kiosk/api/kiosk.api";
 import type { KioskConfig } from "@/features/kiosk/types/kiosk.types";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import {
   DataTable,
@@ -302,7 +303,14 @@ export function KioskFormDetailScreen() {
   return (
     <div className="bg-slate-50/50 dark:bg-slate-950">
       <DetailPageHeader
-        title={detail?.name || "Kiosk Form"}
+        title={
+          <EntityPathBreadcrumb
+            segments={[
+              { label: "Kiosk Forms", href: "/kiosk-forms" },
+              { label: detail?.name || "Kiosk Form" },
+            ]}
+          />
+        }
         backHref="/kiosk-forms"
         backAriaLabel="Back to kiosk forms"
         subtitle={detail?.api_name ? <span>{detail.api_name}</span> : undefined}

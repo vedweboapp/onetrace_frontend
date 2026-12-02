@@ -1,4 +1,6 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
 import type { ApiEnvelope } from "@/core/types/api.types";
@@ -126,14 +128,12 @@ export async function updateMaterialRequest(
 
 import type { MaterialRequestFolder } from "@/features/material-requests/types/material-request-folder.types";
 
-export async function fetchMaterialRequestFolders(id: number): Promise<MaterialRequestFolder[]> {
+export async function fetchMaterialRequestFolders(id: number): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<MaterialRequestFolder[]> | MaterialRequestFolder[]>(MATERIAL_REQUEST_PATHS.folders(id));
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) return data.data;
-    return [];
+    const { data } = await api.get(MATERIAL_REQUEST_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [] };
   }
 }
 

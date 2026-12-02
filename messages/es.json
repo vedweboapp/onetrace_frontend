@@ -321,20 +321,14 @@
       "attachmentDestination": {
         "moveTitle": "Seleccionar destino de movimiento",
         "copyTitle": "Seleccionar destino de copia",
-        "movingFile": "Archivo",
-        "attachmentsRoot": "Adjuntos",
-        "rootFiles": "Todos los archivos (raíz)",
-        "rootHint": "Fuera de una carpeta",
-        "folder": "Carpeta",
+        "rootFiles": "Raíz",
         "searchPlaceholder": "Buscar carpetas…",
-        "chooseLocation": "Elegir ubicación",
-        "folderCount": "{count, plural, =0 {Sin carpetas} =1 {1 carpeta} other {# carpetas}}",
+        "chooseLocation": "Carpetas",
         "noFolders": "Ninguna carpeta coincide con tu búsqueda.",
         "current": "Actual",
         "cancel": "Cancelar",
         "moveHere": "Mover aquí",
-        "copyHere": "Copiar aquí",
-        "working": "Trabajando…"
+        "copyHere": "Copiar aquí"
       },
       "notesTab": {
         "title": "Notas",

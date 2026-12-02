@@ -10,6 +10,7 @@ import type { DispatchReturnRequest } from "@/features/dispatches/types/dispatch
 import { ReturnRequestAttachmentsTab } from "./return-request-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { EntityDetailScreen } from "@/shared/components/entity";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { AppButton, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
@@ -20,6 +21,7 @@ type Props = {
 
 export function ReturnToStockDetailScreen({ requestId }: Props) {
   const t = useTranslations("Dashboard.dispatches");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tabsStorageKey = useTabOrderStorageKey("returnToStockDetail");
@@ -55,7 +57,14 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
       }}
       loadError={t("return.loadListError")}
       fetch={fetchDispatchReturnRequest}
-      getTitle={(detail) => detail.request_number}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("returnToStock"), href: routes.dashboard.returnToStock },
+            { label: detail.request_number },
+          ]}
+        />
+      )}
       subtitle={(detail) => dispatchReturnWorkerSubtitle(detail)}
       headerExtension={
         <CustomizableAppTabs

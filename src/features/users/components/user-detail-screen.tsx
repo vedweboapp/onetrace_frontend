@@ -34,6 +34,7 @@ import {
   detailPageStackClassName,
 } from "@/shared/components/layout/detail-metric-card";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { useEntityDetailBack } from "@/shared/hooks/use-entity-detail-back";
 import { formatSettingsDetailDate } from "@/shared/components/settings/settings-detail-view";
 import {
@@ -83,6 +84,7 @@ function isUserDetailTabId(value: string | null): value is UserDetailTabId {
 
 export function UserDetailScreen({ userId }: { userId: number }) {
   const t = useTranslations("Dashboard.users");
+  const tSettingsNav = useTranslations("Dashboard.settingsNav");
   const tMeta = useTranslations("Dashboard.common.detail");
   const tActions = useTranslations("Dashboard.common.actions");
   const tCommon = useTranslations("Dashboard.common");
@@ -252,10 +254,17 @@ export function UserDetailScreen({ userId }: { userId: number }) {
     <div className="min-h-0 w-full pb-8 sm:pb-10">
       <DetailPageHeader
         title={
-          detail
-            ? `${detail.user_detail.first_name ?? ""} ${detail.user_detail.last_name ?? ""}`.trim() ||
-              detail.user_detail.email
-            : t("detailMetaTitle")
+          <EntityPathBreadcrumb
+            segments={[
+              { label: tSettingsNav("users"), href: routes.dashboard.settingsUsers },
+              {
+                label: detail
+                  ? `${detail.user_detail.first_name ?? ""} ${detail.user_detail.last_name ?? ""}`.trim() ||
+                    detail.user_detail.email
+                  : t("detailMetaTitle"),
+              },
+            ]}
+          />
         }
         titleLoading={loading && !detail}
         backHref={safeBack}

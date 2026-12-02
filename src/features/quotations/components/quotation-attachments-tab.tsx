@@ -119,6 +119,8 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
 
   const [folders, setFolders] = React.useState<QuotationFolder[]>([]);
   const [foldersLoading, setFoldersLoading] = React.useState(true);
+  const [libraryFiles, setLibraryFiles] = React.useState<QuotationAttachment[]>([]);
+  const [libraryReady, setLibraryReady] = React.useState(false);
   const [activeFolderId, setActiveFolderIdState] = React.useState<number | null>(urlFolderId);
 
   // Sync activeFolderId when url searchParam changes
@@ -202,9 +204,12 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
     try {
       setFoldersLoading(true);
       const data = await fetchQuotationFolders(detail.id);
-      setFolders(data);
+      setFolders(data.folders as QuotationFolder[]);
+      setLibraryFiles(data.files as QuotationAttachment[]);
+      setLibraryReady(true);
     } catch {
       setFolders([]);
+      setLibraryFiles([]);
     } finally {
       setFoldersLoading(false);
     }
@@ -212,13 +217,16 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
 
   React.useEffect(() => {
     void loadFolders();
-  }, [loadFolders]);
+  }, [loadFolders, detail.attachments]);
 
   const attachments: QuotationAttachment[] = React.useMemo(() => {
-    return ((detail.attachments ?? []) as QuotationAttachment[]).filter(
+    const source = (
+      libraryReady ? libraryFiles : ((detail.attachments ?? []) as QuotationAttachment[])
+    ) as QuotationAttachment[];
+    return source.filter(
       (a) => a && (a.file || a.file_name || (a as any).attachment || (a as any).file_url || (a as any).url),
     );
-  }, [detail.attachments]);
+  }, [detail.attachments, libraryFiles, libraryReady]);
 
   // Group files by folder
   const { folderFilesMap, unfiledFiles } = React.useMemo(() => {
