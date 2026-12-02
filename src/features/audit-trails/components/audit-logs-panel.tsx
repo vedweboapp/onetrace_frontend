@@ -10,6 +10,7 @@ import {
   fetchAuditTrailsPage,
   type AuditTrailFilterOption,
 } from "@/features/audit-trails/api/audit-trail.api";
+import { AuditTrailActorChip } from "@/features/audit-trails/components/audit-trail-actor-chip";
 import { AuditTrailFieldChangesModal } from "@/features/audit-trails/components/audit-trail-field-changes-modal";
 import type { AuditTrailEntry } from "@/features/audit-trails/types/audit-trail.types";
 import {
@@ -18,7 +19,6 @@ import {
   auditTrailHasFieldChanges,
   auditTrailModuleLabel,
   auditTrailOccurredAt,
-  auditTrailUserLabel,
   parseAuditTrailFieldChanges,
 } from "@/features/audit-trails/utils/audit-trail-display.util";
 import {
@@ -348,7 +348,6 @@ export function AuditLogsPanel() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {items.map((row, index) => {
                     const actor = auditTrailActorFromEntry(row);
-                    const actorName = auditTrailUserLabel(actor) ?? t("unknownUser");
                     const when = auditTrailOccurredAt(row);
                     const action = auditTrailActionLabel(row) || "—";
                     const moduleLabel = auditTrailModuleLabel(row) || "—";
@@ -364,14 +363,13 @@ export function AuditLogsPanel() {
                           {when ? formatFlexibleApiDate(when, dateFmt) : "—"}
                         </td>
                         <td className={cn("px-4 py-3 sm:px-6", cellTextClass)}>
-                          <p className={cn("font-medium text-slate-900 dark:text-slate-50", cellTextClass)}>
-                            {actorName}
-                          </p>
-                          {ip ? (
-                            <p className={cn("text-xs text-slate-400", cellTextClass)}>
-                              {t("table.ip", { ip })}
-                            </p>
-                          ) : null}
+                          <AuditTrailActorChip
+                            actor={actor}
+                            fallbackName={t("unknownUser")}
+                            ip={ip}
+                            ipLabel={ip ? t("table.ip", { ip }) : undefined}
+                            nameClassName={cellTextClass}
+                          />
                         </td>
                         <td className="px-4 py-3 sm:px-6">
                           <span
@@ -385,11 +383,19 @@ export function AuditLogsPanel() {
                         </td>
                         <td className={cn("px-4 py-3 sm:px-6", cellTextClass)}>
                           {resourceHref ? (
-                            <DetailEntityLink href={resourceHref} className={cn("font-medium", cellTextClass)}>
+                            <DetailEntityLink
+                              href={resourceHref}
+                              className={cn("font-mono font-medium tabular-nums", cellTextClass)}
+                            >
                               {resourceLabel}
                             </DetailEntityLink>
                           ) : (
-                            <span className={cn("block text-slate-700 dark:text-slate-200", cellTextClass)}>
+                            <span
+                              className={cn(
+                                "block font-mono tabular-nums text-slate-700 dark:text-slate-200",
+                                cellTextClass,
+                              )}
+                            >
                               {resourceLabel}
                             </span>
                           )}

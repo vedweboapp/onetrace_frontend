@@ -114,8 +114,11 @@ export function DispatchLineDetailScreen({ dispatchId, lineId }: Props) {
       <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
         {loading ? (
           <div className="space-y-3 p-4 sm:p-6">
-            <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-            <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+            <div className="h-10 animate-pulse 
+            rounded-lg 
+            bg-slate-100 dark:bg-slate-800" />
+            <div className="h-10 
+            animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
           </div>
         ) : error || !line || !detail ? (
           <p className="p-6 text-sm text-red-600 dark:text-red-400">{error ?? t("detailLoadError")}</p>

@@ -10,10 +10,10 @@ import {
   auditTrailHasFieldChanges,
   auditTrailOccurredAt,
   auditTrailPrimaryText,
-  auditTrailUserLabel,
   parseAuditTrailFieldChanges,
   sortAuditTrailsByDateDesc,
 } from "@/features/audit-trails/utils/audit-trail-display.util";
+import { AuditTrailActorChip } from "@/features/audit-trails/components/audit-trail-actor-chip";
 import { AuditTrailFieldChangesModal } from "@/features/audit-trails/components/audit-trail-field-changes-modal";
 import { ExpandableClampText } from "@/features/audit-trails/components/expandable-clamp-text";
 import { DetailPagePadding, DetailPanelCard } from "@/shared/components/layout/detail-metric-card";
@@ -84,12 +84,12 @@ export function EntityAuditTimeline({
             />
             {entries.map((entry, index) => {
               const actor = auditTrailActorFromEntry(entry);
-              const actorName = auditTrailUserLabel(actor);
               const actorRole = actor?.role?.trim() || "";
               const action = auditTrailActionLabel(entry);
               const when = auditTrailOccurredAt(entry);
               const description = auditTrailPrimaryText(entry);
               const hasChanges = auditTrailHasFieldChanges(entry);
+              const ip = entry.ip_address?.trim();
 
               return (
                 <li key={`${entry.id ?? "log"}-${index}`} className="relative pl-6">
@@ -117,18 +117,20 @@ export function EntityAuditTimeline({
                   >
                     {description || action || t("timeline.event")}
                   </ExpandableClampText>
-                  {actorName ? (
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                      {actorRole
-                        ? t("timeline.byActorRole", { name: actorName, role: actorRole })
-                        : t("timeline.byActor", { name: actorName })}
-                    </p>
-                  ) : null}
-                  {entry.ip_address?.trim() ? (
-                    <p className="mt-0.5 text-xs text-slate-400">
-                      {t("timeline.ip", { ip: entry.ip_address.trim() })}
-                    </p>
-                  ) : null}
+                  <div className="mt-2">
+                    <AuditTrailActorChip
+                      actor={actor}
+                      fallbackName={t("unknownUser")}
+                      ip={ip}
+                      ipLabel={
+                        ip
+                          ? actorRole
+                            ? `${actorRole} · ${t("timeline.ip", { ip })}`
+                            : t("timeline.ip", { ip })
+                          : actorRole || undefined
+                      }
+                    />
+                  </div>
                   {hasChanges ? (
                     <div className="mt-2">
                       <AppButton
