@@ -28,6 +28,7 @@ import { moveEntityAttachment } from "@/shared/attachments/move-entity-attachmen
 import { SelectAttachmentDestinationModal } from "@/shared/attachments/select-attachment-destination-modal";
 import { EntityAttachmentsLibraryRoot } from "@/shared/attachments/entity-attachments-library-root";
 import { EntityAttachmentsFilesTable } from "@/shared/attachments/entity-attachments-files-table";
+import { EntityAttachmentDragMovePanel } from "@/shared/attachments/entity-attachment-drag-move-panel";
 import { QUOTATION_PATHS } from "@/features/quotations/api/quotation.paths";
 import type { QuotationFolder } from "@/features/quotations/types/quotation-folder.types";
 import type { QuotationDetail } from "@/features/quotations/types/quotation.types";
@@ -160,6 +161,8 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
   const [deletingAttachmentId, setDeletingAttachmentId] = React.useState<number | null>(null);
   const [isDraggingOver, setIsDraggingOver] = React.useState(false);
   const [dragOverFolderId, setDragOverFolderId] = React.useState<number | null>(null);
+  const [isDraggingAttachment, setIsDraggingAttachment] = React.useState(false);
+  const [dragMoveTargetId, setDragMoveTargetId] = React.useState<number | null | undefined>(undefined);
   const dragCounterRef = React.useRef(0);
 
   const loadFolders = React.useCallback(async () => {
@@ -383,7 +386,10 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
   const handleContainerDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
     dragCounterRef.current += 1;
-    if (e.dataTransfer.types.includes("Files") || e.dataTransfer.types.includes("application/json")) {
+    const types = Array.from(e.dataTransfer.types);
+    const isInternalMove = types.includes("application/json");
+    // Upload overlay only for OS file drops — not internal attachment moves.
+    if (!isInternalMove && types.includes("Files")) {
       setIsDraggingOver(true);
     }
   };
@@ -407,6 +413,8 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
     dragCounterRef.current = 0;
     setIsDraggingOver(false);
     setDragOverFolderId(null);
+    setIsDraggingAttachment(false);
+    setDragMoveTargetId(undefined);
 
     // Drag file onto root/empty area → move to unfiled (or keep in current folder view).
     const rawData = e.dataTransfer.getData("application/json");
@@ -456,6 +464,8 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
     dragCounterRef.current = 0;
     setIsDraggingOver(false);
     setDragOverFolderId(null);
+    setIsDraggingAttachment(false);
+    setDragMoveTargetId(undefined);
 
     // Inward move: internal attachment drag → into folder
     const rawData = e.dataTransfer.getData("application/json");
@@ -473,6 +483,50 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       void handleFileUpload(e.dataTransfer.files, folderId);
+    }
+  };
+
+  const handleDragMoveTargetEnter = (e: React.DragEvent, folderId: number | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragMoveTargetId(folderId);
+  };
+
+  const handleDragMoveTargetOver = (e: React.DragEvent, folderId: number | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "move";
+    if (dragMoveTargetId !== folderId) {
+      setDragMoveTargetId(folderId);
+    }
+  };
+
+  const handleDragMoveTargetLeave = (e: React.DragEvent, folderId: number | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (dragMoveTargetId === folderId) {
+      setDragMoveTargetId(undefined);
+    }
+  };
+
+  const handleDragMoveTargetDrop = (e: React.DragEvent, folderId: number | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current = 0;
+    setIsDraggingOver(false);
+    setDragOverFolderId(null);
+    setIsDraggingAttachment(false);
+    setDragMoveTargetId(undefined);
+
+    const rawData = e.dataTransfer.getData("application/json");
+    if (!rawData) return;
+    try {
+      const parsed = JSON.parse(rawData) as { attachmentId?: unknown };
+      if (typeof parsed.attachmentId === "number") {
+        void handleMoveAttachment(parsed.attachmentId, folderId);
+      }
+    } catch {
+      // ignore
     }
   };
 
@@ -678,28 +732,18 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
         )}
 
         {activeFolderId != null && (
-          <div className="space-y-6 p-4">
-            {folders.length > 0 ? (
-              <EntityAttachmentsLibraryRoot
-                folders={folders}
-                rootFiles={[]}
-                fileCountByFolderId={folderFilesMap}
-                dragOverFolderId={dragOverFolderId}
-                emptyTitle={t("attachmentsTab.emptyTitle")}
-                emptyDescription={t("attachmentsTab.emptyDescription")}
-                deletingAttachmentId={deletingAttachmentId}
-                onOpenFolder={(id) => setActiveFolderId(id)}
-                onRenameFolder={(folder) => openRenameFolderModal(folder)}
-                onDeleteFolder={(folder) => void handleDeleteFolder(folder)}
-                onDeleteFile={(att) => void handleDeleteAttachment(att.id)}
-                onMoveFile={(att) => setPendingMoveAttachment(att)}
-                onCopyFile={(att) => setPendingCopyAttachment(att)}
-                onFolderDragEnter={handleFolderDragEnter}
-                onFolderDragOver={handleFolderDragOver}
-                onFolderDragLeave={handleFolderDragLeave}
-                onFolderDrop={handleFolderDrop}
-              />
-            ) : null}
+          <div className="space-y-4 p-4">
+            <EntityAttachmentDragMovePanel
+              open={isDraggingAttachment}
+              folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+              sourceFolderId={activeFolderId}
+              dragOverTargetId={dragMoveTargetId}
+              includeUnfiled
+              onTargetDragEnter={handleDragMoveTargetEnter}
+              onTargetDragOver={handleDragMoveTargetOver}
+              onTargetDragLeave={handleDragMoveTargetLeave}
+              onTargetDrop={handleDragMoveTargetDrop}
+            />
             <EntityAttachmentsFilesTable
               files={displayedFiles}
               emptyTitle={t("folders.emptyFolder")}
@@ -710,6 +754,15 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
               onDelete={(att) => void handleDeleteAttachment(att.id)}
               onMove={(att) => setPendingMoveAttachment(att)}
               onCopy={(att) => setPendingCopyAttachment(att)}
+              onInternalDragStart={() => {
+                setIsDraggingAttachment(true);
+                setDragMoveTargetId(undefined);
+              }}
+              onInternalDragEnd={() => {
+                setIsDraggingAttachment(false);
+                setDragMoveTargetId(undefined);
+                setDragOverFolderId(null);
+              }}
             />
           </div>
         )}

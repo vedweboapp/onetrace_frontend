@@ -8,6 +8,8 @@ import { ITEM_PATHS } from "@/features/items/api/item.paths";
 import { ItemDetailBody } from "@/features/items/components/item-detail-body";
 import type { Item } from "@/features/items/types/item.types";
 import { ItemAttachmentsTab } from "./item-attachments-tab";
+import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
+import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailDeleteEditActions,
@@ -54,6 +56,7 @@ export function ItemDetailScreen({ itemId }: Props) {
       { id: "details", label: tAudit("tabDetails") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
   );
@@ -120,6 +123,12 @@ export function ItemDetailScreen({ itemId }: Props) {
           <ItemAttachmentsTab detail={detail} onSaved={retry} />
         ) : activeTab === "notes" ? (
           <EntityNotesTab detailPath={ITEM_PATHS.detail(detail.id)} />
+        ) : activeTab === "timeline" ? (
+          <EntityAuditTimeline
+            module={AUDIT_TRAIL_MODULES.item}
+            objectId={detail.id}
+            dateFmt={dateFmt}
+          />
         ) : (
           <ItemDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
         )

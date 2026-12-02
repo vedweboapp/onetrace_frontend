@@ -111,7 +111,8 @@ export function DispatchLineDetailScreen({ dispatchId, lineId }: Props) {
         backAriaLabel={t("detail.lineBackAria")}
       />
 
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className="rounded-none border-0  s
+      shadow-none ring-0">
         {loading ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse 
@@ -122,7 +123,8 @@ export function DispatchLineDetailScreen({ dispatchId, lineId }: Props) {
           </div>
         ) : error || !line || !detail ? (
           <p className="p-6 text-sm text-red-600 dark:text-red-400">{error ?? t("detailLoadError")}</p>
-        ) : (
+        ) : ( 
+
           <div className="p-4 sm:p-6">
             <DispatchLineDetailContent
               dispatchId={detail.id}
