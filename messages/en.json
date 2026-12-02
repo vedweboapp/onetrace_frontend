@@ -809,6 +809,7 @@
         "action": "Action",
         "resource": "Resource",
         "module": "Module",
+        "description": "Description",
         "changes": "Changes",
         "ip": "IP: {ip}",
         "viewChanges": "View {count}"

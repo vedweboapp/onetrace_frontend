@@ -798,6 +798,7 @@
         "action": "Acción",
         "resource": "Recurso",
         "module": "Módulo",
+        "description": "Descripción",
         "changes": "Cambios",
         "ip": "IP: {ip}",
         "viewChanges": "Ver {count}"

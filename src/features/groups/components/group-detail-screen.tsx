@@ -9,6 +9,8 @@ import { GroupDetailBody } from "@/features/groups/components/group-detail-body"
 import { GroupSubgroupsTab } from "@/features/groups/components/group-subgroups-tab";
 import type { Group } from "@/features/groups/types/group.types";
 import { GroupAttachmentsTab } from "./group-attachments-tab";
+import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
+import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailDeleteEditActions,
@@ -56,6 +58,7 @@ export function GroupDetailScreen({ groupId }: Props) {
       { id: "subgroups", label: t("detail.tabSubgroups") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [t, tAudit, tCommon],
   );
@@ -124,6 +127,12 @@ export function GroupDetailScreen({ groupId }: Props) {
           <GroupAttachmentsTab detail={detail} onSaved={retry} />
         ) : activeTab === "notes" ? (
           <EntityNotesTab detailPath={GROUP_PATHS.detail(detail.id)} />
+        ) : activeTab === "timeline" ? (
+          <EntityAuditTimeline
+            module={AUDIT_TRAIL_MODULES.group}
+            objectId={detail.id}
+            dateFmt={dateFmt}
+          />
         ) : (
           <GroupDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
         )

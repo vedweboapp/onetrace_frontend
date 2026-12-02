@@ -64,6 +64,9 @@ type Props = {
   onDelete: (file: EntityAttachment) => void;
   onMove: (file: EntityAttachment) => void;
   onCopy: (file: EntityAttachment) => void;
+  /** Fired when an internal file row drag starts / ends (for in-folder move targets). */
+  onInternalDragStart?: (file: EntityAttachment) => void;
+  onInternalDragEnd?: () => void;
   className?: string;
 };
 
@@ -79,6 +82,8 @@ export function EntityAttachmentsFilesTable({
   onDelete,
   onMove,
   onCopy,
+  onInternalDragStart,
+  onInternalDragEnd,
   className,
 }: Props) {
   const t = useTranslations("Dashboard.common.attachmentLibrary");
@@ -169,6 +174,10 @@ export function EntityAttachmentsFilesTable({
                       JSON.stringify({ attachmentId: file.id }),
                     );
                     e.dataTransfer.effectAllowed = "move";
+                    onInternalDragStart?.(file);
+                  }}
+                  onDragEnd={() => {
+                    onInternalDragEnd?.();
                   }}
                   className={cn(
                     "group border-b border-slate-100 last:border-b-0 hover:bg-slate-50/80 dark:border-slate-800/80 dark:hover:bg-slate-900/50",

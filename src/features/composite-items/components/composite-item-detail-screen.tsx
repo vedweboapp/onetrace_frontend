@@ -12,6 +12,8 @@ import { ITEM_PATHS } from "@/features/items/api/item.paths";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import { ItemDetailBody } from "@/features/items/components/item-detail-body";
 import { CompositeItemAttachmentsTab } from "./composite-item-attachments-tab";
+import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
+import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailDeleteEditActions,
@@ -57,6 +59,7 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
       { id: "details", label: tAudit("tabDetails") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
   );
@@ -126,6 +129,12 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
           <CompositeItemAttachmentsTab detail={detail} onSaved={retry} />
         ) : activeTab === "notes" ? (
           <EntityNotesTab detailPath={ITEM_PATHS.detail(detail.id)} />
+        ) : activeTab === "timeline" ? (
+          <EntityAuditTimeline
+            module={AUDIT_TRAIL_MODULES.compositeItem}
+            objectId={detail.id}
+            dateFmt={dateFmt}
+          />
         ) : (
           <ItemDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
         )
