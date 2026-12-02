@@ -129,7 +129,9 @@ rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
         {returnable > 0 ? (
           <div className="rounded-lg border 
  
-           border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/40">
+           border-slate-200 bg-slate-50 p-3
+
+           dark:border-slate-700 dark:bg-slate-900/40">
             <p className="mb-2 text-xs text-slate-600 dark:text-slate-400">{t("restock.hint")}</p>
             <label className="flex items-center justify-between gap-3">
               <span className="text-sm font-medium">{t("restock.returnQty")}</span>

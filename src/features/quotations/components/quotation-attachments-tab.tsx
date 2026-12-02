@@ -36,6 +36,7 @@ import {
 import { updateQuotationAttachments } from "@/features/quotations/api/quotation.api";
 import { moveEntityAttachment } from "@/shared/attachments/move-entity-attachment.util";
 import { SelectAttachmentDestinationModal } from "@/shared/attachments/select-attachment-destination-modal";
+import { EntityAttachmentsLibraryRoot } from "@/shared/attachments/entity-attachments-library-root";
 import { QUOTATION_PATHS } from "@/features/quotations/api/quotation.paths";
 import type { QuotationFolder } from "@/features/quotations/types/quotation-folder.types";
 import type { QuotationAttachment, QuotationDetail } from "@/features/quotations/types/quotation.types";
@@ -121,6 +122,7 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
   const [foldersLoading, setFoldersLoading] = React.useState(true);
   const [libraryFiles, setLibraryFiles] = React.useState<QuotationAttachment[]>([]);
   const [libraryReady, setLibraryReady] = React.useState(false);
+  const [libraryRootFiles, setLibraryRootFiles] = React.useState<QuotationAttachment[]>([]);
   const [activeFolderId, setActiveFolderIdState] = React.useState<number | null>(urlFolderId);
 
   // Sync activeFolderId when url searchParam changes
@@ -206,10 +208,12 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
       const data = await fetchQuotationFolders(detail.id);
       setFolders(data.folders as QuotationFolder[]);
       setLibraryFiles(data.files as QuotationAttachment[]);
+      setLibraryRootFiles(data.rootFiles as QuotationAttachment[]);
       setLibraryReady(true);
     } catch {
       setFolders([]);
       setLibraryFiles([]);
+      setLibraryRootFiles([]);
     } finally {
       setFoldersLoading(false);
     }
@@ -705,158 +709,53 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
         </div>
 
         {/* Root view: show Folders Grid and Unfiled Files */}
-        {activeFolderId == null && (
-          <div className="space-y-6">
-            {/* Folders Section */}
-            {folders.length > 0 && (
-              <div>
-
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 p-4">
-                  {folders.map((folder) => {
-                    const count = folderFilesMap.get(folder.id)?.length ?? 0;
-                    return (
-                      <div
-                        key={folder.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setActiveFolderId(folder.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setActiveFolderId(folder.id);
-                          }
-                        }}
-                        onDragEnter={(e) => handleFolderDragEnter(e, folder.id)}
-                        onDragOver={(e) => handleFolderDragOver(e, folder.id)}
-                        onDragLeave={(e) => handleFolderDragLeave(e, folder.id)}
-                        onDrop={(e) => handleFolderDrop(e, folder.id)}
-                        className={cn(
-                          "group relative flex flex-col items-center justify-between rounded-xl bg-transparent p-3 transition duration-150",
-                          "hover:bg-slate-100/60 dark:hover:bg-slate-800/40",
-                          "cursor-pointer text-center",
-                          dragOverFolderId === folder.id && [
-                            "ring-2 ring-[color:var(--dash-accent,#111111)] bg-[color:var(--dash-accent,#111111)]/10 scale-105 shadow-md",
-                          ],
-                        )}
-                      >
-                        {/* Folder action controls in top-right corner */}
-                        <div
-                          className="absolute right-1 top-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openRenameFolderModal(folder);
-                            }}
-                            title={t("folders.renameFolder")}
-                            className="inline-flex size-6 items-center justify-center rounded-md bg-transparent text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700/60 dark:hover:text-slate-200"
-                          >
-                            <Edit3 className="size-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleDeleteFolder(folder);
-                            }}
-                            title={t("folders.deleteFolder")}
-                            className="inline-flex size-6 items-center justify-center rounded-md bg-transparent text-slate-400 hover:bg-rose-100/60 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                          >
-                            <Trash2 className="size-3" />
-                          </button>
-                        </div>
-
-                        {/* Big Fill Folder with dynamic appearance color */}
-                        <div className="flex w-full items-center justify-center pt-2 pb-1">
-                          <Folder
-                            className="size-16 sm:size-20 fill-[color:var(--dash-accent,#111111)] text-[color:var(--dash-accent,#111111)] drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                            strokeWidth={1}
-                          />
-                        </div>
-
-                        {/* Folder Title at the bottom of the folder */}
-                        <div className="mt-2 w-full min-w-0">
-                          <p
-                            className="truncate text-sm font-semibold text-slate-800 transition-colors group-hover:text-[color:var(--dash-accent,#111111)] dark:text-slate-100"
-                            title={folder.name}
-                          >
-                            {folder.name}
-                          </p>
-                          <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
-                            {count === 1 ? "1 file" : `${count} files`}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                {activeFolderId == null && (
+          <EntityAttachmentsLibraryRoot
+            folders={folders}
+            rootFiles={libraryReady ? libraryRootFiles : unfiledFiles}
+            fileCountByFolderId={folderFilesMap}
+            dragOverFolderId={dragOverFolderId}
+            emptyTitle={t("attachmentsTab.emptyTitle")}
+            emptyDescription={t("attachmentsTab.emptyDescription")}
+            onOpenFolder={(id) => setActiveFolderId(id)}
+            onRenameFolder={(folder) => openRenameFolderModal(folder)}
+            onDeleteFolder={(folder) => void handleDeleteFolder(folder)}
+            onFolderDragEnter={handleFolderDragEnter}
+            onFolderDragOver={handleFolderDragOver}
+            onFolderDragLeave={handleFolderDragLeave}
+            onFolderDrop={handleFolderDrop}
+            renderFileActions={(att) => (
+              <>
+                <button
+                  type="button"
+                  disabled={deletingAttachmentId === att.id}
+                  onClick={() => void handleDeleteAttachment(att.id)}
+                  title={t("attachmentsTab.remove")}
+                  className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingMoveAttachment(att)}
+                  title="Move to"
+                  className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                >
+                  <FolderInput className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingCopyAttachment(att)}
+                  title="Copy to"
+                  className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                >
+                  <Copy className="size-3.5" />
+                </button>
+              </>
             )}
-
-            {/* Unfiled Files Section */}
-            {unfiledFiles.length > 0 && (
-              <div className="pt-1">
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {folders.length > 0 ? t("folders.rootFiles") : t("attachmentsTab.title")} ({unfiledFiles.length})
-                  </h3>
-                </div>
-
-                <div className="divide-y-0">
-                  {unfiledFiles.map((att, idx) => (
-                    <AttachmentRowItem
-                      key={att.id ?? `unfiled-${idx}`}
-                      attachment={att}
-                      onDelete={() => void handleDeleteAttachment(att.id)}
-                      deleting={deletingAttachmentId === att.id}
-                      onMoveTo={() => setPendingMoveAttachment(att)}
-                      onCopyTo={() => setPendingCopyAttachment(att)}
-                      isPendingMove={pendingMoveAttachment?.id === att.id}
-                      tDownload={t("attachmentsTab.download")}
-                      tRemove={t("attachmentsTab.remove")}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Everything is empty */}
-            {isEverythingEmpty && (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200/90 py-16 text-center dark:border-slate-800/90">
-                <Folder className="size-16 fill-[color:var(--dash-accent,#111111)] text-[color:var(--dash-accent,#111111)] opacity-80" strokeWidth={1} />
-                <h3 className="mt-4 text-base font-semibold text-slate-800 dark:text-slate-100">
-                  {t("attachmentsTab.emptyTitle")}
-                </h3>
-                <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
-                  {t("attachmentsTab.emptyDescription")}
-                </p>
-                <div className="mt-5 flex items-center justify-center gap-6">
-                  <button
-                    type="button"
-                    disabled={uploading}
-                    onClick={triggerFileInput}
-                    className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-sm font-medium text-[color:var(--dash-accent,#111111)] underline underline-offset-4 hover:opacity-80 transition-opacity cursor-pointer disabled:opacity-50"
-                  >
-                    <Upload className="size-4" />
-                    <span>{uploading ? "Uploading…" : t("attachmentsTab.addFiles")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openCreateFolderModal}
-                    className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-sm font-medium text-slate-600 underline underline-offset-4 hover:opacity-80 transition-opacity cursor-pointer dark:text-slate-400"
-                  >
-                    <FolderPlus className="size-4" />
-                    <span>{t("folders.newFolder")}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          />
         )}
 
-        {/* Inside a folder: show ONLY the files of this folder */}
         {activeFolderId != null && (
           <div className="p-4">
             {displayedFiles.length === 0 ? (
