@@ -58,6 +58,7 @@ export const DEFAULT_TAB_LAYOUTS: TabLayoutsMap = {
   materialRequestDetail: { order: ["overview", "dispatches", "timeline"], hidden: [] },
   userDetail: { order: ["overview", "scheduling"], hidden: [] },
   usersSettings: { order: ["users", "groups"], hidden: [] },
+  materialsCatalogue: { order: ["items", "composite", "groups"], hidden: [] },
   personalProfile: { order: ["profile", "appearance"], hidden: [] },
   companySettings: { order: ["organization", "currencies", "schedule"], hidden: [] },
   dataAdministration: { order: ["import", "export"], hidden: [] },

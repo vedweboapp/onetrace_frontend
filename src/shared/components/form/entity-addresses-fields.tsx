@@ -22,7 +22,7 @@ import {
   type EntityAddressFormRow,
 } from "@/shared/form/entity-address-form.util";
 import { FIELD_MAX_LENGTH } from "@/shared/form/field-max-length.util";
-import { sanitizeAddressInput, sanitizeDigitsInput } from "@/shared/form/field-input.util";
+import { sanitizeDigitsInput } from "@/shared/form/field-input.util";
 import type { PlaceSuggestion } from "@/shared/types/place-suggestion.types";
 import { applyPlaceSuggestionToForm, buildAddressSearchContext } from "@/shared/utils/address-place-form.util";
 import {
@@ -74,9 +74,10 @@ function applyPlaceToRow<T extends FieldValues>(
   index: number,
   place: PlaceSuggestion,
   withCoordinates: boolean,
+  line: "1" | "2" = "1",
 ) {
   applyPlaceSuggestionToForm(setValue, place, {
-    line: "1",
+    line,
     withCoordinates,
     fieldPrefix: `addresses.${index}`,
   });
@@ -228,6 +229,7 @@ export function EntityAddressesFields<T extends FieldValues>({
                       contextCity={searchContext.city}
                       contextState={searchContext.state}
                       contextCountry={searchContext.country}
+                      contextPincode={searchContext.pincode}
                       disabled={disabled}
                       invalid={Boolean(rowErrors?.address_line_1)}
                       error={
@@ -236,7 +238,7 @@ export function EntityAddressesFields<T extends FieldValues>({
                           : undefined
                       }
                       onSelectPlace={(place) => {
-                        applyPlaceToRow(setValue, index, place, includeGeo);
+                        applyPlaceToRow(setValue, index, place, includeGeo, "1");
                         clearErrors?.(
                           [
                             `addresses.${index}.address_line_1`,
@@ -283,15 +285,33 @@ export function EntityAddressesFields<T extends FieldValues>({
                   name={`addresses.${index}.address_line_2` as Path<T>}
                   render={({ field: f }) => (
                     <FieldGroup label={labels.addressLine2} htmlFor={`${rowIdPrefix}-line2`}>
-                      <input
+                      <AddressPlaceAutocomplete
                         id={`${rowIdPrefix}-line2`}
-                        autoComplete="address-line2"
-                        className={surfaceInputClassName}
-                        disabled={disabled}
-                        maxLength={FIELD_MAX_LENGTH.ADDRESS_LINE}
                         value={String(f.value ?? "")}
-                        onChange={(e) => f.onChange(sanitizeAddressInput(e.target.value))}
+                        onChange={(next) => {
+                          f.onChange(next);
+                          setAddressTextField(`addresses.${index}.address_line_2` as Path<T>, next);
+                        }}
                         onBlur={f.onBlur}
+                        countryIso={countryIso}
+                        contextCity={searchContext.city}
+                        contextState={searchContext.state}
+                        contextCountry={searchContext.country}
+                        contextPincode={searchContext.pincode}
+                        disabled={disabled}
+                        onSelectPlace={(place) => {
+                          applyPlaceToRow(setValue, index, place, includeGeo, "2");
+                          clearErrors?.(
+                            [
+                              `addresses.${index}.address_line_2`,
+                              `addresses.${index}.pincode`,
+                              `addresses.${index}.city`,
+                              `addresses.${index}.state_iso`,
+                              `addresses.${index}.country_iso`,
+                            ] as Path<T>[],
+                          );
+                        }}
+                        maxLength={FIELD_MAX_LENGTH.ADDRESS_LINE}
                       />
                     </FieldGroup>
                   )}

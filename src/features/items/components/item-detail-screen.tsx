@@ -17,6 +17,7 @@ import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { MaterialsPathBreadcrumb } from "@/features/items/components/materials-path-breadcrumb";
 
 type Props = {
   itemId: number;
@@ -24,6 +25,7 @@ type Props = {
 
 export function ItemDetailScreen({ itemId }: Props) {
   const t = useTranslations("Dashboard.items");
+  const tMaterials = useTranslations("Dashboard.materials");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
@@ -63,7 +65,15 @@ export function ItemDetailScreen({ itemId }: Props) {
       listRoute={routes.dashboard.items}
       loadError={t("loadError")}
       fetch={fetchItem}
-      getTitle={(detail) => detail.name}
+      getTitle={(detail) => (
+        <MaterialsPathBreadcrumb
+          segments={[
+            { label: tMaterials("title"), href: routes.dashboard.items },
+            { label: tMaterials("tabs.items"), href: routes.dashboard.items },
+            { label: detail.name },
+          ]}
+        />
+      )}
       labels={{
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),

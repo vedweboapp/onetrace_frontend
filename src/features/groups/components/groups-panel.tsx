@@ -45,6 +45,7 @@ import {
   massSelectionColumn,
   useEntityListMassActions,
 } from "@/shared/mass-actions";
+import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
 
 const EMPTY_COMPOSITE_BY_ID = new Map<number, never>();
 
@@ -248,6 +249,7 @@ export function GroupsPanel() {
 
   return (
     <div className={listPageRootClassName()}>
+      <MaterialsCatalogueTabs />
       {!hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}

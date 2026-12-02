@@ -68,11 +68,14 @@ export function DispatchLineDetailPanel({ dispatchId, line, dateFmt, onRestocked
       <div className="space-y-4 text-sm">
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("table.workerName")}</dt>
+            <dt className="text-xs font-semibold uppercase 
+            tracking-wide text-slate-500">{t("table.workerName")}</dt>
             <dd className="mt-1 font-medium">{dispatchWorkerLabel(line.worker_name)}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("table.requested")}</dt>
+            <dt className="text-xs font-semibold 
+            
+            uppercase tracking-wide text-slate-500">{t("table.requested")}</dt>
             <dd className="mt-1 tabular-nums font-medium">{line.requested_quantity.toFixed(0)}</dd>
           </div>
           <div>

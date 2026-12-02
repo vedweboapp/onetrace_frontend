@@ -9,8 +9,10 @@ import { DetailEntityLink, DetailSystemMetadataSection } from "@/shared/componen
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import {
   DetailAddressLine1EditableField,
+  DetailAddressLineEditableField,
+  flatAddressLine2PatchFromPlace,
   flatAddressPatchFromPlace,
-} from "@/shared/components/layout/detail-address-line1-field";
+} from "@/shared/components/layout/detail-address-line-field";
 import {
   DetailAddressLocationFields,
   detailLocationCountryPayload,
@@ -245,16 +247,22 @@ export function SiteDetailBody({
             >
               {addressParts.line1?.trim() ? addressParts.line1 : null}
             </DetailAddressLine1EditableField>
-            <DetailEditableField
+            <DetailAddressLineEditableField
+              fieldId={`${String(detail.id)}-line2`}
+              line="2"
               label={t("fields.addressLine2")}
-              value={addressParts.line2 ?? ""}
-              kind="text"
+              addressLine={addressParts.line2}
+              country={addressParts.country}
+              state={addressParts.state}
+              city={addressParts.city}
+              pincode={addressParts.pincode}
               editAriaLabel={tActions("edit")}
               empty="—"
-              onSave={(next) => patchSiteField({ address_line_2: next })}
+              onSaveLine={(next) => patchSiteField({ address_line_2: next })}
+              onSavePlace={(place) => patchSiteField(flatAddressLine2PatchFromPlace(place))}
             >
               {addressParts.line2?.trim() ? addressParts.line2 : null}
-            </DetailEditableField>
+            </DetailAddressLineEditableField>
             <DetailAddressLocationFields
               country={addressParts.country}
               state={addressParts.state}
