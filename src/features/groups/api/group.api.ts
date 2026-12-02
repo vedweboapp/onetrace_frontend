@@ -104,7 +104,7 @@ export async function fetchGroupFolders(id: number): Promise<EntityAttachmentsLi
     const { data } = await api.get(GROUP_PATHS.folders(id));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

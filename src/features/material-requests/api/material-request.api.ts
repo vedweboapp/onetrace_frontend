@@ -133,7 +133,7 @@ export async function fetchMaterialRequestFolders(id: number): Promise<EntityAtt
     const { data } = await api.get(MATERIAL_REQUEST_PATHS.folders(id));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

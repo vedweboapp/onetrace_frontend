@@ -92,7 +92,7 @@ export async function fetchContactFolders(id: number): Promise<EntityAttachments
     const { data } = await api.get(CONTACT_PATHS.folders(id));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

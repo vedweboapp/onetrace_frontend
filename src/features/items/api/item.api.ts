@@ -108,7 +108,7 @@ export async function fetchItemFolders(id: number): Promise<EntityAttachmentsLib
     const { data } = await api.get(ITEM_PATHS.folders(id));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

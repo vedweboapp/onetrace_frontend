@@ -105,7 +105,7 @@ export async function fetchSiteFolders(id: number): Promise<EntityAttachmentsLib
     const { data } = await api.get(SITE_PATHS.folders(id));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

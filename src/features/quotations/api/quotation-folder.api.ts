@@ -10,7 +10,7 @@ export async function fetchQuotationFolders(quotationId: number): Promise<Entity
     const { data } = await api.get(QUOTATION_PATHS.folders(quotationId));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

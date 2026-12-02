@@ -92,7 +92,7 @@ export async function fetchPurchaseOrderFolders(id: number): Promise<EntityAttac
     const { data } = await api.get(PURCHASE_ORDER_PATHS.folders(id));
     return parseEntityAttachmentsLibrary(data);
   } catch {
-    return { folders: [], files: [] };
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

@@ -60,7 +60,8 @@ type FolderRow = EntityFolderRef & { id: number; name: string };
 type Props = {
   folders: FolderRow[];
   rootFiles: EntityAttachment[];
-  fileCountByFolderId?: Map<number, number>;
+  /** Either a count map or a files-by-folder map (length is used). */
+  fileCountByFolderId?: ReadonlyMap<number, number | readonly unknown[]>;
   dragOverFolderId?: number | null;
   emptyTitle: string;
   emptyDescription: string;
@@ -132,10 +133,17 @@ export function EntityAttachmentsLibraryRoot({
               </thead>
               <tbody>
                 {folders.map((folder) => {
+                  const mapped = fileCountByFolderId?.get(folder.id);
+                  const mappedCount =
+                    typeof mapped === "number"
+                      ? mapped
+                      : Array.isArray(mapped)
+                        ? mapped.length
+                        : undefined;
                   const count =
                     folder.file_count ??
                     folder.attachments?.length ??
-                    fileCountByFolderId?.get(folder.id) ??
+                    mappedCount ??
                     0;
                   return (
                     <tr

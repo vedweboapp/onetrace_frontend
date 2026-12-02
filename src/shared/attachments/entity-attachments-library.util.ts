@@ -11,8 +11,8 @@ export type EntityFolderRef = {
   id: number;
   name: string;
   is_default?: boolean;
-  created_at?: string | null;
-  modified_at?: string | null;
+  created_at?: string;
+  modified_at?: string;
   created_by?: EntityAttachmentActor | null;
   modified_by?: EntityAttachmentActor | null;
   /** Files nested under this folder in the API payload. */
@@ -100,8 +100,8 @@ function readFolderArray(value: unknown): EntityFolderRef[] {
       id: row.id as number,
       name: row.name as string,
       is_default: row.is_default === true,
-      created_at: typeof row.created_at === "string" ? row.created_at : null,
-      modified_at: typeof row.modified_at === "string" ? row.modified_at : null,
+      created_at: typeof row.created_at === "string" ? row.created_at : undefined,
+      modified_at: typeof row.modified_at === "string" ? row.modified_at : undefined,
       created_by: readActor(row.created_by),
       modified_by: readActor(row.modified_by),
       attachments: nested,
