@@ -324,6 +324,24 @@
         "movedToast": "File moved successfully",
         "moveError": "Could not move file."
       },
+      "attachmentDestination": {
+        "moveTitle": "Select move destination",
+        "copyTitle": "Select copy destination",
+        "movingFile": "File",
+        "attachmentsRoot": "Attachments",
+        "rootFiles": "All files (root)",
+        "rootHint": "Not inside a folder",
+        "folder": "Folder",
+        "searchPlaceholder": "Search folders…",
+        "chooseLocation": "Choose location",
+        "folderCount": "{count, plural, =0 {No folders} =1 {1 folder} other {# folders}}",
+        "noFolders": "No folders match your search.",
+        "current": "Current",
+        "cancel": "Cancel",
+        "moveHere": "Move here",
+        "copyHere": "Copy here",
+        "working": "Working…"
+      },
       "notesTab": {
         "title": "Notes",
         "noteTitle": "Title",
@@ -598,11 +616,21 @@
       "materialRequests": "Material Requests",
       "dispatches": "Dispatches",
       "returnToStock": "Returns",
-      "products": "Products",
+      "products": "Materials",
+      "materials": "Materials",
       "items": "Items",
       "itemsPlain": "Items",
       "compositeItems": "Composite items",
       "labours": "Labours"
+    },
+    "materials": {
+      "title": "Materials",
+      "tabs": {
+        "aria": "Materials sections",
+        "items": "Items",
+        "compositeItems": "Composite items",
+        "groups": "Groups"
+      }
     },
     "settingsNav": {
       "title": "Settings",
@@ -3237,7 +3265,7 @@
       },
       "location": {
         "searchPlaceholder": "Start typing street address…",
-        "googleSearchPlaceholder": "Search address...",
+        "googleSearchPlaceholder": "Search address or pincode…",
         "siteNameSearchPlaceholder": "Search place name...",
         "searchPlaceholderLine2": "Apartment, suite, building (optional)…",
         "searching": "Searching places…",

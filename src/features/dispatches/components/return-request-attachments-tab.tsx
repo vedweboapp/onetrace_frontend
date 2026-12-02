@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   ArrowLeft,
   Check,
-  ClipboardPaste,
   Copy,
   Download,
   Edit3,
@@ -35,6 +34,7 @@ import {
   updateReturnRequestFolder,
 } from "@/features/dispatches/api/dispatch.api";
 import { moveEntityAttachment } from "@/shared/attachments/move-entity-attachment.util";
+import { SelectAttachmentDestinationModal } from "@/shared/attachments/select-attachment-destination-modal";
 import { DISPATCH_RETURN_REQUEST_PATHS } from "@/features/dispatches/api/dispatch.paths";
 import type { ReturnRequestFolder } from "@/features/dispatches/types/dispatch-folder.types";
 import type { DispatchReturnRequest } from "@/features/dispatches/types/dispatch.types";
@@ -955,70 +955,37 @@ export function ReturnRequestAttachmentsTab({ detail, onSaved }: ReturnRequestAt
         </form>
       </AppModal>
 
-      {pendingMoveAttachment ? (
-        <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPendingMoveAttachment(null)}
-            title="Cancel move"
-            aria-label="Cancel move"
-            className="inline-flex size-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <X className="size-4" />
-          </button>
-          <AppButton
-            type="button"
-            disabled={movingAttachmentId != null || pendingMoveAttachment.id == null}
-            onClick={async () => {
-              if (pendingMoveAttachment.id == null) return;
-              await handleMoveAttachment(
-                pendingMoveAttachment.id,
-                activeFolder?.id ?? null,
-              );
+      {pendingMoveAttachment || pendingCopyAttachment ? (
+        <SelectAttachmentDestinationModal
+          open
+          mode={pendingMoveAttachment ? "move" : "copy"}
+          folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+          sourceFolderId={resolveAttachmentFolderId(
+            (pendingMoveAttachment ?? pendingCopyAttachment)?.folder,
+          )}
+          fileName={
+            (pendingMoveAttachment ?? pendingCopyAttachment)?.file_name ||
+            (typeof (pendingMoveAttachment ?? pendingCopyAttachment)?.file === "string"
+              ? String((pendingMoveAttachment ?? pendingCopyAttachment)?.file).split("/").pop()
+              : null)
+          }
+          busy={movingAttachmentId != null || copyingAttachment}
+          onClose={() => {
+            setPendingMoveAttachment(null);
+            setPendingCopyAttachment(null);
+          }}
+          onSelect={async (folderId) => {
+            if (pendingMoveAttachment?.id != null) {
+              await handleMoveAttachment(pendingMoveAttachment.id, folderId);
               setPendingMoveAttachment(null);
-            }}
-            title="Paste here (Move)"
-            aria-label="Paste here"
-            className="size-11 rounded-full p-0 shadow-lg"
-          >
-            {movingAttachmentId != null ? (
-              <Loader2 className="size-5 animate-spin" />
-            ) : (
-              <ClipboardPaste className="size-5" />
-            )}
-          </AppButton>
-        </div>
-      ) : null}
-
-      {pendingCopyAttachment ? (
-        <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPendingCopyAttachment(null)}
-            title="Cancel copy"
-            aria-label="Cancel copy"
-            className="inline-flex size-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <X className="size-4" />
-          </button>
-          <AppButton
-            type="button"
-            disabled={copyingAttachment}
-            onClick={async () => {
-              await handleCopyAttachment(pendingCopyAttachment, activeFolder?.id ?? null);
+              return;
+            }
+            if (pendingCopyAttachment) {
+              await handleCopyAttachment(pendingCopyAttachment, folderId);
               setPendingCopyAttachment(null);
-            }}
-            title="Paste here (Copy)"
-            aria-label="Paste copy here"
-            className="size-11 rounded-full p-0 shadow-lg"
-          >
-            {copyingAttachment ? (
-              <Loader2 className="size-5 animate-spin" />
-            ) : (
-              <Copy className="size-5" />
-            )}
-          </AppButton>
-        </div>
+            }
+          }}
+        />
       ) : null}
     </div>
   );

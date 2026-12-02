@@ -5,10 +5,17 @@ import { useTranslations } from "next-intl";
 import type { SiteFormValues } from "@/features/sites/schemas/site-form-schema";
 import { AddressPlaceAutocomplete } from "@/shared/components/maps/address-place-autocomplete";
 import { FIELD_MAX_LENGTH } from "@/shared/form/field-max-length.util";
-import { sanitizeTitleInput } from "@/shared/form/field-input.util";
+import { sanitizeAddressInput, sanitizeTitleInput } from "@/shared/form/field-input.util";
+import { isPincodeLikeQuery } from "@/shared/utils/google-places-autocomplete.util";
 import { buildAddressSearchContext } from "@/shared/utils/address-place-form.util";
 import type { PlaceSuggestion } from "@/shared/types/place-suggestion.types";
 import { FieldGroup } from "@/shared/ui";
+
+function sanitizeSiteNameSearch(value: string, maxLength?: number): string {
+  // Keep pure pincode queries intact so Google address dropdown can resolve them.
+  if (isPincodeLikeQuery(value)) return sanitizeAddressInput(value, maxLength);
+  return sanitizeTitleInput(value, maxLength);
+}
 
 type Props = {
   control: Control<SiteFormValues, any, any>;
@@ -43,7 +50,7 @@ export function SiteNamePlaceField({ control, setValue, error, disabled, onPlace
             selection="placeName"
             portaled
             maxLength={FIELD_MAX_LENGTH.TITLE}
-            sanitizeValue={sanitizeTitleInput}
+            sanitizeValue={sanitizeSiteNameSearch}
             placeholder={t("location.siteNameSearchPlaceholder")}
             disabled={disabled}
             invalid={!!error}
@@ -55,7 +62,7 @@ export function SiteNamePlaceField({ control, setValue, error, disabled, onPlace
             contextPincode={typeof pincode === "string" ? pincode : ""}
             onBlur={field.onBlur}
             onChange={(value) => {
-              setValue("site_name", sanitizeTitleInput(value), {
+              setValue("site_name", sanitizeSiteNameSearch(value), {
                 shouldDirty: true,
                 shouldTouch: true,
                 shouldValidate: true,

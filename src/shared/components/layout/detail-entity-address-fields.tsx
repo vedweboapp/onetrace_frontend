@@ -11,7 +11,10 @@ import {
 import { normalizeEntityAddressType } from "@/shared/types/entity-address.types";
 import type { CheckmarkSelectOption } from "@/shared/ui/checkmark-select";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
-import { DetailAddressLine1EditableField } from "@/shared/components/layout/detail-address-line1-field";
+import {
+  DetailAddressLine1EditableField,
+  DetailAddressLineEditableField,
+} from "@/shared/components/layout/detail-address-line-field";
 import { DetailAddressLocationFields } from "@/shared/components/layout/detail-address-location-fields";
 import { DetailMetricsGrid, DetailFieldSpanFull } from "@/shared/components/layout/detail-metric-card";
 import { cn } from "@/core/utils/http.util";
@@ -172,16 +175,34 @@ export function DetailEntityAddressFields({
           onSave={patchRow}
         />
 
-        <DetailEditableField
+        <DetailAddressLineEditableField
+          fieldId={`${String(address.id ?? "new")}-line2`}
+          line="2"
           label={labels.addressLine2}
-          value={address.address_line_2 ?? ""}
-          kind="text"
+          addressLine={address.address_line_2}
+          country={address.country}
+          state={address.state}
+          city={address.city}
+          pincode={address.pincode}
           editAriaLabel={editAriaLabel}
           empty={line2Empty}
-          onSave={(next) => patchRow((r) => ({ ...r, address_line_2: next }))}
+          onSaveLine={(next) => patchRow((r) => ({ ...r, address_line_2: next }))}
+          onSavePlace={(place) =>
+            patchRow((r) => ({
+              ...r,
+              address_line_2:
+                place.line1?.trim() || place.label?.trim() || place.line2?.trim() || "",
+              country_iso: place.countryIso,
+              state_iso: place.stateIso,
+              city: place.city,
+              pincode: place.pincode,
+              latitude: Number.isFinite(place.lat) ? String(place.lat) : r.latitude,
+              longitude: Number.isFinite(place.lon) ? String(place.lon) : r.longitude,
+            }))
+          }
         >
           {address.address_line_2?.trim() ? address.address_line_2 : null}
-        </DetailEditableField>
+        </DetailAddressLineEditableField>
 
         <DetailAddressLocationFields
           country={address.country}

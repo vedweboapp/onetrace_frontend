@@ -1,0 +1,71 @@
+"use client";
+
+import * as React from "react";
+import { Link } from "@/i18n/navigation";
+import { cn } from "@/core/utils/http.util";
+
+export type MaterialsPathSegment = {
+  label: string;
+  href?: string;
+};
+
+type Props = {
+  segments: MaterialsPathSegment[];
+  className?: string;
+  /** Compact style for the top app header title row. */
+  compact?: boolean;
+};
+
+export function MaterialsPathBreadcrumb({ segments, className, compact = false }: Props) {
+  const visible = segments.filter((s) => s.label.trim());
+  if (visible.length === 0) return null;
+
+  return (
+    <nav
+      aria-label="Materials path"
+      className={cn(
+        "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5",
+        compact ? "text-sm font-semibold" : "text-sm",
+        className,
+      )}
+    >
+      {visible.map((segment, index) => {
+        const isLast = index === visible.length - 1;
+        return (
+          <React.Fragment key={`${segment.label}-${index}`}>
+            {index > 0 ? (
+              <span className="shrink-0 text-slate-400 dark:text-slate-500" aria-hidden>
+                /
+              </span>
+            ) : null}
+            {segment.href && !isLast ? (
+              <Link
+                href={segment.href}
+                className={cn(
+                  "min-w-0 truncate transition hover:underline",
+                  compact
+                    ? "font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+                    : "font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100",
+                )}
+              >
+                {segment.label}
+              </Link>
+            ) : (
+              <span
+                className={cn(
+                  "min-w-0 truncate",
+                  isLast
+                    ? "font-semibold text-slate-900 dark:text-slate-100"
+                    : "font-medium text-slate-500 dark:text-slate-400",
+                )}
+                aria-current={isLast ? "page" : undefined}
+              >
+                {segment.label}
+              </span>
+            )}
+          </React.Fragment>
+        );
+      })}
+    </nav>
+  );
+}

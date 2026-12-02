@@ -66,11 +66,20 @@ function applyPlaceToProfileAddress(
     setValue: ReturnType<typeof useForm<Inputs>>["setValue"],
     index: number,
     place: PlaceSuggestion,
+    line: "1" | "2" = "1",
 ) {
     const opts = { shouldDirty: true, shouldTouch: true, shouldValidate: true } as const;
     const text = (value: string | null | undefined) => (value ?? "").trim();
-    setValue(`addresses.${index}.address1`, text(place.line1), opts);
-    setValue(`addresses.${index}.address2`, text(place.line2), opts);
+    if (line === "1") {
+        setValue(`addresses.${index}.address1`, text(place.line1), opts);
+        setValue(`addresses.${index}.address2`, text(place.line2), opts);
+    } else {
+        setValue(
+            `addresses.${index}.address2`,
+            text(place.line1) || text(place.label) || text(place.line2),
+            opts,
+        );
+    }
     setValue(`addresses.${index}.country_iso`, text(place.countryIso), opts);
     setValue(`addresses.${index}.state_iso`, text(place.stateIso), opts);
     setValue(`addresses.${index}.city`, text(place.city), opts);
@@ -732,7 +741,7 @@ const PersonalProfileForm = forwardRef<
                                                             contextPincode={searchContext.pincode}
                                                             disabled={!isEditing}
                                                             onSelectPlace={(place) =>
-                                                                applyPlaceToProfileAddress(setValue, index, place)
+                                                                applyPlaceToProfileAddress(setValue, index, place, "1")
                                                             }
                                                             maxLength={FIELD_MAX_LENGTH.ADDRESS_LINE}
                                                         />
@@ -747,17 +756,32 @@ const PersonalProfileForm = forwardRef<
                                                         label={t("fields.address2")}
                                                         htmlFor={`${rowIdPrefix}-line2`}
                                                     >
-                                                        <input
+                                                        <AddressPlaceAutocomplete
                                                             id={`${rowIdPrefix}-line2`}
-                                                            autoComplete="address-line2"
-                                                            className={cn(surfaceInputClassName, !isEditing && "bg-slate-50 dark:bg-slate-900/60")}
-                                                            disabled={!isEditing}
-                                                            maxLength={FIELD_MAX_LENGTH.ADDRESS_LINE}
                                                             value={f.value ?? ""}
-                                                            onChange={(e) =>
-                                                                f.onChange(sanitizeAddressInput(e.target.value))
-                                                            }
+                                                            onChange={(next) => {
+                                                                f.onChange(sanitizeAddressInput(next));
+                                                                setValue(
+                                                                    `addresses.${index}.address2`,
+                                                                    sanitizeAddressInput(next),
+                                                                    {
+                                                                        shouldDirty: true,
+                                                                        shouldTouch: true,
+                                                                        shouldValidate: true,
+                                                                    },
+                                                                );
+                                                            }}
                                                             onBlur={f.onBlur}
+                                                            countryIso={countryIso}
+                                                            contextCity={searchContext.city}
+                                                            contextState={searchContext.state}
+                                                            contextCountry={searchContext.country}
+                                                            contextPincode={searchContext.pincode}
+                                                            disabled={!isEditing}
+                                                            onSelectPlace={(place) =>
+                                                                applyPlaceToProfileAddress(setValue, index, place, "2")
+                                                            }
+                                                            maxLength={FIELD_MAX_LENGTH.ADDRESS_LINE}
                                                         />
                                                     </FieldGroup>
                                                 )}

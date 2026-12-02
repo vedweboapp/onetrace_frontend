@@ -103,23 +103,27 @@ export function AddressLineAutocompleteFields<T extends FieldValues>({
         name={"address_line_2" as never}
         render={({ field }) => (
           <FieldGroup label={labels.addressLine2} htmlFor={`${idPrefix}-line2`}>
-            <input
+            <AddressPlaceAutocomplete
               id={`${idPrefix}-line2`}
-              autoComplete="address-line2"
-              aria-invalid={errors?.address_line_2 ? true : undefined}
-              className={cn(surfaceInputClassName, errors?.address_line_2 && "border-red-500 dark:border-red-500")}
-              disabled={disabled}
               value={field.value ?? ""}
-              onChange={(e) => {
-                setValue("address_line_2" as never, e.target.value as never, {
+              onChange={(value) => {
+                setValue("address_line_2" as never, value as never, {
                   shouldDirty: true,
                   shouldTouch: true,
                   shouldValidate: true,
                 });
               }}
               onBlur={field.onBlur}
+              countryIso={countryIso}
+              contextCity={searchContext.city}
+              contextState={searchContext.state}
+              contextCountry={searchContext.country}
+              contextPincode={searchContext.pincode}
+              disabled={disabled}
+              invalid={!!errors?.address_line_2}
+              error={errors?.address_line_2}
+              onSelectPlace={(place) => applyPlace(place, "2")}
             />
-            <FieldErrorText>{errors?.address_line_2}</FieldErrorText>
           </FieldGroup>
         )}
       />
