@@ -353,7 +353,11 @@
         "filesCount": "{count, plural, =0 {0 files} =1 {1 file} other {# files}}",
         "defaultBadge": "Default",
         "rename": "Rename",
-        "delete": "Delete"
+        "delete": "Delete",
+        "download": "Download",
+        "moveTo": "Move to",
+        "copyTo": "Copy to",
+        "moreActions": "More actions"
       },
       "notesTab": {
         "title": "Notes",

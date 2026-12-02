@@ -18,6 +18,31 @@ export function auditTrailUserLabel(user: AuditTrailUserRef | null | undefined):
   return null;
 }
 
+export function auditTrailActorImageUrl(
+  user: AuditTrailUserRef | null | undefined,
+): string | null {
+  if (!user) return null;
+  const raw =
+    user.image?.trim() ||
+    user.user_image?.trim() ||
+    user.profile_image?.trim() ||
+    user.avatar?.trim() ||
+    "";
+  return raw || null;
+}
+
+export function auditTrailActorInitials(
+  user: AuditTrailUserRef | null | undefined,
+  fallbackLabel?: string | null,
+): string {
+  const label = auditTrailUserLabel(user) || fallbackLabel?.trim() || "?";
+  const parts = label.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]!.charAt(0)}${parts[1]!.charAt(0)}`.toUpperCase();
+  }
+  return label.slice(0, 2).toUpperCase();
+}
+
 export function auditTrailActorFromEntry(row: AuditTrailEntry): AuditTrailUserRef | null {
   return auditTrailActor(row);
 }

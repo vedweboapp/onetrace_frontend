@@ -8,6 +8,11 @@ export type AuditTrailUserRef = {
   /** API may return a single display name. */
   name?: string | null;
   role?: string | null;
+  /** Profile image URL (API may use any of these keys). */
+  image?: string | null;
+  user_image?: string | null;
+  profile_image?: string | null;
+  avatar?: string | null;
 };
 
 export type AuditTrailEntry = {

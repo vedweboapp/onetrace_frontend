@@ -347,7 +347,11 @@
         "filesCount": "{count, plural, =0 {0 archivos} =1 {1 archivo} other {# archivos}}",
         "defaultBadge": "Predeterminada",
         "rename": "Renombrar",
-        "delete": "Eliminar"
+        "delete": "Eliminar",
+        "download": "Descargar",
+        "moveTo": "Mover a",
+        "copyTo": "Copiar a",
+        "moreActions": "Más acciones"
       },
       "notesTab": {
         "title": "Notas",
