@@ -8,6 +8,7 @@ import { fetchDispatch } from "@/features/dispatches/api/dispatch.api";
 import { DispatchLineDetailContent } from "@/features/dispatches/components/dispatch-line-detail-content";
 import type { DispatchDetail, DispatchLineItem } from "@/features/dispatches/types/dispatch.types";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { resolveFormBackUrl } from "@/shared/utils/quick-create-navigation.util";
 import { SurfaceShell } from "@/shared/ui";
@@ -19,6 +20,7 @@ type Props = {
 
 export function DispatchLineDetailScreen({ dispatchId, lineId }: Props) {
   const t = useTranslations("Dashboard.dispatches");
+  const tNav = useTranslations("Dashboard.sidebar");
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -92,21 +94,37 @@ export function DispatchLineDetailScreen({ dispatchId, lineId }: Props) {
   return (
     <div className="pb-12">
       <DetailPageHeader
-        title={title}
+        title={
+          <EntityPathBreadcrumb
+            segments={[
+              { label: tNav("dispatches"), href: routes.dashboard.dispatches },
+              {
+                label: detail?.dispatch_order_number ?? String(dispatchId),
+                href: dispatchHref,
+              },
+              { label: title },
+            ]}
+          />
+        }
         subtitle={detail?.dispatch_order_number ? t("detail.lineSubtitle", { dispatch: detail.dispatch_order_number }) : undefined}
         backHref={safeBack}
         backAriaLabel={t("detail.lineBackAria")}
       />
 
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className="rounded-none border-0  s
+      shadow-none ring-0">
         {loading ? (
           <div className="space-y-3 p-4 sm:p-6">
-            <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-            <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+            <div className="h-10 animate-pulse 
+            rounded-lg 
+            bg-slate-100 dark:bg-slate-800" />
+            <div className="h-10 
+            animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
           </div>
         ) : error || !line || !detail ? (
           <p className="p-6 text-sm text-red-600 dark:text-red-400">{error ?? t("detailLoadError")}</p>
-        ) : (
+        ) : ( 
+
           <div className="p-4 sm:p-6">
             <DispatchLineDetailContent
               dispatchId={detail.id}

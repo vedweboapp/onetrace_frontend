@@ -6,15 +6,20 @@ import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-a
 import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
 import { fetchContactsPage } from "@/features/contacts/api/contact.api";
 import { formatContactName } from "@/features/contacts/utils/contact-name.util";
-import { fetchPurchaseOrder } from "@/features/purchase-orders/api/purchase-order.api";
+import { fetchPurchaseOrder, updatePurchaseOrderAttachments } from "@/features/purchase-orders/api/purchase-order.api";
+import { PURCHASE_ORDER_PATHS } from "@/features/purchase-orders/api/purchase-order.paths";
 import { PurchaseOrderDetailBody } from "@/features/purchase-orders/components/purchase-order-detail-body";
 import type { PurchaseOrderContactRef, PurchaseOrderDetail } from "@/features/purchase-orders/types/purchase-order.types";
 import { nestedId, normalizePurchaseOrderStatus } from "@/features/purchase-orders/utils/purchase-order-nested-fields.util";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
+import { PurchaseOrderAttachmentsTab } from "./purchase-order-attachments-tab";
+import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
-import { AppTabs } from "@/shared/ui";
+import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
+import { CustomizableAppTabs } from "@/shared/ui";
 
 type Props = {
   purchaseOrderId: number;
@@ -22,7 +27,10 @@ type Props = {
 
 export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
   const t = useTranslations("Dashboard.purchaseOrders");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tAudit = useTranslations("Dashboard.auditTrails");
+  const tCommon = useTranslations("Dashboard.common");
+  const tabsStorageKey = useTabOrderStorageKey("purchaseOrderDetail");
   const dueFmt = React.useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
@@ -33,7 +41,7 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
     [],
   );
 
-  const [activeTab, setActiveTab] = React.useState<"overview" | "lineItems" | "timeline">("overview");
+  const [activeTab, setActiveTab] = React.useState<"overview" | "lineItems" | "attachments" | "notes" | "timeline">("overview");
   const [vendorNames, setVendorNames] = React.useState<Record<number, string>>({});
   const [contactNames, setContactNames] = React.useState<Record<number, string>>({});
 
@@ -95,9 +103,11 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
     () => [
       { id: "overview", label: t("tabs.overview") },
       { id: "lineItems", label: t("tabs.lineItems") },
+      { id: "attachments", label: tCommon("attachmentsTab.title") },
+      { id: "notes", label: tCommon("notesTab.title") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
-    [t, tAudit],
+    [t, tAudit, tCommon],
   );
 
   return (
@@ -112,12 +122,20 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
       }}
       loadError={t("detailLoadError")}
       fetch={fetchPurchaseOrder}
-      getTitle={(detail) => detail.purchase_order_number}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("purchaseOrders"), href: routes.dashboard.purchaseOrders },
+            { label: detail.purchase_order_number },
+          ]}
+        />
+      )}
       headerExtension={
-        <AppTabs
+        <CustomizableAppTabs
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={(id) => setActiveTab(id as "overview" | "lineItems" | "timeline")}
+          onValueChange={(id) => setActiveTab(id as "overview" | "lineItems" | "attachments" | "notes" | "timeline")}
+          storageKey={tabsStorageKey}
         />
       }
       actions={({ listBack }) => (
@@ -142,6 +160,30 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
                 objectId={detail.id}
                 dateFmt={dateFmt}
               />
+            </div>
+          );
+        }
+        if (activeTab === "attachments") {
+          return (
+            <div
+              role="tabpanel"
+              id={`purchase-order-detail-tab-${activeTab}`}
+              aria-labelledby={`purchase-order-detail-tab-trigger-${activeTab}`}
+              className={entityDetailTabPanelClassName}
+            >
+              <PurchaseOrderAttachmentsTab detail={detail} onSaved={retry} />
+            </div>
+          );
+        }
+        if (activeTab === "notes") {
+          return (
+            <div
+              role="tabpanel"
+              id={`purchase-order-detail-tab-${activeTab}`}
+              aria-labelledby={`purchase-order-detail-tab-trigger-${activeTab}`}
+              className={entityDetailTabPanelClassName}
+            >
+              <EntityNotesTab detailPath={PURCHASE_ORDER_PATHS.detail(detail.id)} />
             </div>
           );
         }

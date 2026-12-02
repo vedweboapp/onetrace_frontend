@@ -1,7 +1,11 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import type { ApiEnvelope } from "@/core/types/api.types";
 import { assertApiSuccess } from "@/core/types/api.types";
+import type { EntityAttachmentWriteRef } from "@/shared/attachments/entity-attachment.types";
+import { updateEntityAttachments } from "@/shared/attachments/update-entity-attachments.util";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
 import {
   applyDropdownListParam,
@@ -71,6 +75,14 @@ export async function fetchVendor(id: number): Promise<Vendor> {
   return data.data;
 }
 
+/** GET vendors/{id}/approved-quotations/ */
+export async function fetchVendorApprovedQuotations(vendorId: number): Promise<unknown> {
+  const { data } = await api.get(VENDOR_PATHS.approvedQuotations(vendorId), {
+    skipErrorToast: true,
+  });
+  return data;
+}
+
 export async function createVendor(body: VendorCreatePayload): Promise<Vendor> {
   const { data } = await api.post<ApiEnvelope<Vendor>>(VENDOR_PATHS.list, body);
   assertApiSuccess(data);
@@ -81,6 +93,41 @@ export async function updateVendor(id: number, body: VendorUpdatePayload): Promi
   const { data } = await api.patch<ApiEnvelope<Vendor>>(VENDOR_PATHS.detail(id), body);
   assertApiSuccess(data);
   return data.data;
+}
+
+import type { VendorFolder } from "@/features/vendors/types/vendor-folder.types";
+
+export async function fetchVendorFolders(id: number): Promise<EntityAttachmentsLibrary> {
+  try {
+    const { data } = await api.get(VENDOR_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
+  } catch {
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
+  }
+}
+
+export async function createVendorFolder(entityId: number, name: string): Promise<VendorFolder> {
+  const { data } = await api.post<ApiEnvelope<VendorFolder> | VendorFolder>(VENDOR_PATHS.folders(entityId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as VendorFolder;
+}
+
+export async function updateVendorFolder(entityId: number, folderId: number, name: string): Promise<VendorFolder> {
+  const { data } = await api.patch<ApiEnvelope<VendorFolder> | VendorFolder>(VENDOR_PATHS.folderDetail(entityId, folderId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as VendorFolder;
+}
+
+export async function deleteVendorFolder(entityId: number, folderId: number): Promise<void> {
+  await api.delete(VENDOR_PATHS.folderDetail(entityId, folderId));
+}
+
+export async function updateVendorAttachments(
+  id: number,
+  refs: EntityAttachmentWriteRef[],
+  options?: { folderId?: number | null },
+): Promise<Vendor> {
+  return updateEntityAttachments<Vendor>(VENDOR_PATHS.detail(id), refs, options);
 }
 
 export async function deleteVendor(id: number): Promise<void> {

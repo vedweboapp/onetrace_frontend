@@ -6,14 +6,17 @@ import {
   CalendarDays,
   ClipboardList,
   ClipboardPen,
+  Database,
   FileText,
   FolderKanban,
   Home,
   Layers,
+  LayoutTemplate,
   ListTodo,
   MapPinHouse,
   MonitorSmartphone,
   Package,
+  PackageCheck,
   Palette,
   PanelLeft,
   PanelLeftClose,
@@ -35,6 +38,7 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { isCustomizationSettingsPath } from "@/shared/config/customization-settings-nav";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { routes } from "@/shared/config/routes";
 import { useDashboardAppearanceStore } from "@/features/settings/personal-profile/store/dashboard-appearance.store";
 import { useDashboardSidebarStore } from "@/features/dashboard/store/dashboard-sidebar.store";
 import { resolveDashboardAccent } from "@/features/dashboard/utils/accent-resolve.util";
@@ -49,7 +53,6 @@ import {
   parseQuoteCategoryFromBackParam,
   parseQuoteCategoryParam,
 } from "@/features/quotations/constants/quotation-category";
-import { routes } from "@/shared/config/routes";
 import { cn } from "@/core/utils/http.util";
 import { useShallow } from "zustand/react/shallow";
 import { DashboardAppBrand } from "./dashboard-app-brand";
@@ -109,6 +112,7 @@ export function DashboardHeader() {
   const quotationProjectHref = routes.dashboard.quotationProject;
   const invoicesHref = routes.dashboard.invoices;
   const purchaseOrdersHref = routes.dashboard.purchaseOrders;
+  const purchaseReceivesHref = routes.dashboard.purchaseReceives;
   const jobsHref = routes.dashboard.jobs;
   const serviceJobHref = `${jobsHref}?job_category=${JOB_CATEGORY.service}`;
   const projectJobHref = `${jobsHref}?job_category=${JOB_CATEGORY.project}`;
@@ -142,11 +146,14 @@ export function DashboardHeader() {
   const checklistTypeHref = routes.dashboard.settingsChecklistTypes;
   const titleHref = routes.dashboard.settingsTitle;
   const projectFormsHref = routes.dashboard.settingsProjectForms;
+  const templatesHref = routes.dashboard.settingsTemplates;
+  const rulesHref = routes.dashboard.settingsRules;
   const usersHref = routes.dashboard.settingsUsers;
   const userGroupsHref = routes.dashboard.settingsUserGroups;
   const rolesHref = routes.dashboard.settingsRoles;
   const profilesHref = routes.dashboard.settingsProfiles;
   const integrationsHref = routes.dashboard.settingsIntegrations;
+  const dataAdministrationHref = routes.dashboard.settingsDataAdministration;
   const auditLogsHref = routes.dashboard.settingsAuditLogs;
 
   const homeActive = pathname === homeHref;
@@ -178,6 +185,8 @@ export function DashboardHeader() {
     pathname === invoicesHref || pathname.startsWith(`${invoicesHref}/`);
   const purchaseOrdersActive =
     pathname === purchaseOrdersHref || pathname.startsWith(`${purchaseOrdersHref}/`);
+  const purchaseReceivesActive =
+    pathname === purchaseReceivesHref || pathname.startsWith(`${purchaseReceivesHref}/`);
   const jobsActive = pathname === jobsHref || pathname.startsWith(`${jobsHref}/`);
   const jobCategory = jobsActive ? parseJobCategoryParam(searchParams.get("job_category")) : undefined;
   const serviceJobActive =
@@ -200,7 +209,7 @@ export function DashboardHeader() {
   const itemsActive = pathname === itemsHref || pathname.startsWith(`${itemsHref}/`);
   const compositeActive =
     pathname === compositeHref || pathname.startsWith(`${compositeHref}/`);
-  const itemsSectionActive = itemsActive || compositeActive;
+  const itemsSectionActive = itemsActive || compositeActive || groupsActive;
   const personalProfileActive =
     pathname === personalProfileHref || pathname.startsWith(`${personalProfileHref}/`);
   const companySettingsActive =
@@ -235,6 +244,10 @@ export function DashboardHeader() {
   const titleActive = pathname === titleHref || pathname.startsWith(`${titleHref}/`);
   const projectFormsActive =
     pathname === projectFormsHref || pathname.startsWith(`${projectFormsHref}/`);
+  const templatesActive =
+    pathname === templatesHref || pathname.startsWith(`${templatesHref}/`);
+  const rulesActive =
+    pathname === rulesHref || pathname.startsWith(`${rulesHref}/`);
   const customizationHubActive =
     pathname === customizationHref || pathname.startsWith(`${customizationHref}/`);
   const customizationActive = isCustomizationSettingsPath(pathname);
@@ -249,6 +262,8 @@ export function DashboardHeader() {
     pathname === profilesHref || pathname.startsWith(`${profilesHref}/`);
   const integrationsActive =
     pathname === integrationsHref || pathname.startsWith(`${integrationsHref}/`);
+  const dataAdministrationActive =
+    pathname === dataAdministrationHref || pathname.startsWith(`${dataAdministrationHref}/`);
   const auditLogsActive =
     pathname === auditLogsHref || pathname.startsWith(`${auditLogsHref}/`);
 
@@ -266,6 +281,8 @@ export function DashboardHeader() {
           ? tNav("invoices")
           : purchaseOrdersActive
             ? tNav("purchaseOrders")
+            : purchaseReceivesActive
+              ? tNav("purchaseReceives")
             : clientsActive
               ? tNav("clients")
               : vendorsActive
@@ -288,16 +305,16 @@ export function DashboardHeader() {
                             ? tNav("forms")
                             : groupsActive
                               ? tNav("groups")
-                              : materialRequestsActive
-                                ? tNav("materialRequests")
-                                : dispatchesActive
-                                  ? tNav("dispatches")
-                                  : returnToStockActive
-                                    ? tNav("returnToStock")
-                                    : compositeActive
-                                      ? tNav("compositeItems")
-                                      : itemsActive
-                                        ? tNav("itemsPlain")
+                              : compositeActive
+                                ? tNav("compositeItems")
+                                : itemsActive
+                                  ? tNav("itemsPlain")
+                                  : materialRequestsActive
+                                    ? tNav("materialRequests")
+                                    : dispatchesActive
+                                      ? tNav("dispatches")
+                                      : returnToStockActive
+                                        ? tNav("returnToStock")
                                         : personalProfileActive
                                           ? tSettingsNav("personalProfile")
                                           : companySettingsActive
@@ -342,11 +359,17 @@ export function DashboardHeader() {
                                                                                 ? tSettingsNav("profiles")
                                                                                 : integrationsActive
                                                                                   ? tSettingsNav("integrations")
-                                                                                : auditLogsActive
-                                                                                  ? tSettingsNav("auditLogs")
-                                                                                    : projectFormsActive
-                                                                                      ? tSettingsNav("projectForms")
-                                                                                      : tNav("home");
+                                                                                  : dataAdministrationActive
+                                                                                    ? tSettingsNav("dataAdministration")
+                                                                                    : auditLogsActive
+                                                                                      ? tSettingsNav("auditLogs")
+                                                                                      : projectFormsActive
+                                                                                        ? tSettingsNav("projectForms")
+                                                                                        : templatesActive
+                                                                                          ? tSettingsNav("templates")
+                                                                                          : rulesActive
+                                                                                            ? "Rules"
+                                                                                          : tNav("home");
 
   const sidebarToggle = !isHydrogen ? (
     <button
@@ -382,9 +405,9 @@ export function DashboardHeader() {
         <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
           {!isBoron ? sidebarToggle : null}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
               {sectionTitle}
-            </p>
+            </div>
           </div>
           {!settingsMode ? (
             <div className="flex flex-1 justify-center md:hidden">
@@ -448,11 +471,14 @@ export function DashboardHeader() {
             <TopNavLink href={kioskMachinesHref} label={tSettingsNav("kiosk")} icon={MonitorSmartphone} active={kioskMachinesActive} resolved={resolved} />
             <TopNavLink href={kiosksHref} label={tSettingsNav("kiosks")} icon={Store} active={kiosksActive} resolved={resolved} />
             <TopNavLink href={projectFormsHref} label={tSettingsNav("projectForms")} icon={FileText} active={projectFormsActive} resolved={resolved} />
+            <TopNavLink href={templatesHref} label={tSettingsNav("templates")} icon={LayoutTemplate} active={templatesActive} resolved={resolved} />
+            <TopNavLink href={rulesHref} label="Rules" icon={LayoutTemplate} active={rulesActive} resolved={resolved} />
             <TopNavLink href={customizationHref} label={tSettingsNav("customization.label")} icon={Palette} active={customizationActive} resolved={resolved} />
             <TopNavLink href={usersHref} label={tSettingsNav("users")} icon={UserRound} active={usersActive} resolved={resolved} />
             <TopNavLink href={rolesHref} label={tSettingsNav("roles")} icon={ShieldCheck} active={rolesActive} resolved={resolved} />
             <TopNavLink href={profilesHref} label={tSettingsNav("profiles")} icon={Layers} active={profilesActive} resolved={resolved} />
             <TopNavLink href={integrationsHref} label={tSettingsNav("integrations")} icon={Plug} active={integrationsActive} resolved={resolved} />
+            <TopNavLink href={dataAdministrationHref} label={tSettingsNav("dataAdministration")} icon={Database} active={dataAdministrationActive} resolved={resolved} />
             <TopNavLink href={auditLogsHref} label={tSettingsNav("auditLogs")} icon={ClipboardList} active={auditLogsActive} resolved={resolved} />
           </>
         ) : (
@@ -483,6 +509,7 @@ export function DashboardHeader() {
             />
             <TopNavLink href={invoicesHref} label={tNav("invoices")} icon={Receipt} active={invoicesActive} resolved={resolved} />
             <TopNavLink href={purchaseOrdersHref} label={tNav("purchaseOrders")} icon={ClipboardList} active={purchaseOrdersActive} resolved={resolved} />
+            <TopNavLink href={purchaseReceivesHref} label={tNav("purchaseReceives")} icon={PackageCheck} active={purchaseReceivesActive} resolved={resolved} />
             <TopNavGroup
               label={tNav("jobs")}
               icon={ListTodo}
@@ -497,18 +524,18 @@ export function DashboardHeader() {
             <TopNavLink href={qrCodesHref} label={tNav("qrCodes")} icon={QrCode} active={qrCodesActive} resolved={resolved} />
             <TopNavLink href={formsHref} label={tNav("forms")} icon={ClipboardPen} active={formsActive} resolved={resolved} />
             <TopNavLink href={projectsHref} label={tNav("projects")} icon={FolderKanban} active={projectsActive} resolved={resolved} />
-            <TopNavLink href={groupsHref} label={tNav("groups")} icon={Layers} active={groupsActive} resolved={resolved} />
             <TopNavLink href={materialRequestsHref} label={tNav("materialRequests")} icon={ClipboardList} active={materialRequestsActive} resolved={resolved} />
             <TopNavLink href={dispatchesHref} label={tNav("dispatches")} icon={Truck} active={dispatchesActive} resolved={resolved} dataNav="dispatches" />
             <TopNavLink href={returnToStockHref} label={tNav("returnToStock")} icon={RotateCcw} active={returnToStockActive} resolved={resolved} />
             <TopNavGroup
-              label={tNav("products")}
+              label={tNav("materials")}
               icon={Package}
               active={itemsSectionActive}
               resolved={resolved}
               items={[
                 { href: itemsHref, label: tNav("itemsPlain"), active: itemsActive },
                 { href: compositeHref, label: tNav("compositeItems"), active: compositeActive },
+                { href: groupsHref, label: tNav("groups"), active: groupsActive },
               ]}
             />
           </>

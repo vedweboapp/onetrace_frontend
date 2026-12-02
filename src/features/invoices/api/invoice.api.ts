@@ -1,9 +1,13 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
 import type { ApiEnvelope } from "@/core/types/api.types";
 import { assertApiSuccess } from "@/core/types/api.types";
 import { parseListApiPage } from "@/shared/utils/list-dropdown-fetch.util";
+import type { EntityAttachmentWriteRef } from "@/shared/attachments/entity-attachment.types";
+import { updateEntityAttachments } from "@/shared/attachments/update-entity-attachments.util";
 import { INVOICE_PATHS } from "./invoice.paths";
 import type {
   InvoiceCreatePayload,
@@ -67,6 +71,41 @@ export async function updateInvoice(id: number, body: InvoiceUpdatePayload): Pro
   const { data } = await api.patch<ApiEnvelope<InvoiceDetail>>(INVOICE_PATHS.detail(id), body);
   assertApiSuccess(data);
   return data.data;
+}
+
+import type { InvoiceFolder } from "@/features/invoices/types/invoice-folder.types";
+
+export async function fetchInvoiceFolders(id: number): Promise<EntityAttachmentsLibrary> {
+  try {
+    const { data } = await api.get(INVOICE_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
+  } catch {
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
+  }
+}
+
+export async function createInvoiceFolder(entityId: number, name: string): Promise<InvoiceFolder> {
+  const { data } = await api.post<ApiEnvelope<InvoiceFolder> | InvoiceFolder>(INVOICE_PATHS.folders(entityId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as InvoiceFolder;
+}
+
+export async function updateInvoiceFolder(entityId: number, folderId: number, name: string): Promise<InvoiceFolder> {
+  const { data } = await api.patch<ApiEnvelope<InvoiceFolder> | InvoiceFolder>(INVOICE_PATHS.folderDetail(entityId, folderId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as InvoiceFolder;
+}
+
+export async function deleteInvoiceFolder(entityId: number, folderId: number): Promise<void> {
+  await api.delete(INVOICE_PATHS.folderDetail(entityId, folderId));
+}
+
+export async function updateInvoiceAttachments(
+  id: number,
+  refs: EntityAttachmentWriteRef[],
+  options?: { folderId?: number | null },
+): Promise<InvoiceDetail> {
+  return updateEntityAttachments<InvoiceDetail>(INVOICE_PATHS.detail(id), refs, options);
 }
 
 export async function deleteInvoice(id: number): Promise<void> {

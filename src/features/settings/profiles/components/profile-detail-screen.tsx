@@ -6,6 +6,7 @@ import { fetchProfileDetail, updateProfile } from "@/features/settings/profiles/
 import { mergeProfileDetailPayload } from "@/features/settings/profiles/schemas/profile-form-schema";
 import type { Profile, ProfilePayload } from "@/features/settings/profiles/types/profile.types";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import {
   DetailMetricsGrid,
@@ -24,6 +25,7 @@ function ProfileDetailFields({
   onSaved: () => void;
 }) {
   const t = useTranslations("Dashboard.profiles");
+  const tSettingsNav = useTranslations("Dashboard.settingsNav");
   const tActions = useTranslations("Dashboard.common.actions");
 
   const patchField = useDetailPatch(
@@ -76,6 +78,7 @@ function ProfileDetailFields({
 
 export function ProfileDetailScreen({ profileId }: { profileId: number }) {
   const t = useTranslations("Dashboard.profiles");
+  const tSettingsNav = useTranslations("Dashboard.settingsNav");
   const listRoute = routes.dashboard.settingsProfiles ?? "/settings/profiles";
 
   return (
@@ -85,7 +88,14 @@ export function ProfileDetailScreen({ profileId }: { profileId: number }) {
       listRoute={listRoute}
       loadError={t("detailLoadError")}
       fetch={fetchProfileDetail}
-      getTitle={(detail) => detail.profile_name || t("detailMetaTitle")}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tSettingsNav("profiles"), href: listRoute },
+            { label: detail.profile_name || t("detailMetaTitle") },
+          ]}
+        />
+      )}
       subtitle={(detail) =>
         detail.profile_type ? (
           <span className="text-xs text-slate-500 dark:text-slate-400">{detail.profile_type}</span>

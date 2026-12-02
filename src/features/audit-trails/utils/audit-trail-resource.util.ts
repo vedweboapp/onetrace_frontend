@@ -1,6 +1,6 @@
 import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
 import type { AuditTrailEntry } from "@/features/audit-trails/types/audit-trail.types";
-import { auditTrailObjectId, auditTrailPrimaryText } from "@/features/audit-trails/utils/audit-trail-display.util";
+import { auditTrailObjectId } from "@/features/audit-trails/utils/audit-trail-display.util";
 import { routes } from "@/shared/config/routes";
 
 /** Best-effort detail href for an audit row's resource. */
@@ -45,6 +45,9 @@ export function auditTrailResourceHref(row: AuditTrailEntry): string | null {
     case AUDIT_TRAIL_MODULES.purchaseOrder:
     case "purchaseorders":
       return `${routes.dashboard.purchaseOrders}/${objectId}`;
+    case AUDIT_TRAIL_MODULES.purchaseReceive:
+    case "purchasereceives":
+      return `${routes.dashboard.purchaseReceives}/${objectId}`;
     case AUDIT_TRAIL_MODULES.item:
     case "items":
       return `${routes.dashboard.items}/${objectId}`;
@@ -64,10 +67,8 @@ export function auditTrailResourceHref(row: AuditTrailEntry): string | null {
 }
 
 export function auditTrailResourceLabel(row: AuditTrailEntry): string {
-  const primary = auditTrailPrimaryText(row);
-  if (primary) return primary;
   const objectId = auditTrailObjectId(row);
+  if (objectId != null) return `#${objectId}`;
   const module = row.module?.trim() || row.model_name?.trim() || "Record";
-  if (objectId != null) return `${module} #${objectId}`;
   return module;
 }

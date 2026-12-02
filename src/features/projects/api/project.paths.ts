@@ -1,6 +1,8 @@
 export const PROJECT_PATHS = {
   list: "project/",
   detail: (id: number) => `project/${id}/`,
+  /** GET /project/{id}/approved-vendor-quotations/ — vendors with approved quotes for PO */
+  approvedVendorQuotations: (id: number | string) => `project/${id}/approved-vendor-quotations/`,
   /** GET /project/{id}/jobs/ */
   jobs: (id: number | string) => `project/${id}/jobs/`,
   /** GET /{projectId}/project-forms/ */
@@ -18,4 +20,6 @@ export const PROJECT_PATHS = {
   projectLocation: (id: number | string) => `project/${id}/level/`,
   createJobFromLocation: "jobs/",
   massUpdate: (projectId: number | string) => `project/${projectId}/level/operation/mass_update/`,
+  folders: (id: number) => `project/${id}/attachments/`,
+  folderDetail: (entityId: number, folderId: number) => `project/${entityId}/attachments/${folderId}/`,
 } as const;

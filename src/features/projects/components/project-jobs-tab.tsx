@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Download, Loader2, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import api from "@/core/api/axios";
 import { fetchClientsPage } from "@/features/clients/api/client.api";
 import { fetchJobStatusesPage } from "@/features/job-status/api/job-status.api";
 import { deleteJob } from "@/features/jobs/api/job.api";
@@ -20,6 +21,7 @@ import {
   type ProjectJobsSourceFilter,
 } from "@/features/projects/utils/project-jobs-list.util";
 import { loadTechnicianOptions } from "@/features/jobs/utils/load-technician-options.util";
+import { useDropdownCatalogEpoch } from "@/shared/catalog/use-dropdown-catalog-epoch";
 import { EntityDataTable, EntityLabelOverflowGroup, entityCol } from "@/shared/components/entity";
 import { WorkflowColourStatusChip } from "@/shared/components/workflow-colour-status-chip";
 import { JOB_CATEGORY } from "@/features/jobs/constants/job-category";
@@ -30,7 +32,6 @@ import { useListRowHighlight } from "@/shared/hooks/use-list-row-highlight";
 import type { ListEmptyStateKind } from "@/shared/hooks/use-list-active-inactive-empty";
 import {
   detailTabBodyClassName,
-  detailTabErrorClassName,
   detailTabFilterBarClassName,
   detailTabStandaloneFillClassName,
   detailTabSectionClassName,
@@ -42,7 +43,23 @@ import {
   massSelectionColumn,
   useEntityListMassActions,
 } from "@/shared/mass-actions";
-import { CheckmarkSelect, ConfirmDialog, DataTableRowActionsMenu, ListPageEmptyStates, SurfaceShell, DataTablePaginationBar, DataTable, DataTableHead, DataTableBody, DataTableRow, DataTableTd, DataTableTh, DataTableScroll } from "@/shared/ui";
+import { triggerBlobDownload } from "@/shared/mass-actions/mass-action.util";
+import {
+  CheckmarkSelect,
+  ConfirmDialog,
+  DashboardLoadErrorState,
+  DataTableRowActionsMenu,
+  ListPageEmptyStates,
+  SurfaceShell,
+  DataTablePaginationBar,
+  DataTable,
+  DataTableHead,
+  DataTableBody,
+  DataTableRow,
+  DataTableTd,
+  DataTableTh,
+  DataTableScroll,
+} from "@/shared/ui";
 import {
   buildDetailHrefWithListReturn,
   buildPathWithStoredBack,
@@ -51,11 +68,63 @@ import {
 } from "@/shared/utils/detail-from-list.util";
 import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 
+async function downloadPdfFromUrl(pdfUrl: string, fallbackFilename: string) {
+  let filename = fallbackFilename;
+  try {
+    const urlObj = new URL(pdfUrl, typeof window !== "undefined" ? window.location.href : undefined);
+    const pathnameParts = urlObj.pathname.split("/").filter(Boolean);
+    const lastPart = pathnameParts[pathnameParts.length - 1];
+    if (lastPart && lastPart.toLowerCase().endsWith(".pdf")) {
+      filename = decodeURIComponent(lastPart);
+    }
+  } catch {
+    // keep fallbackFilename
+  }
+
+  const candidateUrls: string[] = [];
+  try {
+    const parsed = new URL(pdfUrl, typeof window !== "undefined" ? window.location.href : undefined);
+    if (parsed.pathname.startsWith("/backend/media/") || parsed.pathname.startsWith("/media/")) {
+      candidateUrls.push(`${parsed.pathname}${parsed.search}`);
+    }
+  } catch {
+    // ignore
+  }
+  candidateUrls.push(pdfUrl);
+
+  for (const url of candidateUrls) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const blob = await res.blob();
+        triggerBlobDownload(blob, filename);
+        return;
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+
+  try {
+    const link = document.createElement("a");
+    link.href = pdfUrl;
+    link.download = filename;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  } catch {
+    window.open(pdfUrl, "_blank");
+  }
+}
+
 type Props = {
   projectId: number;
 };
 
 export function ProjectJobsTab({ projectId }: Props) {
+  const catalogEpoch = useDropdownCatalogEpoch(["users", "clients", "projects", "sites", "jobStatuses"]);
   const t = useTranslations("Dashboard.projects.jobsTab");
   const tJobs = useTranslations("Dashboard.jobs");
   const tList = useTranslations("Dashboard.list");
@@ -113,6 +182,144 @@ export function ProjectJobsTab({ projectId }: Props) {
   const [deletingJob, setDeletingJob] = React.useState<ProjectJobListItem | null>(null);
   const [deleting, setDeleting] = React.useState(false);
   const [fetchMassOptions, setFetchMassOptions] = React.useState(false);
+  const [exportingPdf, setExportingPdf] = React.useState(false);
+
+  const handleExportForms = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const response = await api.post<{
+        success?: boolean;
+        message?: string;
+        mode?: string;
+        task_id?: string;
+        status?: string;
+        total_doors?: number;
+        data?: {
+          pdf_url?: string;
+          url?: string;
+          mode?: string;
+          task_id?: string;
+          status?: string;
+          [key: string]: unknown;
+        };
+      }>("door-survey/export-pdf/", {
+        project_id: projectId,
+      });
+
+      const respData = response?.data;
+      if (respData && respData.success === false) {
+        throw new Error(respData.message || "Failed to export forms");
+      }
+
+      // 1. Direct synchronous URL in response (legacy or small exports)
+      let pdfUrl =
+        respData?.data?.pdf_url ||
+        respData?.data?.url ||
+        (respData as any)?.pdf_url ||
+        (respData as any)?.url;
+
+      // 2. Asynchronous task flow: mode === 'async' or task_id present
+      const taskId =
+        respData?.task_id ||
+        respData?.data?.task_id ||
+        (respData as any)?.taskId;
+
+      if (!pdfUrl && taskId) {
+        // Poll export-status endpoint until status is COMPLETED or SUCCESS
+        const pollInterval = 2500;
+        const maxAttempts = 120; // 5 minutes max
+        let attempts = 0;
+
+        while (!pdfUrl && attempts < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, pollInterval));
+          attempts += 1;
+
+          try {
+            const statusRes = await api.get<{
+              success?: boolean;
+              status?: string;
+              progress?: number;
+              pdf_url?: string;
+              url?: string;
+              message?: string;
+              result?: {
+                status?: string;
+                total_doors?: number;
+                pdf_url?: string;
+                url?: string;
+                file_url?: string;
+                [key: string]: unknown;
+              };
+              data?: {
+                status?: string;
+                pdf_url?: string;
+                url?: string;
+                file_url?: string;
+                result?: {
+                  pdf_url?: string;
+                  url?: string;
+                  [key: string]: unknown;
+                };
+                [key: string]: unknown;
+              };
+            }>(`door-survey/export-status/${taskId}/`);
+
+            const statusData = statusRes?.data;
+            const currentStatus = (
+              statusData?.status ||
+              statusData?.result?.status ||
+              statusData?.data?.status ||
+              ""
+            ).toUpperCase();
+
+            pdfUrl =
+              statusData?.result?.pdf_url ||
+              statusData?.result?.url ||
+              statusData?.result?.file_url ||
+              statusData?.pdf_url ||
+              statusData?.url ||
+              statusData?.data?.result?.pdf_url ||
+              statusData?.data?.result?.url ||
+              statusData?.data?.pdf_url ||
+              statusData?.data?.url ||
+              statusData?.data?.file_url;
+
+            if (currentStatus === "FAILED" || currentStatus === "ERROR") {
+              throw new Error(
+                statusData?.message || "PDF export processing failed on the server",
+              );
+            }
+
+            if (pdfUrl || currentStatus === "COMPLETED" || currentStatus === "SUCCESS") {
+              break;
+            }
+          } catch (pollErr: any) {
+            // If the status endpoint reported an explicit error, propagate it
+            if (
+              pollErr?.message &&
+              pollErr.message.includes("processing failed")
+            ) {
+              throw pollErr;
+            }
+            // Otherwise, continue polling until timeout
+          }
+        }
+      }
+
+      if (!pdfUrl) {
+        throw new Error(respData?.message || "PDF URL not found in server response");
+      }
+
+      const fallbackName = `project_${projectId}_forms.pdf`;
+      await downloadPdfFromUrl(pdfUrl, fallbackName);
+      toastSuccess(respData?.message || "Forms exported successfully");
+    } catch (err) {
+      toastApiError(err, "Failed to export forms");
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   const listFilters = React.useMemo(
     () => ({
@@ -235,7 +442,7 @@ export function ProjectJobsTab({ projectId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [catalogEpoch]);
 
   React.useEffect(() => {
     if (!fetchMassOptions) return;
@@ -263,7 +470,7 @@ export function ProjectJobsTab({ projectId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [fetchMassOptions]);
+  }, [fetchMassOptions, catalogEpoch]);
 
   React.useEffect(() => {
     if (mass.selectedCount > 0) setFetchMassOptions(true);
@@ -425,8 +632,26 @@ export function ProjectJobsTab({ projectId }: Props) {
   return (
     <div className={detailTabSectionClassName}>
       <div className={detailTabTitleClassName}>
-        <h2 className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-50">{t("title")}</h2>
-        <p className="mt-0.5 max-w-2xl text-sm text-slate-500 dark:text-slate-400">{t("subtitle")}</p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-50">{t("title")}</h2>
+            <p className="mt-0.5 max-w-2xl text-sm text-slate-500 dark:text-slate-400">{t("subtitle")}</p>
+          </div>
+          <button
+            type="button"
+            disabled={exportingPdf}
+            onClick={() => void handleExportForms()}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            title="Export all forms as PDF"
+          >
+            {exportingPdf ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            <span>{exportingPdf ? "Exporting..." : "Export Forms"}</span>
+          </button>
+        </div>
       </div>
 
       <div className={detailTabFilterBarClassName}>
@@ -504,7 +729,10 @@ export function ProjectJobsTab({ projectId }: Props) {
 
       <div className={detailTabBodyClassName}>
         {loadError ? (
-          <p className={detailTabErrorClassName}>{loadError}</p>
+          <DashboardLoadErrorState
+            message={loadError}
+            onRetry={() => setRefreshNonce((n) => n + 1)}
+          />
           ) : loading ? (
           <SurfaceShell className="rounded-none border-0">
             <div className="overflow-auto">

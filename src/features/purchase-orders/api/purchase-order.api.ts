@@ -1,9 +1,13 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import type { ApiEnvelope } from "@/core/types/api.types";
 import { assertApiSuccess } from "@/core/types/api.types";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
 import { parseListApiPage } from "@/shared/utils/list-dropdown-fetch.util";
+import type { EntityAttachmentWriteRef } from "@/shared/attachments/entity-attachment.types";
+import { updateEntityAttachments } from "@/shared/attachments/update-entity-attachments.util";
 import { PURCHASE_ORDER_PATHS } from "./purchase-order.paths";
 import type {
   PurchaseOrderCreatePayload,
@@ -79,6 +83,41 @@ export async function updatePurchaseOrder(
   );
   assertApiSuccess(data);
   return data.data;
+}
+
+import type { PurchaseOrderFolder } from "@/features/purchase-orders/types/purchase-order-folder.types";
+
+export async function fetchPurchaseOrderFolders(id: number): Promise<EntityAttachmentsLibrary> {
+  try {
+    const { data } = await api.get(PURCHASE_ORDER_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
+  } catch {
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
+  }
+}
+
+export async function createPurchaseOrderFolder(entityId: number, name: string): Promise<PurchaseOrderFolder> {
+  const { data } = await api.post<ApiEnvelope<PurchaseOrderFolder> | PurchaseOrderFolder>(PURCHASE_ORDER_PATHS.folders(entityId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as PurchaseOrderFolder;
+}
+
+export async function updatePurchaseOrderFolder(entityId: number, folderId: number, name: string): Promise<PurchaseOrderFolder> {
+  const { data } = await api.patch<ApiEnvelope<PurchaseOrderFolder> | PurchaseOrderFolder>(PURCHASE_ORDER_PATHS.folderDetail(entityId, folderId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as PurchaseOrderFolder;
+}
+
+export async function deletePurchaseOrderFolder(entityId: number, folderId: number): Promise<void> {
+  await api.delete(PURCHASE_ORDER_PATHS.folderDetail(entityId, folderId));
+}
+
+export async function updatePurchaseOrderAttachments(
+  id: number,
+  refs: EntityAttachmentWriteRef[],
+  options?: { folderId?: number | null },
+): Promise<PurchaseOrderDetail> {
+  return updateEntityAttachments<PurchaseOrderDetail>(PURCHASE_ORDER_PATHS.detail(id), refs, options);
 }
 
 export async function deletePurchaseOrder(id: number): Promise<void> {

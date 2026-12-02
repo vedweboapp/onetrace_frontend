@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
-import { BookUser, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Plug, Settings, FileText, FolderKanban, Home, Layers, ListTodo, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
+import { BookUser, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Database, PackageCheck, Plug, Settings, FileText, FolderKanban, Home, Layers, LayoutTemplate, ListTodo, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
 import { isCustomizationSettingsPath } from "@/shared/config/customization-settings-nav";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -419,10 +419,12 @@ function DashboardMainSidebar({
   const quotationProjectHref = routes.dashboard.quotationProject;
   const invoicesHref = routes.dashboard.invoices;
   const purchaseOrdersHref = routes.dashboard.purchaseOrders;
+  const purchaseReceivesHref = routes.dashboard.purchaseReceives;
   const jobsHref = routes.dashboard.jobs;
   const schedulingHref = routes.dashboard.scheduling;
   const qrCodesHref = routes.dashboard.qrCodes;
   const formsHref = routes.dashboard.forms;
+  const kioskFormsHref = routes.dashboard.kioskForms;
   const homeHref = routes.dashboard.root;
   const projectsHref = routes.dashboard.projects;
   const groupsHref = routes.dashboard.groups;
@@ -465,11 +467,14 @@ function DashboardMainSidebar({
     pathname === invoicesHref || pathname.startsWith(`${invoicesHref}/`);
   const purchaseOrdersActive =
     pathname === purchaseOrdersHref || pathname.startsWith(`${purchaseOrdersHref}/`);
+  const purchaseReceivesActive =
+    pathname === purchaseReceivesHref || pathname.startsWith(`${purchaseReceivesHref}/`);
   const jobsActive = pathname === jobsHref || pathname.startsWith(`${jobsHref}/`);
   const schedulingActive =
     pathname === schedulingHref || pathname.startsWith(`${schedulingHref}/`);
   const qrCodesActive = pathname === qrCodesHref || pathname.startsWith(`${qrCodesHref}/`);
   const formsActive = pathname === formsHref || pathname.startsWith(`${formsHref}/`);
+  const kioskFormsActive = pathname === kioskFormsHref || pathname.startsWith(`${kioskFormsHref}/`);
   const projectsActive =
     pathname === projectsHref || pathname.startsWith(`${projectsHref}/`);
   const groupsActive = pathname === groupsHref || pathname.startsWith(`${groupsHref}/`);
@@ -481,7 +486,7 @@ function DashboardMainSidebar({
     pathname === returnToStockHref || pathname.startsWith(`${returnToStockHref}/`);
   const itemsActive = pathname === itemsHref || pathname.startsWith(`${itemsHref}/`);
   const compositeActive = pathname === compositeHref || pathname.startsWith(`${compositeHref}/`);
-  const itemsSectionActive = itemsActive || compositeActive;
+  const itemsSectionActive = itemsActive || compositeActive || groupsActive;
   const serviceJobHref = `${routes.dashboard.jobs}?job_category=${JOB_CATEGORY.service}`;
   const projectJobHref = `${routes.dashboard.jobs}?job_category=${JOB_CATEGORY.project}`;
   const jobCategory = jobsActive ? parseJobCategoryParam(searchParams.get("job_category")) : undefined;
@@ -594,6 +599,14 @@ function DashboardMainSidebar({
           expanded={expanded}
           resolved={resolved}
         />
+        <SidebarNavLink
+          href={purchaseReceivesHref}
+          active={purchaseReceivesActive}
+          label={t("purchaseReceives")}
+          icon={PackageCheck}
+          expanded={expanded}
+          resolved={resolved}
+        />
         <SidebarNestedNav
           label={t("jobs")}
           icon={ListTodo}
@@ -638,18 +651,18 @@ function DashboardMainSidebar({
           resolved={resolved}
         />
         <SidebarNavLink
-          href={projectsHref}
-          active={projectsActive}
-          label={t("projects")}
-          icon={FolderKanban}
+          href={kioskFormsHref}
+          active={kioskFormsActive}
+          label={t("kioskForms")}
+          icon={FileText}
           expanded={expanded}
           resolved={resolved}
         />
         <SidebarNavLink
-          href={groupsHref}
-          active={groupsActive}
-          label={t("groups")}
-          icon={Layers}
+          href={projectsHref}
+          active={projectsActive}
+          label={t("projects")}
+          icon={FolderKanban}
           expanded={expanded}
           resolved={resolved}
         />
@@ -679,7 +692,7 @@ function DashboardMainSidebar({
           resolved={resolved}
         />
         <SidebarNestedNav
-          label={t("products")}
+          label={t("materials")}
           icon={Package}
           active={itemsSectionActive}
           expanded={expanded}
@@ -694,6 +707,11 @@ function DashboardMainSidebar({
               href: compositeHref,
               label: t("compositeItems"),
               active: compositeActive,
+            },
+            {
+              href: groupsHref,
+              label: t("groups"),
+              active: groupsActive,
             },
           ]}
         />
@@ -722,7 +740,10 @@ function DashboardSettingsSidebar({
   const kioskMachinesHref = routes.dashboard.settingsKioskMachines;
   const kiosksHref = routes.dashboard.settingsKiosks;
   const projectFormsHref = routes.dashboard.settingsProjectForms;
+  const templatesHref = routes.dashboard.settingsTemplates;
+  const rulesHref = routes.dashboard.settingsRules;
   const integrationsHref = routes.dashboard.settingsIntegrations;
+  const dataAdministrationHref = routes.dashboard.settingsDataAdministration;
   const auditLogsHref = routes.dashboard.settingsAuditLogs;
 
   const customizationActive = isCustomizationSettingsPath(pathname);
@@ -745,8 +766,12 @@ function DashboardSettingsSidebar({
     pathname === kioskMachinesHref || pathname.startsWith(`${kioskMachinesHref}/`);
   const kiosksActive = pathname === kiosksHref || pathname.startsWith(`${kiosksHref}/`);
   const projectFormsActive = pathname === projectFormsHref || pathname.startsWith(`${projectFormsHref}/`);
+  const templatesActive = pathname === templatesHref || pathname.startsWith(`${templatesHref}/`);
+  const rulesActive = pathname === rulesHref || pathname.startsWith(`${rulesHref}/`);
   const integrationsActive =
     pathname === integrationsHref || pathname.startsWith(`${integrationsHref}/`);
+  const dataAdministrationActive =
+    pathname === dataAdministrationHref || pathname.startsWith(`${dataAdministrationHref}/`);
   const auditLogsActive =
     pathname === auditLogsHref || pathname.startsWith(`${auditLogsHref}/`);
 
@@ -803,7 +828,7 @@ function DashboardSettingsSidebar({
         <SidebarNavLink
           href={kiosksHref}
           active={kiosksActive}
-          label={t("kiosks")}
+          label={t("kioskBuilder")}
           icon={Store}
           expanded={expanded}
           resolved={resolved}
@@ -813,6 +838,22 @@ function DashboardSettingsSidebar({
           active={projectFormsActive}
           label={t("projectForms")}
           icon={FileText}
+          expanded={expanded}
+          resolved={resolved}
+        />
+        <SidebarNavLink
+          href={templatesHref}
+          active={templatesActive}
+          label={t("templates")}
+          icon={LayoutTemplate}
+          expanded={expanded}
+          resolved={resolved}
+        />
+        <SidebarNavLink
+          href={rulesHref}
+          active={rulesActive}
+          label="Rules"
+          icon={LayoutTemplate}
           expanded={expanded}
           resolved={resolved}
         />
@@ -853,6 +894,14 @@ function DashboardSettingsSidebar({
           active={integrationsActive}
           label={t("integrations")}
           icon={Plug}
+          expanded={expanded}
+          resolved={resolved}
+        />
+        <SidebarNavLink
+          href={dataAdministrationHref}
+          active={dataAdministrationActive}
+          label={t("dataAdministration")}
+          icon={Database}
           expanded={expanded}
           resolved={resolved}
         />

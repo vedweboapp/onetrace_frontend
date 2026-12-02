@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { City } from "country-state-city";
+import { City, Country, State } from "country-state-city";
 import { Pencil, Power, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
@@ -29,6 +29,7 @@ import { resolveCityInDataset } from "@/shared/utils/nominatim-address-parse.uti
 import { getListPageRange } from "@/shared/utils/list-pagination-range.util";
 import { listPageSizeSelectOptions } from "@/shared/utils/list-page-size.util";
 import {
+  DashboardLoadErrorState,
   ActiveStatusBadge,
   AddButton,
   AppButton,
@@ -389,7 +390,10 @@ export function KioskMachineSettingsPanel() {
 
       <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome)}>
         {loadError ? (
-          <p className="p-8 text-center text-sm text-red-600 dark:text-red-400">{loadError}</p>
+          <DashboardLoadErrorState
+            message={loadError}
+            onRetry={() => setRefreshNonce((n) => n + 1)}
+          />
         ) : listLoading ? (
           listViewMode === "list" ? (
             <div className="p-4 sm:p-6">
@@ -413,7 +417,6 @@ export function KioskMachineSettingsPanel() {
               iconName: "kioskMachines",
               title: t("emptyTitle"),
               description: t("emptyDescription"),
-              action: <AddButton type="button" onClick={openCreate} />,
             }}
             onClearFilters={() => setUrl({ search: null, page: null }, { replace: true })}
           />
@@ -551,6 +554,14 @@ export function KioskMachineSettingsPanel() {
               onSelectPlace={handleSelectPlace}
               countryIso={countryIso || undefined}
               contextCity={city || undefined}
+              contextState={
+                countryIso && stateIso
+                  ? State.getStateByCodeAndCountry(stateIso, countryIso)?.name
+                  : undefined
+              }
+              contextCountry={
+                countryIso ? Country.getCountryByCode(countryIso)?.name : undefined
+              }
               placeholder={t("modal.locationNamePlaceholder")}
               disabled={saving}
               portaled

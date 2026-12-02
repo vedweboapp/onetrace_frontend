@@ -1,4 +1,6 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
 import type { ApiEnvelope } from "@/core/types/api.types";
@@ -8,6 +10,8 @@ import {
   resolveDropdownListPages,
   parseListApiPage,
 } from "@/shared/utils/list-dropdown-fetch.util";
+import type { EntityAttachmentWriteRef } from "@/shared/attachments/entity-attachment.types";
+import { updateEntityAttachments } from "@/shared/attachments/update-entity-attachments.util";
 import { ITEM_PATHS } from "@/features/items/api/item.paths";
 import type { Item, ItemCreatePayload, ItemListResponse, ItemUpdatePayload } from "@/features/items/types/item.types";
 import type { ItemAttachmentWriteRef } from "@/features/items/utils/item-write-form-data.util";
@@ -27,6 +31,8 @@ export type ItemListFilters = {
   groupId?: number;
   /** Filter items linked to a vendor (`item/?vendor_id=`). */
   vendorId?: number;
+  /** Filter by catalog kind (`item/?item_type=`). */
+  itemType?: "goods" | "service";
   dropdown?: boolean;
 };
 
@@ -47,6 +53,11 @@ export async function fetchItemsPage(
   if (filters?.groupId != null) params.group = filters.groupId;
   if (typeof filters?.vendorId === "number" && Number.isFinite(filters.vendorId) && filters.vendorId > 0) {
     params.vendor_id = filters.vendorId;
+  }
+  if (filters?.itemType === "goods" || filters?.itemType === "service") {
+    params.item_type = filters.itemType;
+    // Some backends also filter service catalog rows via `service_type`.
+    if (filters.itemType === "service") params.service_type = "service";
   }
   applyDropdownListParam(params, filters?.dropdown);
 
@@ -88,6 +99,41 @@ export async function updateItem(
   const { data } = await api.patch<ApiEnvelope<Item>>(ITEM_PATHS.detail(id), payload);
   assertApiSuccess(data);
   return data.data;
+}
+
+import type { ItemFolder } from "@/features/items/types/item-folder.types";
+
+export async function fetchItemFolders(id: number): Promise<EntityAttachmentsLibrary> {
+  try {
+    const { data } = await api.get(ITEM_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
+  } catch {
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
+  }
+}
+
+export async function createItemFolder(entityId: number, name: string): Promise<ItemFolder> {
+  const { data } = await api.post<ApiEnvelope<ItemFolder> | ItemFolder>(ITEM_PATHS.folders(entityId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as ItemFolder;
+}
+
+export async function updateItemFolder(entityId: number, folderId: number, name: string): Promise<ItemFolder> {
+  const { data } = await api.patch<ApiEnvelope<ItemFolder> | ItemFolder>(ITEM_PATHS.folderDetail(entityId, folderId), { name });
+  if (data && typeof data === "object" && "data" in data && data.data) return data.data;
+  return data as ItemFolder;
+}
+
+export async function deleteItemFolder(entityId: number, folderId: number): Promise<void> {
+  await api.delete(ITEM_PATHS.folderDetail(entityId, folderId));
+}
+
+export async function updateItemAttachments(
+  id: number,
+  refs: EntityAttachmentWriteRef[],
+  options?: { folderId?: number | null },
+): Promise<Item> {
+  return updateEntityAttachments<Item>(ITEM_PATHS.detail(id), refs, options);
 }
 
 export async function deleteItem(id: number): Promise<void> {

@@ -6,6 +6,7 @@ import { fetchRoleDetail, fetchRolesList, updateRole } from "@/features/settings
 import { mergeRoleDetailPayload } from "@/features/settings/roles/schemas/role-form-schema";
 import type { Role, RolePayload } from "@/features/settings/roles/types/role.types";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import {
   DetailMetricsGrid,
@@ -30,6 +31,7 @@ function RoleDetailFields({
   onSaved: () => void;
 }) {
   const t = useTranslations("Dashboard.roles");
+  const tSettingsNav = useTranslations("Dashboard.settingsNav");
   const tActions = useTranslations("Dashboard.common.actions");
   const [parentRoleOptions, setParentRoleOptions] = React.useState<CheckmarkSelectOption[]>([]);
 
@@ -135,6 +137,7 @@ function RoleDetailFields({
 
 export function RoleDetailScreen({ roleId }: { roleId: number }) {
   const t = useTranslations("Dashboard.roles");
+  const tSettingsNav = useTranslations("Dashboard.settingsNav");
   const listRoute = routes.dashboard.settingsRoles ?? "/settings/roles";
 
   return (
@@ -144,7 +147,14 @@ export function RoleDetailScreen({ roleId }: { roleId: number }) {
       listRoute={listRoute}
       loadError={t("detailLoadError")}
       fetch={fetchRoleDetail}
-      getTitle={(detail) => detail.role_name || detail.name || t("detailMetaTitle")}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tSettingsNav("roles"), href: listRoute },
+            { label: detail.role_name || detail.name || t("detailMetaTitle") },
+          ]}
+        />
+      )}
       subtitle={(detail) => {
         const parentObj = detail.parent_role_details || detail.parent_role_detail;
         return parentObj ? (
