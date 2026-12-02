@@ -13,6 +13,16 @@ export type EntityAttachment = {
   url?: string | null;
   created_at?: string | null;
   modified_at?: string | null;
+  created_by?: {
+    id?: number;
+    email?: string | null;
+    username?: string | null;
+  } | null;
+  modified_by?: {
+    id?: number;
+    email?: string | null;
+    username?: string | null;
+  } | null;
 };
 
 export type EntityAttachmentWriteRef =
