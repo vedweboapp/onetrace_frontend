@@ -1,5 +1,7 @@
 import axios from "axios";
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { resolvePublicApiBaseUrl } from "@/core/config/api-url.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
@@ -97,14 +99,12 @@ export async function updateGroup(id: number, body: GroupUpdatePayload): Promise
 
 import type { GroupFolder } from "@/features/groups/types/group-folder.types";
 
-export async function fetchGroupFolders(id: number): Promise<GroupFolder[]> {
+export async function fetchGroupFolders(id: number): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<GroupFolder[]> | GroupFolder[]>(GROUP_PATHS.folders(id));
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) return data.data;
-    return [];
+    const { data } = await api.get(GROUP_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [] };
   }
 }
 

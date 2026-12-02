@@ -1,4 +1,6 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import type { Job } from "@/features/jobs/types/job.types";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
@@ -143,14 +145,12 @@ export async function updateProject(id: number, body: ProjectUpdatePayload): Pro
 
 import type { ProjectFolder } from "@/features/projects/types/project-folder.types";
 
-export async function fetchProjectFolders(id: number): Promise<ProjectFolder[]> {
+export async function fetchProjectFolders(id: number): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<ProjectFolder[]> | ProjectFolder[]>(PROJECT_PATHS.folders(id));
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) return data.data;
-    return [];
+    const { data } = await api.get(PROJECT_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [] };
   }
 }
 

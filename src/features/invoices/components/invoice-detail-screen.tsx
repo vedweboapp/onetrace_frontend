@@ -17,6 +17,7 @@ import { InvoiceAttachmentsTab } from "./invoice-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
@@ -28,6 +29,7 @@ type Props = {
 
 export function InvoiceDetailScreen({ invoiceId }: Props) {
   const t = useTranslations("Dashboard.invoices");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tCommon = useTranslations("Dashboard.common");
   const tabsStorageKey = useTabOrderStorageKey("invoiceDetail");
@@ -124,7 +126,14 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
       }}
       loadError={t("detailLoadError")}
       fetch={fetchInvoice}
-      getTitle={(detail) => detail.invoice_number}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("invoices"), href: routes.dashboard.invoices },
+            { label: detail.invoice_number },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

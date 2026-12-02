@@ -168,6 +168,8 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
 
   const [folders, setFolders] = React.useState<ItemFolder[]>([]);
   const [foldersLoading, setFoldersLoading] = React.useState(true);
+  const [libraryFiles, setLibraryFiles] = React.useState<EntityAttachment[]>([]);
+  const [libraryReady, setLibraryReady] = React.useState(false);
   const [activeFolderId, setActiveFolderIdState] = React.useState<number | null>(urlFolderId);
 
   React.useEffect(() => {
@@ -254,9 +256,12 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
     try {
       setFoldersLoading(true);
       const data = await fetchItemFolders(detail.id);
-      setFolders(data);
+      setFolders(data.folders as ItemFolder[]);
+      setLibraryFiles(data.files);
+      setLibraryReady(true);
     } catch {
       setFolders([]);
+      setLibraryFiles([]);
     } finally {
       setFoldersLoading(false);
     }
@@ -264,13 +269,14 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
 
   React.useEffect(() => {
     void loadFolders();
-  }, [loadFolders]);
+  }, [loadFolders, detail.attachments]);
 
   const attachments: EntityAttachment[] = React.useMemo(() => {
-    return ((detail.attachments ?? []) as EntityAttachment[]).filter(
+    const source = (libraryReady ? libraryFiles : ((detail.attachments ?? []) as EntityAttachment[])) as EntityAttachment[];
+    return source.filter(
       (a) => a && (a.file || a.file_name || (a as any).attachment || (a as any).file_url || (a as any).url),
     );
-  }, [detail.attachments]);
+  }, [detail.attachments, libraryFiles, libraryReady]);
 
   const { folderFilesMap, unfiledFiles } = React.useMemo(() => {
     const fMap = new Map<number, EntityAttachment[]>();

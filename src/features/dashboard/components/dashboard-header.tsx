@@ -36,7 +36,6 @@ import {
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
-import { MaterialsPathBreadcrumb } from "@/features/items/components/materials-path-breadcrumb";
 import { isCustomizationSettingsPath } from "@/shared/config/customization-settings-nav";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { routes } from "@/shared/config/routes";
@@ -304,31 +303,18 @@ export function DashboardHeader() {
                           ? tNav("qrCodes")
                           : formsActive
                             ? tNav("forms")
-                            : itemsSectionActive
-                              ? (
-                                  <MaterialsPathBreadcrumb
-                                    compact
-                                    segments={[
-                                      {
-                                        label: tNav("materials"),
-                                        href: itemsHref,
-                                      },
-                                      {
-                                        label: groupsActive
-                                          ? tNav("groups")
-                                          : compositeActive
-                                            ? tNav("compositeItems")
-                                            : tNav("itemsPlain"),
-                                      },
-                                    ]}
-                                  />
-                                )
-                              : materialRequestsActive
-                                ? tNav("materialRequests")
-                                : dispatchesActive
-                                  ? tNav("dispatches")
-                                  : returnToStockActive
-                                    ? tNav("returnToStock")
+                            : groupsActive
+                              ? tNav("groups")
+                              : compositeActive
+                                ? tNav("compositeItems")
+                                : itemsActive
+                                  ? tNav("itemsPlain")
+                                  : materialRequestsActive
+                                    ? tNav("materialRequests")
+                                    : dispatchesActive
+                                      ? tNav("dispatches")
+                                      : returnToStockActive
+                                        ? tNav("returnToStock")
                                         : personalProfileActive
                                           ? tSettingsNav("personalProfile")
                                           : companySettingsActive

@@ -11,6 +11,7 @@ import type { GroupItemRef } from "@/features/groups/types/group.types";
 import { AppButton, SurfaceShell } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 
 function formatDate(value?: string | null): string {
   if (!value) return "—";
@@ -188,12 +189,27 @@ export function KioskOrderDetailScreen() {
     <div className="bg-slate-50/60 dark:bg-slate-950">
       <DetailPageHeader
         title={
-          loading ? (
-            `Order #${orderId ?? ""}`
-          ) : (
-            <span className="flex items-center gap-2">
-              Order {order?.order_number || `#${orderId}`}
-              {order && (
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <EntityPathBreadcrumb
+              segments={[
+                { label: "Kiosk Forms", href: "/kiosk-forms" },
+                ...(effectiveKioskId
+                  ? ([
+                      {
+                        label: kioskConfig?.name || "Kiosk Form",
+                        href: `/kiosk-forms/${effectiveKioskId}`,
+                      },
+                    ] as const)
+                  : []),
+                {
+                  label: loading
+                    ? `Order #${orderId ?? ""}`
+                    : `Order ${order?.order_number || `#${orderId}`}`,
+                },
+              ]}
+            />
+            {!loading && order ? (
+              <>
                 <button
                   type="button"
                   onClick={handleCopyOrderNumber}
@@ -202,20 +218,18 @@ export function KioskOrderDetailScreen() {
                 >
                   {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
                 </button>
-              )}
-              {order && (
                 <span
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-                    statusStyles.badge
+                    statusStyles.badge,
                   )}
                 >
                   <span className={cn("size-1.5 rounded-full", statusStyles.dot)} />
                   {formatOrderStatus(order.order_status)}
                 </span>
-              )}
-            </span>
-          )
+              </>
+            ) : null}
+          </span>
         }
         titleLoading={loading}
         backHref={backUrl}

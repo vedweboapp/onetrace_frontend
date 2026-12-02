@@ -11,6 +11,7 @@ import {
 } from "@/features/user-groups/utils/user-group-display.util";
 import { DetailSystemMetadataSection, EntityDetailLoadingSkeleton } from "@/shared/components/entity";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import {
   DetailLinkedTable,
   DetailLinkedTableRow,
@@ -84,7 +85,14 @@ export function UserGroupDetailScreen({ groupId }: { groupId: number }) {
   return (
     <div className="min-h-0 w-full pb-8 sm:pb-10">
       <DetailPageHeader
-        title={title}
+        title={
+          <EntityPathBreadcrumb
+            segments={[
+              { label: t("metaTitle"), href: routes.dashboard.settingsUserGroups },
+              { label: title },
+            ]}
+          />
+        }
         titleLoading={loading && !detail}
         backHref={safeBack}
         backAriaLabel={t("detail.backAria")}

@@ -21,6 +21,7 @@ import {
   EntityDetailScreen,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { buildPathWithStoredBack } from "@/shared/utils/detail-from-list.util";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
@@ -34,6 +35,7 @@ type Props = {
 export function MaterialRequestDetailScreen({ materialRequestId }: Props) {
   const catalogEpoch = useDropdownCatalogEpoch(["users"]);
   const t = useTranslations("Dashboard.materialRequests");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tCommon = useTranslations("Dashboard.common");
   const router = useRouter();
@@ -99,7 +101,14 @@ export function MaterialRequestDetailScreen({ materialRequestId }: Props) {
       }}
       loadError={t("detailLoadError")}
       fetch={fetchMaterialRequest}
-      getTitle={(detail) => detail.request_number}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("materialRequests"), href: routes.dashboard.materialRequests },
+            { label: detail.request_number },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

@@ -168,6 +168,8 @@ export function PurchaseReceiveAttachmentsTab({ detail, onSaved }: PurchaseRecei
 
   const [folders, setFolders] = React.useState<PurchaseReceiveFolder[]>([]);
   const [foldersLoading, setFoldersLoading] = React.useState(true);
+  const [libraryFiles, setLibraryFiles] = React.useState<EntityAttachment[]>([]);
+  const [libraryReady, setLibraryReady] = React.useState(false);
   const [activeFolderId, setActiveFolderIdState] = React.useState<number | null>(urlFolderId);
 
   React.useEffect(() => {
@@ -254,9 +256,12 @@ export function PurchaseReceiveAttachmentsTab({ detail, onSaved }: PurchaseRecei
     try {
       setFoldersLoading(true);
       const data = await fetchPurchaseReceiveFolders(detail.id);
-      setFolders(data);
+      setFolders(data.folders as PurchaseReceiveFolder[]);
+      setLibraryFiles(data.files);
+      setLibraryReady(true);
     } catch {
       setFolders([]);
+      setLibraryFiles([]);
     } finally {
       setFoldersLoading(false);
     }
@@ -264,13 +269,14 @@ export function PurchaseReceiveAttachmentsTab({ detail, onSaved }: PurchaseRecei
 
   React.useEffect(() => {
     void loadFolders();
-  }, [loadFolders]);
+  }, [loadFolders, detail.attachments]);
 
   const attachments: EntityAttachment[] = React.useMemo(() => {
-    return ((detail.attachments ?? []) as EntityAttachment[]).filter(
+    const source = (libraryReady ? libraryFiles : ((detail.attachments ?? []) as EntityAttachment[])) as EntityAttachment[];
+    return source.filter(
       (a) => a && (a.file || a.file_name || (a as any).attachment || (a as any).file_url || (a as any).url),
     );
-  }, [detail.attachments]);
+  }, [detail.attachments, libraryFiles, libraryReady]);
 
   const { folderFilesMap, unfiledFiles } = React.useMemo(() => {
     const fMap = new Map<number, EntityAttachment[]>();

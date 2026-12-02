@@ -42,6 +42,7 @@ import {
   EntityDetailTabLoadingState,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { routes } from "@/shared/config/routes";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
@@ -67,6 +68,7 @@ type Props = {
 
 export function ProjectDetailScreen({ projectId }: Props) {
   const t = useTranslations("Dashboard.projects");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
@@ -309,7 +311,14 @@ export function ProjectDetailScreen({ projectId }: Props) {
       listRoute={routes.dashboard.projects}
       loadError={t("detailLoadError")}
       fetch={fetchProject}
-      getTitle={(detail) => detail.name}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("projects"), href: routes.dashboard.projects },
+            { label: detail.name },
+          ]}
+        />
+      )}
       onDetailChange={setDetailForClient}
       labels={{
         metaTitle: t("detailMetaTitle"),

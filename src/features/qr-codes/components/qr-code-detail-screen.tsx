@@ -7,6 +7,7 @@ import { useRouter } from "@/i18n/navigation";
 import { deleteQrCode, fetchQrCode } from "@/features/qr-codes/api/qr-code.api";
 import { QrCodeDetailBody } from "@/features/qr-codes/components/qr-code-detail-body";
 import { EntityDetailScreen } from "@/shared/components/entity";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { AppButton, ConfirmDialog } from "@/shared/ui";
 import { toastSuccess } from "@/shared/feedback/app-toast";
@@ -17,6 +18,7 @@ type Props = {
 
 export function QrCodeDetailScreen({ qrCodeId }: Props) {
   const t = useTranslations("Dashboard.qrCodes");
+  const tNav = useTranslations("Dashboard.sidebar");
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -42,7 +44,14 @@ export function QrCodeDetailScreen({ qrCodeId }: Props) {
         listRoute={routes.dashboard.qrCodes}
         loadError={t("detailLoadError")}
         fetch={fetchQrCode}
-        getTitle={(detail) => detail.qr_code_id}
+        getTitle={(detail) => (
+          <EntityPathBreadcrumb
+            segments={[
+              { label: tNav("qrCodes"), href: routes.dashboard.qrCodes },
+              { label: detail.qr_code_id },
+            ]}
+          />
+        )}
         onDetailChange={(detail) => setTitleLabel(detail?.qr_code_id ?? null)}
         labels={{
           metaTitle: t("detailMetaTitle"),

@@ -1,4 +1,6 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
 import type { ApiEnvelope } from "@/core/types/api.types";
@@ -73,14 +75,12 @@ export async function updateInvoice(id: number, body: InvoiceUpdatePayload): Pro
 
 import type { InvoiceFolder } from "@/features/invoices/types/invoice-folder.types";
 
-export async function fetchInvoiceFolders(id: number): Promise<InvoiceFolder[]> {
+export async function fetchInvoiceFolders(id: number): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<InvoiceFolder[]> | InvoiceFolder[]>(INVOICE_PATHS.folders(id));
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) return data.data;
-    return [];
+    const { data } = await api.get(INVOICE_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [] };
   }
 }
 

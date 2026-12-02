@@ -8,6 +8,7 @@ import { fetchDispatch } from "@/features/dispatches/api/dispatch.api";
 import { DispatchLineDetailContent } from "@/features/dispatches/components/dispatch-line-detail-content";
 import type { DispatchDetail, DispatchLineItem } from "@/features/dispatches/types/dispatch.types";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { resolveFormBackUrl } from "@/shared/utils/quick-create-navigation.util";
 import { SurfaceShell } from "@/shared/ui";
@@ -19,6 +20,7 @@ type Props = {
 
 export function DispatchLineDetailScreen({ dispatchId, lineId }: Props) {
   const t = useTranslations("Dashboard.dispatches");
+  const tNav = useTranslations("Dashboard.sidebar");
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -92,7 +94,18 @@ export function DispatchLineDetailScreen({ dispatchId, lineId }: Props) {
   return (
     <div className="pb-12">
       <DetailPageHeader
-        title={title}
+        title={
+          <EntityPathBreadcrumb
+            segments={[
+              { label: tNav("dispatches"), href: routes.dashboard.dispatches },
+              {
+                label: detail?.dispatch_order_number ?? String(dispatchId),
+                href: dispatchHref,
+              },
+              { label: title },
+            ]}
+          />
+        }
         subtitle={detail?.dispatch_order_number ? t("detail.lineSubtitle", { dispatch: detail.dispatch_order_number }) : undefined}
         backHref={safeBack}
         backAriaLabel={t("detail.lineBackAria")}

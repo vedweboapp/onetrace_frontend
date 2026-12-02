@@ -7,9 +7,9 @@ export const QUOTATION_PATHS = {
   updateItemStatus: (id: number) => `quotations/${id}/update-item-status/`,
   downloadPdf: (id: number) => `documents/quotations/${id}/download-pdf`,
   /** Quotation attachments folders */
-  folders: (id: number) => `quotations/${id}/folders/`,
+  folders: (id: number) => `quotations/${id}/attachments/`,
   folderDetail: (quotationId: number, folderId: number) =>
-    `quotations/${quotationId}/folders/${folderId}/`,
+    `quotations/${quotationId}/attachments/${folderId}/`,
   /** Project levels (drawings) for quotation form. */
   projectLevels: (projectId: number) => `project/${projectId}/level/`,
 } as const;

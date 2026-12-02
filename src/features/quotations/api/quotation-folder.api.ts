@@ -1,24 +1,17 @@
 import api from "@/core/api/axios";
 import { assertApiSuccess, type ApiEnvelope } from "@/core/types/api.types";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { QUOTATION_PATHS } from "./quotation.paths";
 import type { QuotationFolder } from "../types/quotation-folder.types";
 
-function parseFoldersData(data: unknown): QuotationFolder[] {
-  if (Array.isArray(data)) return data;
-  if (data && typeof data === "object") {
-    if ("data" in data && Array.isArray((data as { data: unknown }).data)) {
-      return (data as { data: QuotationFolder[] }).data;
-    }
-    if ("results" in data && Array.isArray((data as { results: unknown }).results)) {
-      return (data as { results: QuotationFolder[] }).results;
-    }
+export async function fetchQuotationFolders(quotationId: number): Promise<EntityAttachmentsLibrary> {
+  try {
+    const { data } = await api.get(QUOTATION_PATHS.folders(quotationId));
+    return parseEntityAttachmentsLibrary(data);
+  } catch {
+    return { folders: [], files: [] };
   }
-  return [];
-}
-
-export async function fetchQuotationFolders(quotationId: number): Promise<QuotationFolder[]> {
-  const { data } = await api.get(QUOTATION_PATHS.folders(quotationId));
-  return parseFoldersData(data);
 }
 
 export async function createQuotationFolder(

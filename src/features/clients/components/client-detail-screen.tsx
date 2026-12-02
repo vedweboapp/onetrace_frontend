@@ -22,6 +22,7 @@ import {
   EntityDetailTabLoadingState,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
@@ -33,6 +34,7 @@ type Props = {
 
 export function ClientDetailScreen({ clientId, className }: Props) {
   const t = useTranslations("Dashboard.clients");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
@@ -78,7 +80,14 @@ export function ClientDetailScreen({ clientId, className }: Props) {
       listRoute={routes.dashboard.clients}
       loadError={t("detailLoadError")}
       fetch={fetchClient}
-      getTitle={(detail) => detail.name}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("clients"), href: routes.dashboard.clients },
+            { label: detail.name },
+          ]}
+        />
+      )}
       labels={{
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),

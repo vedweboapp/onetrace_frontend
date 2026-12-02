@@ -18,6 +18,7 @@ import {
   EntityDetailScreen,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
@@ -43,6 +44,7 @@ type Props = {
 
 export function SiteDetailScreen({ siteId }: Props) {
   const t = useTranslations("Dashboard.sites");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tCommon = useTranslations("Dashboard.common");
   const tabsStorageKey = useTabOrderStorageKey("siteDetail");
@@ -94,7 +96,14 @@ export function SiteDetailScreen({ siteId }: Props) {
       listRoute={routes.dashboard.sites}
       loadError={t("detailLoadError")}
       fetch={fetchSite}
-      getTitle={(detail) => detail.site_name}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tNav("sites"), href: routes.dashboard.sites },
+            { label: detail.site_name },
+          ]}
+        />
+      )}
       labels={{
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),
