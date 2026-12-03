@@ -29,6 +29,7 @@ export type RuleBlock = {
   sectionLabelFallback?: string;
   actionApiNames: string[];
   attachmentFile?: File | null;
+  attachmentUrl?: string | null;
   itemId?: number | null;
   itemLabel?: string;
   isComposite?: boolean;
@@ -102,7 +103,7 @@ export function RuleBlockCard({
   const currentSection = sections.find((s) => s.code === block.selectedSectionCode);
   const allFields = React.useMemo(() => sections.flatMap((s) => s.fields), [sections]);
   const attachmentInputRef = React.useRef<HTMLInputElement | null>(null);
-  const [itemMode, setItemMode] = React.useState<"items" | "composite">("items");
+  const itemMode: "items" | "composite" = block.isComposite ? "composite" : "items";
   const [itemOptions, setItemOptions] = React.useState<
     { value: string; label: string }[]
   >([]);
@@ -389,13 +390,38 @@ export function RuleBlockCard({
                     }
                     onChange({ attachmentFile: file });
                   }}
-                  className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 file:mr-3 file:rounded file:border-0 file:bg-slate-100 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:file:bg-slate-800 dark:file:text-slate-200"
+                  className="hidden"
                 />
-                {block.attachmentFile ? (
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => attachmentInputRef.current?.click()}
+                    className="shrink-0 rounded bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    Choose File
+                  </button>
+                  {block.attachmentFile ? (
+                    <span className="truncate text-slate-700 dark:text-slate-200">
+                      {block.attachmentFile.name}
+                    </span>
+                  ) : block.attachmentUrl ? (
+                    <a
+                      href={block.attachmentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="truncate text-blue-600 hover:underline dark:text-blue-400"
+                    >
+                      {block.attachmentUrl.split("/").pop()}
+                    </a>
+                  ) : (
+                    <span className="truncate text-slate-400">No file chosen</span>
+                  )}
+                </div>
+                {block.attachmentFile || block.attachmentUrl ? (
                   <button
                     type="button"
                     onClick={() => {
-                      onChange({ attachmentFile: null });
+                      onChange({ attachmentFile: null, attachmentUrl: null });
                       if (attachmentInputRef.current) {
                         attachmentInputRef.current.value = "";
                       }
@@ -417,7 +443,6 @@ export function RuleBlockCard({
                     type="button"
                     onClick={() => {
                       if (itemMode === "items") return;
-                      setItemMode("items");
                       lastItemQueryRef.current = null;
                       onChange({ itemId: null, itemLabel: undefined, isComposite: false });
                       loadItemOptions("", "items");
@@ -434,7 +459,6 @@ export function RuleBlockCard({
                     type="button"
                     onClick={() => {
                       if (itemMode === "composite") return;
-                      setItemMode("composite");
                       lastItemQueryRef.current = null;
                       onChange({ itemId: null, itemLabel: undefined, isComposite: true });
                       loadItemOptions("", "composite");

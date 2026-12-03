@@ -89,6 +89,21 @@ function parseTriggerCondition(
   return null;
 }
 
+function parseRuleItem(val: unknown): { id: number; label: string } | null {
+  if (typeof val === "number" && Number.isFinite(val)) {
+    return { id: val, label: `Item #${val}` };
+  }
+  if (val && typeof val === "object" && "id" in val) {
+    const obj = val as { id?: unknown; name?: unknown; sku?: unknown };
+    if (typeof obj.id === "number" && Number.isFinite(obj.id)) {
+      const name = typeof obj.name === "string" ? obj.name : `Item #${obj.id}`;
+      const sku = typeof obj.sku === "string" && obj.sku ? ` (${obj.sku})` : "";
+      return { id: obj.id, label: `${name}${sku}` };
+    }
+  }
+  return null;
+}
+
 function LabeledField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -199,6 +214,33 @@ function RulesList({ rules }: { rules: FormRenderRuleItem[] }) {
                 ))}
               </div>
             </LabeledField>
+
+            {/* Item */}
+            <LabeledField label="Item">
+              {parseRuleItem(rule.items) ? (
+                <p className="text-xs text-slate-700 dark:text-slate-300">
+                  {parseRuleItem(rule.items)?.label}
+                </p>
+              ) : (
+                <span className="text-xs text-slate-400">—</span>
+              )}
+            </LabeledField>
+
+            {/* Attachment */}
+            <LabeledField label="Attachment">
+              {rule.attachment || rule.file ? (
+                <a
+                  href={(rule.attachment ?? rule.file) as string}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block max-w-full truncate text-xs text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  {((rule.attachment ?? rule.file) as string).split("/").pop()}
+                </a>
+              ) : (
+                <span className="text-xs text-slate-400">—</span>
+              )}
+            </LabeledField>
           </div>
         </div>
       ))}
@@ -306,6 +348,10 @@ export function RuleDetailPanel({
         triggerField: parseTriggerCondition(r.trigger_condition)?.field ?? "",
         triggerOperator: parseTriggerCondition(r.trigger_condition)?.operator ?? "equals",
         triggerValue: parseTriggerCondition(r.trigger_condition)?.value ?? "",
+        attachmentUrl: r.attachment ?? r.file ?? null,
+        itemId: parseRuleItem(r.items)?.id ?? null,
+        itemLabel: parseRuleItem(r.items)?.label,
+        isComposite: Boolean(r.is_composite),
       });
     });
     setEditBlocks(mapped.length > 0 ? mapped : [makeBlock()]);
@@ -388,11 +434,62 @@ export function RuleDetailPanel({
             default_severity: block.defaultSeverity,
             ignore_values: block.ignoreValuesText.split(",").map((v) => v.trim()),
             items: block.itemId ?? null,
-            attachments: block.attachmentFile ?? null,
+            is_composite: Boolean(block.isComposite),
+            file: block.attachmentFile ?? null,
           };
-          return block.ruleId != null
-            ? updateFormRenderRule(block.ruleId, payload)
-            : createFormRenderRule(payload);
+          if (block.ruleId == null) {
+            return createFormRenderRule(payload);
+          }
+          const orig = groups.flatMap((g) => g.rules).find((r) => r.id === block.ruleId);
+          if (!orig) return updateFormRenderRule(block.ruleId, payload);
+
+          const dirtyPayload: Record<string, unknown> = {};
+          if (payload.section_label !== orig.section_label) {
+            dirtyPayload.section_label = payload.section_label;
+          }
+          if (payload.display_order !== orig.display_order) {
+            dirtyPayload.display_order = payload.display_order;
+          }
+          if (
+            JSON.stringify(payload.action_api_names) !==
+            JSON.stringify(toStringArray(orig.action_api_names))
+          ) {
+            dirtyPayload.action_api_names = payload.action_api_names;
+          }
+          if (
+            JSON.stringify(payload.trigger_condition) !==
+            JSON.stringify(parseTriggerCondition(orig.trigger_condition))
+          ) {
+            dirtyPayload.trigger_condition = payload.trigger_condition;
+          }
+          if (payload.default_category !== (orig.default_category ?? "")) {
+            dirtyPayload.default_category = payload.default_category;
+          }
+          if (payload.default_timescale !== orig.default_timescale) {
+            dirtyPayload.default_timescale = payload.default_timescale;
+          }
+          if (payload.default_severity !== orig.default_severity) {
+            dirtyPayload.default_severity = payload.default_severity;
+          }
+          if (
+            JSON.stringify(payload.ignore_values) !==
+            JSON.stringify(toStringArray(orig.ignore_values))
+          ) {
+            dirtyPayload.ignore_values = payload.ignore_values;
+          }
+          if (payload.items !== (parseRuleItem(orig.items)?.id ?? null)) {
+            dirtyPayload.items = payload.items;
+          }
+          if (Boolean(block.isComposite) !== Boolean(orig.is_composite)) {
+            dirtyPayload.is_composite = Boolean(block.isComposite);
+          }
+          if (block.attachmentFile) {
+            dirtyPayload.file = block.attachmentFile;
+          } else if (block.attachmentUrl === null && (orig.attachment ?? orig.file)) {
+            dirtyPayload.file = null;
+          }
+          if (Object.keys(dirtyPayload).length === 0) return Promise.resolve(orig);
+          return updateFormRenderRule(block.ruleId, dirtyPayload);
         }),
         ...removedIds.map((id) => deleteFormRenderRule(id)),
       ]);

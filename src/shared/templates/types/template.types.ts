@@ -17,6 +17,7 @@ export interface Template {
   module?: string;
   module_name?: string;
   form_id?: string | number | null;
+  dynamic_form?: string | number | null;
   created_at: string;
   updated_at: string;
   is_default?: boolean;

@@ -34,6 +34,10 @@ export type FormRenderRuleItem = {
   default_timescale: string;
   default_severity: string;
   ignore_values: string[];
+  items?: number | { id: number; name: string; sku?: string; image?: string } | null;
+  file?: string | null;
+  attachment?: string | null;
+  is_composite?: boolean;
   created_at: string;
   modified_at: string | null;
 };
@@ -130,15 +134,16 @@ export type CreateFormRenderRulePayload = {
   default_severity: string;
   ignore_values: string[];
   items?: number | null;
-  attachments?: File | null;
+  is_composite?: boolean;
+  file?: File | null;
 };
 
 function toRuleFormData(payload: Partial<CreateFormRenderRulePayload>): FormData {
   const fd = new FormData();
-  const { attachments, ...jsonFields } = payload;
+  const { file, ...jsonFields } = payload;
   fd.append("JSONString", JSON.stringify(jsonFields));
-  if (attachments instanceof File) {
-    fd.append("attachments", attachments);
+  if (file instanceof File) {
+    fd.append("file", file);
   }
   return fd;
 }

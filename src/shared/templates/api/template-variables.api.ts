@@ -602,9 +602,7 @@ export function extractTemplateKeys(
       const mod = lower.slice(0, dotIdx);
       const field = lower.slice(dotIdx + 1);
       const item: TemplateKeyItem = { Key: field, Type: "text", Module: mod };
-      if (withLabelKeys?.has(lower)) {
-        item.with_label = true;
-      }
+      // with_label disabled
       keys.push(item);
     } else {
       // Primary field: <field>

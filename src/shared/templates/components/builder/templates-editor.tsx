@@ -30,6 +30,41 @@ interface TemplatesEditorProps {
   formId?: string | number | null;
 }
 
+function formatHtml(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const voidTags = new Set([
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "param", "source", "track", "wbr",
+  ]);
+  const tokens = trimmed.replace(/>\s*</g, ">\n<").split("\n");
+  let indent = 0;
+  const lines: string[] = [];
+  for (const token of tokens) {
+    const line = token.trim();
+    if (!line) continue;
+    const isClosing = /^<\//.test(line);
+    const isSelfClosing = /\/>$/.test(line);
+    const openMatch = line.match(/^<([a-zA-Z0-9-]+)/);
+    const tagName = openMatch ? openMatch[1].toLowerCase() : "";
+    const isSingleLinePair =
+      openMatch && !isClosing && line.includes(`</${tagName}>`);
+
+    if (isClosing) indent = Math.max(0, indent - 1);
+    lines.push(`${"  ".repeat(indent)}${line}`);
+    if (
+      openMatch &&
+      !isClosing &&
+      !isSelfClosing &&
+      !isSingleLinePair &&
+      !voidTags.has(tagName)
+    ) {
+      indent += 1;
+    }
+  }
+  return lines.join("\n");
+}
+
 function hydrateContentWithAttachments(
   content: string,
   attachments: Template["attachments"],
@@ -109,9 +144,13 @@ export default function TemplatesEditor({
   const searchParams = useSearchParams();
   const isNew = !template;
 
-  const urlFormId = searchParams?.get("form_id") || searchParams?.get("id");
+  const urlFormId =
+    searchParams?.get("dynamic_form") ||
+    searchParams?.get("form_id") ||
+    searchParams?.get("id");
   const urlModule = searchParams?.get("module_name") || searchParams?.get("module");
-  const effectiveFormId = propFormId || urlFormId || template?.form_id || null;
+  const effectiveFormId =
+    propFormId || urlFormId || template?.dynamic_form || template?.form_id || null;
 
   const resolvedModuleName = (
     urlModule ||
@@ -142,6 +181,7 @@ export default function TemplatesEditor({
   const [dirty, setDirty] = useState(false);
   const [viewMode, setViewMode] = useState<"compose" | "html">("compose");
   const [htmlDraft, setHtmlDraft] = useState(hydratedInitialContent);
+  const htmlSnapshotRef = useRef(hydratedInitialContent);
   const [editingName, setEditingName] = useState(false);
 
   // Track which attachments were ACTUALLY present in the initial content when opened
@@ -212,7 +252,7 @@ export default function TemplatesEditor({
       ...(template?.category ? { category: template.category } : {}),
       ...(template?.description ? { description: template.description } : {}),
       ...(template?.id ? { id: template.id } : {}),
-      ...(isProjectForms && effectiveFormId ? { form_id: effectiveFormId } : {}),
+      ...(isProjectForms && effectiveFormId ? { dynamic_form: effectiveFormId } : {}),
     };
 
     const payload = buildTemplateSavePayload(templateData);
@@ -295,8 +335,10 @@ export default function TemplatesEditor({
             type="button"
             onClick={() => {
               if (viewMode === "html") {
-                contentRef.current = htmlDraft;
-                setDirty(true);
+                if (htmlDraft !== htmlSnapshotRef.current) {
+                  contentRef.current = htmlDraft.replace(/>\s+</g, "><");
+                  setDirty(true);
+                }
                 setViewMode("compose");
               }
             }}
@@ -312,7 +354,9 @@ export default function TemplatesEditor({
             type="button"
             onClick={() => {
               if (viewMode === "compose") {
-                setHtmlDraft(contentRef.current);
+                const formatted = formatHtml(contentRef.current);
+                htmlSnapshotRef.current = formatted;
+                setHtmlDraft(formatted);
                 setViewMode("html");
               }
             }}

@@ -120,7 +120,8 @@ export function RuleCreatePanel({ projectFormId }: { projectFormId: string }) {
             default_severity: block.defaultSeverity,
             ignore_values: block.ignoreValuesText.split(",").map((v) => v.trim()),
             items: block.itemId ?? null,
-            attachments: block.attachmentFile ?? null,
+            is_composite: Boolean(block.isComposite),
+            file: block.attachmentFile ?? null,
           });
         }),
       );
