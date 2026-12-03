@@ -1,6 +1,8 @@
 import api from "@/core/api/axios";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import type { ApiEnvelope } from "@/core/types/api.types";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { assertApiSuccess } from "@/core/types/api.types";
 import {
   applyDropdownListParam,
@@ -154,14 +156,12 @@ export async function fetchDispatch(id: number): Promise<DispatchDetail> {
 
 import type { DispatchFolder, ReturnRequestFolder } from "@/features/dispatches/types/dispatch-folder.types";
 
-export async function fetchDispatchFolders(id: number): Promise<DispatchFolder[]> {
+export async function fetchDispatchFolders(id: number): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<DispatchFolder[]> | DispatchFolder[]>(DISPATCH_PATHS.folders(id));
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) return data.data;
-    return [];
+    const { data } = await api.get(DISPATCH_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 
@@ -181,14 +181,12 @@ export async function deleteDispatchFolder(entityId: number, folderId: number): 
   await api.delete(DISPATCH_PATHS.folderDetail(entityId, folderId));
 }
 
-export async function fetchReturnRequestFolders(id: number): Promise<ReturnRequestFolder[]> {
+export async function fetchReturnRequestFolders(id: number): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<ReturnRequestFolder[]> | ReturnRequestFolder[]>(DISPATCH_RETURN_REQUEST_PATHS.folders(id));
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) return data.data;
-    return [];
+    const { data } = await api.get(DISPATCH_RETURN_REQUEST_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

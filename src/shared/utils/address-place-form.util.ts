@@ -100,7 +100,15 @@ export function applyPlaceSuggestionToForm<T extends FieldValues>(
     set("city", text(place.city));
     set("pincode", text(place.pincode));
   } else {
-    set("address_line_2", text(place.line2));
+    // Line 2 Google pick: keep line 1, write selected address into line 2, sync location.
+    set(
+      "address_line_2",
+      text(place.line1) || text(place.label) || text(place.line2),
+    );
+    set("country_iso", text(place.countryIso));
+    set("state_iso", text(place.stateIso));
+    set("city", text(place.city));
+    set("pincode", text(place.pincode));
   }
 
   if (withCoordinates) {

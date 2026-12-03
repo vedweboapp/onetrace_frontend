@@ -1,5 +1,7 @@
 import api from "@/core/api/axios";
 import type { ApiEnvelope } from "@/core/types/api.types";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { assertApiSuccess } from "@/core/types/api.types";
 import { fetchAllEntityIds } from "@/shared/mass-actions";
 import { parseListApiPage } from "@/shared/utils/list-dropdown-fetch.util";
@@ -84,18 +86,12 @@ import type { PurchaseReceiveFolder } from "@/features/purchase-receives/types/p
 
 export async function fetchPurchaseReceiveFolders(
   prId: number,
-): Promise<PurchaseReceiveFolder[]> {
+): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<PurchaseReceiveFolder[]> | PurchaseReceiveFolder[]>(
-      PURCHASE_RECEIVE_PATHS.folders(prId),
-    );
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) {
-      return data.data;
-    }
-    return [];
+    const { data } = await api.get(PURCHASE_RECEIVE_PATHS.folders(prId));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

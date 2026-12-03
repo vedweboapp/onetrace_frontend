@@ -324,6 +324,41 @@
         "movedToast": "File moved successfully",
         "moveError": "Could not move file."
       },
+      "attachmentDestination": {
+        "moveTitle": "Select move destination",
+        "copyTitle": "Select copy destination",
+        "rootFiles": "No folder",
+        "unfiledSection": "No folder",
+        "unfiledLabel": "No folder",
+        "unfiledHint": "Keep files outside any folder",
+        "searchPlaceholder": "Search folders…",
+        "chooseLocation": "Folders",
+        "noFolders": "No folders match your search.",
+        "noOtherFolders": "No other folders available.",
+        "destinationsCount": "{count, plural, =0 {No destinations} =1 {1 destination} other {# destinations}}",
+        "current": "Current",
+        "cancel": "Cancel",
+        "moveHere": "Move here",
+        "copyHere": "Copy here"
+      },
+      "attachmentLibrary": {
+        "foldersHeading": "Folders",
+        "rootFilesHeading": "Files",
+        "colName": "Name",
+        "colFiles": "Files",
+        "colSize": "Size",
+        "colCreatedAt": "Created",
+        "colCreatedBy": "Created by",
+        "colActions": "Actions",
+        "filesCount": "{count, plural, =0 {0 files} =1 {1 file} other {# files}}",
+        "defaultBadge": "Default",
+        "rename": "Rename",
+        "delete": "Delete",
+        "download": "Download",
+        "moveTo": "Move to",
+        "copyTo": "Copy to",
+        "moreActions": "More actions"
+      },
       "notesTab": {
         "title": "Notes",
         "noteTitle": "Title",
@@ -598,11 +633,21 @@
       "materialRequests": "Material Requests",
       "dispatches": "Dispatches",
       "returnToStock": "Returns",
-      "products": "Products",
+      "products": "Materials",
+      "materials": "Materials",
       "items": "Items",
       "itemsPlain": "Items",
       "compositeItems": "Composite items",
       "labours": "Labours"
+    },
+    "materials": {
+      "title": "Materials",
+      "tabs": {
+        "aria": "Materials sections",
+        "items": "Items",
+        "compositeItems": "Composite items",
+        "groups": "Groups"
+      }
     },
     "settingsNav": {
       "title": "Settings",
@@ -764,6 +809,7 @@
         "action": "Action",
         "resource": "Resource",
         "module": "Module",
+        "description": "Description",
         "changes": "Changes",
         "ip": "IP: {ip}",
         "viewChanges": "View {count}"
@@ -3237,7 +3283,7 @@
       },
       "location": {
         "searchPlaceholder": "Start typing street address…",
-        "googleSearchPlaceholder": "Search address...",
+        "googleSearchPlaceholder": "Search address or pincode…",
         "siteNameSearchPlaceholder": "Search place name...",
         "searchPlaceholderLine2": "Apartment, suite, building (optional)…",
         "searching": "Searching places…",

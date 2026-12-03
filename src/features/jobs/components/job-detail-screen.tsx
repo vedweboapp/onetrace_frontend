@@ -19,6 +19,7 @@ import { JobUpdateStatusDialog } from "@/features/jobs/components/job-update-sta
 import { JobAttachmentsTab } from "./job-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
+  JOB_CATEGORY,
   parseJobCategoryParam,
   resolveJobCategory,
   isServiceJobCategory,
@@ -31,6 +32,7 @@ import {
   EntityDetailScreen,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
@@ -76,6 +78,7 @@ function isServiceJobDetail(detail: Job | null, jobCategoryParam: string | null)
 
 export function JobDetailScreen({ jobId }: Props) {
   const t = useTranslations("Dashboard.jobs");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
@@ -161,7 +164,23 @@ export function JobDetailScreen({ jobId }: Props) {
       loadError={t("detailLoadError")}
       fetch={fetchJob}
       onDetailChange={setDetailForNav}
-      getTitle={(detail) => detail.job_serial_number ?? String(detail.id)}
+      getTitle={(detail) => {
+        const category = resolveJobCategory(detail);
+        const isService = category === JOB_CATEGORY.service;
+        const categoryHref = `${routes.dashboard.jobs}?job_category=${encodeURIComponent(category)}`;
+        return (
+          <EntityPathBreadcrumb
+            segments={[
+              { label: tNav("jobs"), href: routes.dashboard.jobs },
+              {
+                label: isService ? tNav("serviceJob") : tNav("projectJob"),
+                href: categoryHref,
+              },
+              { label: detail.job_serial_number ?? String(detail.id) },
+            ]}
+          />
+        );
+      }}
       wrapSurface={activeTab !== "scheduling"}
       className={
         activeTab === "scheduling"

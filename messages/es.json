@@ -318,6 +318,41 @@
         "movedToast": "Archivo movido con éxito",
         "moveError": "No se pudo mover el archivo."
       },
+      "attachmentDestination": {
+        "moveTitle": "Seleccionar destino de movimiento",
+        "copyTitle": "Seleccionar destino de copia",
+        "rootFiles": "Sin carpeta",
+        "unfiledSection": "Sin carpeta",
+        "unfiledLabel": "Sin carpeta",
+        "unfiledHint": "Mantener archivos fuera de cualquier carpeta",
+        "searchPlaceholder": "Buscar carpetas…",
+        "chooseLocation": "Carpetas",
+        "noFolders": "Ninguna carpeta coincide con tu búsqueda.",
+        "noOtherFolders": "No hay otras carpetas disponibles.",
+        "destinationsCount": "{count, plural, =0 {Sin destinos} =1 {1 destino} other {# destinos}}",
+        "current": "Actual",
+        "cancel": "Cancelar",
+        "moveHere": "Mover aquí",
+        "copyHere": "Copiar aquí"
+      },
+      "attachmentLibrary": {
+        "foldersHeading": "Carpetas",
+        "rootFilesHeading": "Archivos",
+        "colName": "Nombre",
+        "colFiles": "Archivos",
+        "colSize": "Tamaño",
+        "colCreatedAt": "Creado",
+        "colCreatedBy": "Creado por",
+        "colActions": "Acciones",
+        "filesCount": "{count, plural, =0 {0 archivos} =1 {1 archivo} other {# archivos}}",
+        "defaultBadge": "Predeterminada",
+        "rename": "Renombrar",
+        "delete": "Eliminar",
+        "download": "Descargar",
+        "moveTo": "Mover a",
+        "copyTo": "Copiar a",
+        "moreActions": "Más acciones"
+      },
       "notesTab": {
         "title": "Notas",
         "noteTitle": "Título",
@@ -591,11 +626,21 @@
       "materialRequests": "Solicitudes de Material",
       "dispatches": "Envíos",
       "returnToStock": "Devoluciones",
-      "products": "Productos",
+      "products": "Materiales",
+      "materials": "Materiales",
       "items": "Ítems",
       "itemsPlain": "Ítems",
       "compositeItems": "Ítems compuestos",
       "labours": "Mano de obra"
+    },
+    "materials": {
+      "title": "Materiales",
+      "tabs": {
+        "aria": "Secciones de materiales",
+        "items": "Ítems",
+        "compositeItems": "Ítems compuestos",
+        "groups": "Grupos"
+      }
     },
     "settingsNav": {
       "title": "Ajustes",
@@ -753,6 +798,7 @@
         "action": "Acción",
         "resource": "Recurso",
         "module": "Módulo",
+        "description": "Descripción",
         "changes": "Cambios",
         "ip": "IP: {ip}",
         "viewChanges": "Ver {count}"
@@ -3219,7 +3265,7 @@
       },
       "location": {
         "searchPlaceholder": "Empieza a escribir la dirección…",
-        "googleSearchPlaceholder": "Buscar dirección…",
+        "googleSearchPlaceholder": "Buscar dirección o código postal…",
         "siteNameSearchPlaceholder": "Buscar nombre del lugar…",
         "searchPlaceholderLine2": "Piso, puerta, edificio (opcional)…",
         "searching": "Buscando lugares…",

@@ -23,6 +23,7 @@ import { ContainerBoxExtension } from "./container-box-extension";
 import { DocumentHeaderExtension } from "./document-header-extension";
 import { ImageLayoutExtension } from "./image-layout-extension";
 import { SubformTableExtension } from "./subform-table-extension";
+import { RulesBlockExtension } from "./rules-block-extension";
 import { PaginationPlus, PAGE_SIZES } from "tiptap-pagination-plus";
 import { ImageUploaderModal } from "./image-uploader-modal";
 import { PinsListModal } from "./pins-list-modal";
@@ -2512,6 +2513,7 @@ export default function TemplateDocEditor({
       ImageVariableExtension,
       ImageLayoutExtension,
       SubformTableExtension,
+      RulesBlockExtension,
       TemplateVariablePillExtension,
       GenericDivExtension,
       Placeholder.configure({ placeholder }),

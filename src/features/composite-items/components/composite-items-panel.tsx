@@ -50,6 +50,7 @@ import {
 } from "@/shared/mass-actions";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useOrgNumber } from "@/shared/number/use-org-number";
+import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
 
 function installationTypeCell(row: CompositeItem) {
   const chip = resolveInstallationTypeChipData(row.installation_type);
@@ -311,6 +312,7 @@ export function CompositeItemsPanel() {
 
   return (
     <div className={listPageRootClassName()}>
+      <MaterialsCatalogueTabs />
       {!hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}

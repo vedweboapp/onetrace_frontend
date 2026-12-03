@@ -1,4 +1,6 @@
 import api from "@/core/api/axios";
+import type { EntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
+import { parseEntityAttachmentsLibrary } from "@/shared/attachments/entity-attachments-library.util";
 import { ApiBusinessError } from "@/core/errors/api-business-error";
 import type { ApiEnvelope } from "@/core/types/api.types";
 import { assertApiSuccess } from "@/core/types/api.types";
@@ -158,14 +160,12 @@ export async function updateJob(id: number, body: JobUpdatePayload): Promise<Job
 
 import type { JobFolder } from "@/features/jobs/types/job-folder.types";
 
-export async function fetchJobFolders(id: number): Promise<JobFolder[]> {
+export async function fetchJobFolders(id: number): Promise<EntityAttachmentsLibrary> {
   try {
-    const { data } = await api.get<ApiEnvelope<JobFolder[]> | JobFolder[]>(JOB_PATHS.folders(id));
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === "object" && "data" in data && Array.isArray(data.data)) return data.data;
-    return [];
+    const { data } = await api.get(JOB_PATHS.folders(id));
+    return parseEntityAttachmentsLibrary(data);
   } catch {
-    return [];
+    return { folders: [], files: [], rootFiles: [] } satisfies EntityAttachmentsLibrary;
   }
 }
 

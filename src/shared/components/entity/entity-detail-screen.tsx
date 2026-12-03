@@ -47,7 +47,7 @@ export type EntityDetailScreenProps<T> = {
   labels: EntityDetailScreenLabels;
   loadError: string;
   fetch: (id: number) => Promise<T>;
-  getTitle: (detail: T) => string;
+  getTitle: (detail: T) => ReactNode;
   subtitle?: (detail: T) => ReactNode;
   actions?: (ctx: {
     detail: T;

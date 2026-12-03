@@ -26,6 +26,7 @@ import {
   EntityDetailScreen,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
@@ -39,6 +40,7 @@ type Props = {
 
 export function ContactDetailScreen({ contactId }: Props) {
   const t = useTranslations("Dashboard.contacts");
+  const tNav = useTranslations("Dashboard.sidebar");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tCommon = useTranslations("Dashboard.common");
   const router = useRouter();
@@ -138,7 +140,22 @@ export function ContactDetailScreen({ contactId }: Props) {
       listRoute={routes.dashboard.contacts}
       loadError={t("detailLoadError")}
       fetch={fetchContact}
-      getTitle={(detail) => formatContactName(detail) || `#${detail.id}`}
+      getTitle={(detail) => {
+        const type = getContactType(detail);
+        const isVendor = type === "vendor";
+        return (
+          <EntityPathBreadcrumb
+            segments={[
+              { label: tNav("contacts"), href: routes.dashboard.contacts },
+              {
+                label: isVendor ? tNav("contactVendor") : tNav("contactClient"),
+                href: isVendor ? routes.dashboard.contactVendor : routes.dashboard.contactClient,
+              },
+              { label: formatContactName(detail) || `#${detail.id}` },
+            ]}
+          />
+        );
+      }}
       onDetailChange={syncContactTypeInUrl}
       labels={{
         metaTitle: t("detailMetaTitle"),

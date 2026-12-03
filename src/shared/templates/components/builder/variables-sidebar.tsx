@@ -39,6 +39,7 @@ import {
 } from "../../api/template-variables.api";
 import { PinsListModal } from "./pins-list-modal";
 import { SubformModal } from "./subform-modal";
+import { RulesModal } from "./rules-modal";
 import { setWithLabelVariableKeys } from "./template-variable-pill-extension";
 
 
@@ -96,6 +97,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   const [imagesGroupOpen, setImagesGroupOpen] = useState(false);
   const [pinsModalOpen, setPinsModalOpen] = useState(false);
   const [subformModalOpen, setSubformModalOpen] = useState(false);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
   const [expandedFields, setExpandedFields] = useState<Record<string, boolean>>({});
   const [sectionWithLabel, setSectionWithLabel] = useState<Record<string, boolean>>({});
   const [insertedWithLabelKeys, setInsertedWithLabelKeys] = useState<Set<string>>(new Set());
@@ -773,6 +775,29 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                 </div>
                 <SlidersHorizontal className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 group-hover:scale-110 transition-transform" />
               </div>
+
+              {/* Rules Component (project_forms only) */}
+              {(moduleName === "project_forms" || moduleName === "project_form") && (
+                <div
+                  onClick={() => setRulesModalOpen(true)}
+                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-pointer select-none"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="size-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                      <SlidersHorizontal className="size-4" />
+                    </div>
+                    <div className="min-w-0 text-left">
+                      <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                        Rules
+                      </div>
+                      <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                        Select a rule to insert
+                      </div>
+                    </div>
+                  </div>
+                  <SlidersHorizontal className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 group-hover:scale-110 transition-transform" />
+                </div>
+              )}
             </div>
 
             {/* Divider */}
@@ -978,6 +1003,14 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
         onClose={() => setSubformModalOpen(false)}
         editor={editor}
         moduleData={moduleData}
+      />
+
+      {/* ── Rules Configurator Modal ── */}
+      <RulesModal
+        open={rulesModalOpen}
+        onClose={() => setRulesModalOpen(false)}
+        editor={editor}
+        formId={formId}
       />
     </aside>
   );

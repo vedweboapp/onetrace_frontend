@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { City } from "country-state-city";
+import { City, Country, State } from "country-state-city";
 import { Pencil, Power, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
@@ -554,6 +554,14 @@ export function KioskMachineSettingsPanel() {
               onSelectPlace={handleSelectPlace}
               countryIso={countryIso || undefined}
               contextCity={city || undefined}
+              contextState={
+                countryIso && stateIso
+                  ? State.getStateByCodeAndCountry(stateIso, countryIso)?.name
+                  : undefined
+              }
+              contextCountry={
+                countryIso ? Country.getCountryByCode(countryIso)?.name : undefined
+              }
               placeholder={t("modal.locationNamePlaceholder")}
               disabled={saving}
               portaled

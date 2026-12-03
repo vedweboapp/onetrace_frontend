@@ -8,6 +8,8 @@ import { ITEM_PATHS } from "@/features/items/api/item.paths";
 import { ItemDetailBody } from "@/features/items/components/item-detail-body";
 import type { Item } from "@/features/items/types/item.types";
 import { ItemAttachmentsTab } from "./item-attachments-tab";
+import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
+import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailDeleteEditActions,
@@ -17,6 +19,7 @@ import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 
 type Props = {
   itemId: number;
@@ -24,6 +27,7 @@ type Props = {
 
 export function ItemDetailScreen({ itemId }: Props) {
   const t = useTranslations("Dashboard.items");
+  const tMaterials = useTranslations("Dashboard.materials");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
@@ -52,6 +56,7 @@ export function ItemDetailScreen({ itemId }: Props) {
       { id: "details", label: tAudit("tabDetails") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
   );
@@ -63,7 +68,14 @@ export function ItemDetailScreen({ itemId }: Props) {
       listRoute={routes.dashboard.items}
       loadError={t("loadError")}
       fetch={fetchItem}
-      getTitle={(detail) => detail.name}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tMaterials("tabs.items"), href: routes.dashboard.items },
+            { label: detail.name },
+          ]}
+        />
+      )}
       labels={{
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),
@@ -111,6 +123,12 @@ export function ItemDetailScreen({ itemId }: Props) {
           <ItemAttachmentsTab detail={detail} onSaved={retry} />
         ) : activeTab === "notes" ? (
           <EntityNotesTab detailPath={ITEM_PATHS.detail(detail.id)} />
+        ) : activeTab === "timeline" ? (
+          <EntityAuditTimeline
+            module={AUDIT_TRAIL_MODULES.item}
+            objectId={detail.id}
+            dateFmt={dateFmt}
+          />
         ) : (
           <ItemDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
         )

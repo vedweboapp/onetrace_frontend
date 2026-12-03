@@ -48,6 +48,7 @@ import { useDashboardActions } from "@/shared/ui/dashboard-action-buttons";
 import { QUICK_CREATE_ITEM_TYPE_PARAM } from "@/shared/utils/quick-create-navigation.util";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useOrgNumber } from "@/shared/number/use-org-number";
+import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
 
 export function ItemsPanel() {
   const t = useTranslations("Dashboard.items");
@@ -274,6 +275,7 @@ export function ItemsPanel() {
 
   return (
     <div className={listPageRootClassName()}>
+      <MaterialsCatalogueTabs />
       {!hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}

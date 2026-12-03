@@ -9,6 +9,8 @@ import { GroupDetailBody } from "@/features/groups/components/group-detail-body"
 import { GroupSubgroupsTab } from "@/features/groups/components/group-subgroups-tab";
 import type { Group } from "@/features/groups/types/group.types";
 import { GroupAttachmentsTab } from "./group-attachments-tab";
+import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
+import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailDeleteEditActions,
@@ -18,6 +20,7 @@ import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 
 type Props = {
   groupId: number;
@@ -25,6 +28,7 @@ type Props = {
 
 export function GroupDetailScreen({ groupId }: Props) {
   const t = useTranslations("Dashboard.groups");
+  const tMaterials = useTranslations("Dashboard.materials");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
@@ -54,6 +58,7 @@ export function GroupDetailScreen({ groupId }: Props) {
       { id: "subgroups", label: t("detail.tabSubgroups") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [t, tAudit, tCommon],
   );
@@ -65,7 +70,14 @@ export function GroupDetailScreen({ groupId }: Props) {
       listRoute={routes.dashboard.groups}
       loadError={t("detailLoadError")}
       fetch={fetchGroup}
-      getTitle={(detail) => detail.name}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            { label: tMaterials("tabs.groups"), href: routes.dashboard.groups },
+            { label: detail.name },
+          ]}
+        />
+      )}
       labels={{
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),
@@ -115,6 +127,12 @@ export function GroupDetailScreen({ groupId }: Props) {
           <GroupAttachmentsTab detail={detail} onSaved={retry} />
         ) : activeTab === "notes" ? (
           <EntityNotesTab detailPath={GROUP_PATHS.detail(detail.id)} />
+        ) : activeTab === "timeline" ? (
+          <EntityAuditTimeline
+            module={AUDIT_TRAIL_MODULES.group}
+            objectId={detail.id}
+            dateFmt={dateFmt}
+          />
         ) : (
           <GroupDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
         )

@@ -4,6 +4,6 @@ export const JOB_PATHS = {
   createFromQuotation: "jobs/create-from-quotation/",
   detail: (id: number) => `jobs/${id}/`,
   qualityAssurance: (id: number) => `jobs/${id}/quality-assurance/`,
-  folders: (id: number) => `jobs/${id}/folders/`,
-  folderDetail: (entityId: number, folderId: number) => `jobs/${entityId}/folders/${folderId}/`,
+  folders: (id: number) => `jobs/${id}/attachments/`,
+  folderDetail: (entityId: number, folderId: number) => `jobs/${entityId}/attachments/${folderId}/`,
 } as const;

@@ -12,6 +12,8 @@ import { ITEM_PATHS } from "@/features/items/api/item.paths";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import { ItemDetailBody } from "@/features/items/components/item-detail-body";
 import { CompositeItemAttachmentsTab } from "./composite-item-attachments-tab";
+import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
+import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailDeleteEditActions,
@@ -21,6 +23,7 @@ import { routes } from "@/shared/config/routes";
 import { toastSuccess } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 
 type Props = {
   itemId: number;
@@ -29,6 +32,7 @@ type Props = {
 export function CompositeItemDetailScreen({ itemId }: Props) {
   const t = useTranslations("Dashboard.compositeItems");
   const tItems = useTranslations("Dashboard.items");
+  const tMaterials = useTranslations("Dashboard.materials");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
@@ -55,6 +59,7 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
       { id: "details", label: tAudit("tabDetails") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
   );
@@ -66,7 +71,17 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
       listRoute={routes.dashboard.compositeItems}
       loadError={t("loadError")}
       fetch={fetchCompositeItem}
-      getTitle={(detail) => detail.name}
+      getTitle={(detail) => (
+        <EntityPathBreadcrumb
+          segments={[
+            {
+              label: tMaterials("tabs.compositeItems"),
+              href: routes.dashboard.compositeItems,
+            },
+            { label: detail.name },
+          ]}
+        />
+      )}
       labels={{
         metaTitle: tItems("detailMetaTitle"),
         backAria: t("detail.backAria"),
@@ -114,6 +129,12 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
           <CompositeItemAttachmentsTab detail={detail} onSaved={retry} />
         ) : activeTab === "notes" ? (
           <EntityNotesTab detailPath={ITEM_PATHS.detail(detail.id)} />
+        ) : activeTab === "timeline" ? (
+          <EntityAuditTimeline
+            module={AUDIT_TRAIL_MODULES.compositeItem}
+            objectId={detail.id}
+            dateFmt={dateFmt}
+          />
         ) : (
           <ItemDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
         )

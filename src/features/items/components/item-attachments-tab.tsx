@@ -4,19 +4,10 @@ import * as React from "react";
 import {
   ArrowLeft,
   Check,
-  ClipboardPaste,
-  Copy,
-  Download,
-  Edit3,
   File,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
   Folder,
-  FolderInput,
   FolderPlus,
   Loader2,
-  MoreVertical,
   Pencil,
   Trash2,
   Upload,
@@ -26,7 +17,6 @@ import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import api from "@/core/api/axios";
-import { triggerBlobDownload } from "@/shared/mass-actions/mass-action.util";
 import {
   createItemFolder,
   deleteItemFolder,
@@ -35,6 +25,10 @@ import {
   updateItemFolder,
 } from "@/features/items/api/item.api";
 import { moveEntityAttachment } from "@/shared/attachments/move-entity-attachment.util";
+import { SelectAttachmentDestinationModal } from "@/shared/attachments/select-attachment-destination-modal";
+import { EntityAttachmentsLibraryRoot } from "@/shared/attachments/entity-attachments-library-root";
+import { EntityAttachmentsFilesTable } from "@/shared/attachments/entity-attachments-files-table";
+import { EntityAttachmentDragMovePanel } from "@/shared/attachments/entity-attachment-drag-move-panel";
 import { ITEM_PATHS } from "@/features/items/api/item.paths";
 import type { ItemFolder } from "@/features/items/types/item-folder.types";
 import type { Item } from "@/features/items/types/item.types";
@@ -66,90 +60,6 @@ function resolveAttachmentFolderId(
   return null;
 }
 
-function formatFileSize(bytes?: number | null): string {
-  if (!bytes || bytes <= 0) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function getFileIcon(contentType?: string | null, fileName?: string | null) {
-  const type = (contentType ?? "").toLowerCase();
-  const name = (fileName ?? "").toLowerCase();
-
-  if (type.includes("pdf") || name.endsWith(".pdf")) {
-    return <FileText className="size-4 shrink-0 text-red-500" aria-hidden />;
-  }
-  if (
-    type.includes("image") ||
-    name.endsWith(".png") ||
-    name.endsWith(".jpg") ||
-    name.endsWith(".jpeg") ||
-    name.endsWith(".svg")
-  ) {
-    return <FileImage className="size-4 shrink-0 text-blue-500" aria-hidden />;
-  }
-  if (
-    type.includes("sheet") ||
-    type.includes("excel") ||
-    type.includes("csv") ||
-    name.endsWith(".csv") ||
-    name.endsWith(".xlsx") ||
-    name.endsWith(".xls")
-  ) {
-    return <FileSpreadsheet className="size-4 shrink-0 text-emerald-500" aria-hidden />;
-  }
-  return <File className="size-4 shrink-0 text-slate-400" aria-hidden />;
-}
-
-async function downloadAttachmentFile(url: string, filename: string) {
-  try {
-    const res = await api.get<Blob>(url, { responseType: "blob" });
-    if (res.data) {
-      triggerBlobDownload(res.data, filename);
-      return;
-    }
-  } catch {
-    // continue
-  }
-
-  const candidateUrls: string[] = [];
-  try {
-    const parsed = new URL(url, typeof window !== "undefined" ? window.location.href : undefined);
-    if (parsed.pathname.startsWith("/backend/media/") || parsed.pathname.startsWith("/media/")) {
-      candidateUrls.push(`${parsed.pathname}${parsed.search}`);
-    }
-  } catch {
-    // ignore
-  }
-  candidateUrls.push(url);
-
-  for (const candidate of candidateUrls) {
-    try {
-      const res = await fetch(candidate);
-      if (res.ok) {
-        const blob = await res.blob();
-        triggerBlobDownload(blob, filename);
-        return;
-      }
-    } catch {
-      // try next
-    }
-  }
-
-  try {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  } catch {
-    window.open(url, "_blank");
-  }
-}
 
 export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps) {
   const t = useTranslations("Dashboard.quotations");
@@ -168,6 +78,9 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
 
   const [folders, setFolders] = React.useState<ItemFolder[]>([]);
   const [foldersLoading, setFoldersLoading] = React.useState(true);
+  const [libraryFiles, setLibraryFiles] = React.useState<EntityAttachment[]>([]);
+  const [libraryReady, setLibraryReady] = React.useState(false);
+  const [libraryRootFiles, setLibraryRootFiles] = React.useState<EntityAttachment[]>([]);
   const [activeFolderId, setActiveFolderIdState] = React.useState<number | null>(urlFolderId);
 
   React.useEffect(() => {
@@ -248,15 +161,22 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
   const [deletingAttachmentId, setDeletingAttachmentId] = React.useState<number | null>(null);
   const [isDraggingOver, setIsDraggingOver] = React.useState(false);
   const [dragOverFolderId, setDragOverFolderId] = React.useState<number | null>(null);
+  const [isDraggingAttachment, setIsDraggingAttachment] = React.useState(false);
+  const [dragMoveTargetId, setDragMoveTargetId] = React.useState<number | null | undefined>(undefined);
   const dragCounterRef = React.useRef(0);
 
   const loadFolders = React.useCallback(async () => {
     try {
       setFoldersLoading(true);
       const data = await fetchItemFolders(detail.id);
-      setFolders(data);
+      setFolders(data.folders as ItemFolder[]);
+      setLibraryFiles(data.files);
+      setLibraryRootFiles(data.rootFiles);
+      setLibraryReady(true);
     } catch {
       setFolders([]);
+      setLibraryFiles([]);
+      setLibraryRootFiles([]);
     } finally {
       setFoldersLoading(false);
     }
@@ -264,13 +184,14 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
 
   React.useEffect(() => {
     void loadFolders();
-  }, [loadFolders]);
+  }, [loadFolders, detail.attachments]);
 
   const attachments: EntityAttachment[] = React.useMemo(() => {
-    return ((detail.attachments ?? []) as EntityAttachment[]).filter(
+    const source = (libraryReady ? libraryFiles : ((detail.attachments ?? []) as EntityAttachment[])) as EntityAttachment[];
+    return source.filter(
       (a) => a && (a.file || a.file_name || (a as any).attachment || (a as any).file_url || (a as any).url),
     );
-  }, [detail.attachments]);
+  }, [detail.attachments, libraryFiles, libraryReady]);
 
   const { folderFilesMap, unfiledFiles } = React.useMemo(() => {
     const fMap = new Map<number, EntityAttachment[]>();
@@ -464,7 +385,10 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
   const handleContainerDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
     dragCounterRef.current += 1;
-    if (e.dataTransfer.types.includes("Files") || e.dataTransfer.types.includes("application/json")) {
+    const types = Array.from(e.dataTransfer.types);
+    const isInternalMove = types.includes("application/json");
+    // Upload overlay only for OS file drops — not internal attachment moves.
+    if (!isInternalMove && types.includes("Files")) {
       setIsDraggingOver(true);
     }
   };
@@ -488,6 +412,22 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
     dragCounterRef.current = 0;
     setIsDraggingOver(false);
     setDragOverFolderId(null);
+    setIsDraggingAttachment(false);
+    setDragMoveTargetId(undefined);
+
+    const rawData = e.dataTransfer.getData("application/json");
+    if (rawData) {
+      try {
+        const parsed = JSON.parse(rawData) as { attachmentId?: unknown };
+        if (typeof parsed.attachmentId === "number") {
+          void handleMoveAttachment(parsed.attachmentId, activeFolderId);
+          return;
+        }
+      } catch {
+        // fall through to OS file upload
+      }
+    }
+
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       void handleFileUpload(e.dataTransfer.files, activeFolderId);
     }
@@ -522,6 +462,8 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
     dragCounterRef.current = 0;
     setIsDraggingOver(false);
     setDragOverFolderId(null);
+    setIsDraggingAttachment(false);
+    setDragMoveTargetId(undefined);
 
     // Inward move: internal attachment drag → into folder
     const rawData = e.dataTransfer.getData("application/json");
@@ -539,6 +481,50 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       void handleFileUpload(e.dataTransfer.files, folderId);
+    }
+  };
+
+  const handleDragMoveTargetEnter = (e: React.DragEvent, folderId: number | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragMoveTargetId(folderId);
+  };
+
+  const handleDragMoveTargetOver = (e: React.DragEvent, folderId: number | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "move";
+    if (dragMoveTargetId !== folderId) {
+      setDragMoveTargetId(folderId);
+    }
+  };
+
+  const handleDragMoveTargetLeave = (e: React.DragEvent, folderId: number | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (dragMoveTargetId === folderId) {
+      setDragMoveTargetId(undefined);
+    }
+  };
+
+  const handleDragMoveTargetDrop = (e: React.DragEvent, folderId: number | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current = 0;
+    setIsDraggingOver(false);
+    setDragOverFolderId(null);
+    setIsDraggingAttachment(false);
+    setDragMoveTargetId(undefined);
+
+    const rawData = e.dataTransfer.getData("application/json");
+    if (!rawData) return;
+    try {
+      const parsed = JSON.parse(rawData) as { attachmentId?: unknown };
+      if (typeof parsed.attachmentId === "number") {
+        void handleMoveAttachment(parsed.attachmentId, folderId);
+      }
+    } catch {
+      // ignore
     }
   };
 
@@ -720,187 +706,62 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
           </div>
         </div>
 
+        
         {activeFolderId == null && (
-          <div className="space-y-6">
-            {folders.length > 0 && (
-              <div>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 p-4">
-                  {folders.map((folder) => {
-                    const count = folderFilesMap.get(folder.id)?.length ?? 0;
-                    return (
-                      <div
-                        key={folder.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setActiveFolderId(folder.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setActiveFolderId(folder.id);
-                          }
-                        }}
-                        onDragEnter={(e) => handleFolderDragEnter(e, folder.id)}
-                        onDragOver={(e) => handleFolderDragOver(e, folder.id)}
-                        onDragLeave={(e) => handleFolderDragLeave(e, folder.id)}
-                        onDrop={(e) => handleFolderDrop(e, folder.id)}
-                        className={cn(
-                          "group relative flex flex-col items-center justify-between rounded-xl bg-transparent p-3 transition duration-150",
-                          "hover:bg-slate-100/60 dark:hover:bg-slate-800/40",
-                          "cursor-pointer text-center",
-                          dragOverFolderId === folder.id && [
-                            "ring-2 ring-[color:var(--dash-accent,#111111)] bg-[color:var(--dash-accent,#111111)]/10 scale-105 shadow-md",
-                          ],
-                        )}
-                      >
-                        <div
-                          className="absolute right-1 top-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openRenameFolderModal(folder);
-                            }}
-                            title={t("folders.renameFolder")}
-                            className="inline-flex size-6 items-center justify-center rounded-md bg-transparent text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700/60 dark:hover:text-slate-200"
-                          >
-                            <Edit3 className="size-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleDeleteFolder(folder);
-                            }}
-                            title={t("folders.deleteFolder")}
-                            className="inline-flex size-6 items-center justify-center rounded-md bg-transparent text-slate-400 hover:bg-rose-100/60 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                          >
-                            <Trash2 className="size-3" />
-                          </button>
-                        </div>
-
-                        <div className="flex w-full items-center justify-center pt-2 pb-1">
-                          <Folder
-                            className="size-16 sm:size-20 fill-[color:var(--dash-accent,#111111)] text-[color:var(--dash-accent,#111111)] drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                            strokeWidth={1}
-                          />
-                        </div>
-
-                        <div className="mt-2 w-full min-w-0">
-                          <p
-                            className="truncate text-sm font-semibold text-slate-800 transition-colors group-hover:text-[color:var(--dash-accent,#111111)] dark:text-slate-100"
-                            title={folder.name}
-                          >
-                            {folder.name}
-                          </p>
-                          <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
-                            {count === 1 ? "1 file" : `${count} files`}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {unfiledFiles.length > 0 && (
-              <div className="pt-1">
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {folders.length > 0 ? t("folders.rootFiles") : t("attachmentsTab.title")} ({unfiledFiles.length})
-                  </h3>
-                </div>
-
-                <div className="divide-y-0">
-                  {unfiledFiles.map((att, idx) => (
-                    <AttachmentRowItem
-                      key={att.id ?? `unfiled-${idx}`}
-                      attachment={att}
-                      onDelete={() => void handleDeleteAttachment(att.id)}
-                      deleting={deletingAttachmentId === att.id}
-                      onMoveTo={() => setPendingMoveAttachment(att)}
-                      onCopyTo={() => setPendingCopyAttachment(att)}
-                      isPendingMove={pendingMoveAttachment?.id === att.id}
-                      tDownload={t("attachmentsTab.download")}
-                      tRemove={t("attachmentsTab.remove")}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {isEverythingEmpty && (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200/90 py-16 text-center dark:border-slate-800/90">
-                <Folder className="size-16 fill-[color:var(--dash-accent,#111111)] text-[color:var(--dash-accent,#111111)] opacity-80" strokeWidth={1} />
-                <h3 className="mt-4 text-base font-semibold text-slate-800 dark:text-slate-100">
-                  {t("attachmentsTab.emptyTitle")}
-                </h3>
-                <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
-                  {t("attachmentsTab.emptyDescription")}
-                </p>
-                <div className="mt-5 flex items-center justify-center gap-6">
-                  <button
-                    type="button"
-                    disabled={uploading}
-                    onClick={triggerFileInput}
-                    className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-sm font-medium text-[color:var(--dash-accent,#111111)] underline underline-offset-4 hover:opacity-80 transition-opacity cursor-pointer disabled:opacity-50"
-                  >
-                    <Upload className="size-4" />
-                    <span>{uploading ? "Uploading…" : t("attachmentsTab.addFiles")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openCreateFolderModal}
-                    className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-sm font-medium text-slate-600 underline underline-offset-4 hover:opacity-80 transition-opacity cursor-pointer dark:text-slate-400"
-                  >
-                    <FolderPlus className="size-4" />
-                    <span>{t("folders.newFolder")}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <EntityAttachmentsLibraryRoot
+            folders={folders}
+            rootFiles={libraryReady ? libraryRootFiles : unfiledFiles}
+            fileCountByFolderId={folderFilesMap}
+            dragOverFolderId={dragOverFolderId}
+            emptyTitle={t("attachmentsTab.emptyTitle")}
+            emptyDescription={t("attachmentsTab.emptyDescription")}
+            deletingAttachmentId={deletingAttachmentId}
+            onOpenFolder={(id) => setActiveFolderId(id)}
+            onRenameFolder={(folder) => openRenameFolderModal(folder)}
+            onDeleteFolder={(folder) => void handleDeleteFolder(folder)}
+            onDeleteFile={(att) => void handleDeleteAttachment(att.id)}
+            onMoveFile={(att) => setPendingMoveAttachment(att)}
+            onCopyFile={(att) => setPendingCopyAttachment(att)}
+            onFolderDragEnter={handleFolderDragEnter}
+            onFolderDragOver={handleFolderDragOver}
+            onFolderDragLeave={handleFolderDragLeave}
+            onFolderDrop={handleFolderDrop}
+          />
         )}
 
         {activeFolderId != null && (
-          <div className="p-4">
-            {displayedFiles.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 py-14 text-center dark:border-slate-800">
-                <Folder className="size-16 fill-[color:var(--dash-accent,#111111)] text-[color:var(--dash-accent,#111111)] opacity-80" strokeWidth={1} />
-                <p className="mt-3 text-sm font-medium text-slate-600 dark:text-slate-400">
-                  {t("folders.emptyFolder")}
-                </p>
-                <div className="mt-4">
-                  <button
-                    type="button"
-                    disabled={uploading}
-                    onClick={triggerFileInput}
-                    className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-sm font-medium text-[color:var(--dash-accent,#111111)] underline underline-offset-4 hover:opacity-80 transition-opacity cursor-pointer disabled:opacity-50"
-                  >
-                    <Upload className="size-4" />
-                    <span>{uploading ? "Uploading…" : t("folders.uploadToFolder")}</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="divide-y-0">
-                {displayedFiles.map((att, idx) => (
-                  <AttachmentRowItem
-                    key={att.id ?? `folder-file-${idx}`}
-                    attachment={att}
-                    onDelete={() => void handleDeleteAttachment(att.id)}
-                    deleting={deletingAttachmentId === att.id}
-                    onMoveTo={() => setPendingMoveAttachment(att)}
-                    onCopyTo={() => setPendingCopyAttachment(att)}
-                    isPendingMove={pendingMoveAttachment?.id === att.id}
-                    tDownload={t("attachmentsTab.download")}
-                    tRemove={t("attachmentsTab.remove")}
-                  />
-                ))}
-              </div>
-            )}
+          <div className="space-y-4 p-4">
+            <EntityAttachmentDragMovePanel
+              open={isDraggingAttachment}
+              folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+              sourceFolderId={activeFolderId}
+              dragOverTargetId={dragMoveTargetId}
+              includeUnfiled
+              onTargetDragEnter={handleDragMoveTargetEnter}
+              onTargetDragOver={handleDragMoveTargetOver}
+              onTargetDragLeave={handleDragMoveTargetLeave}
+              onTargetDrop={handleDragMoveTargetDrop}
+            />
+            <EntityAttachmentsFilesTable
+              files={displayedFiles}
+              emptyTitle={t("folders.emptyFolder")}
+              emptyActionLabel={uploading ? "Uploading…" : t("folders.uploadToFolder")}
+              onEmptyAction={triggerFileInput}
+              emptyActionDisabled={uploading}
+              deletingAttachmentId={deletingAttachmentId}
+              onDelete={(att) => void handleDeleteAttachment(att.id)}
+              onMove={(att) => setPendingMoveAttachment(att)}
+              onCopy={(att) => setPendingCopyAttachment(att)}
+              onInternalDragStart={() => {
+                setIsDraggingAttachment(true);
+                setDragMoveTargetId(undefined);
+              }}
+              onInternalDragEnd={() => {
+                setIsDraggingAttachment(false);
+                setDragMoveTargetId(undefined);
+                setDragOverFolderId(null);
+              }}
+            />
           </div>
         )}
       </section>
@@ -955,250 +816,39 @@ export function ItemAttachmentsTab({ detail, onSaved }: ItemAttachmentsTabProps)
         </form>
       </AppModal>
 
-      {pendingMoveAttachment ? (
-        <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPendingMoveAttachment(null)}
-            title="Cancel move"
-            aria-label="Cancel move"
-            className="inline-flex size-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <X className="size-4" />
-          </button>
-          <AppButton
-            type="button"
-            disabled={movingAttachmentId != null || pendingMoveAttachment.id == null}
-            onClick={async () => {
-              if (pendingMoveAttachment.id == null) return;
-              await handleMoveAttachment(
-                pendingMoveAttachment.id,
-                activeFolder?.id ?? null,
-              );
+      {pendingMoveAttachment || pendingCopyAttachment ? (
+        <SelectAttachmentDestinationModal
+          open
+          mode={pendingMoveAttachment ? "move" : "copy"}
+          folders={folders.map((folder) => ({ id: folder.id, name: folder.name }))}
+          sourceFolderId={resolveAttachmentFolderId(
+            (pendingMoveAttachment ?? pendingCopyAttachment)?.folder,
+          )}
+          fileName={
+            (pendingMoveAttachment ?? pendingCopyAttachment)?.file_name ||
+            (typeof (pendingMoveAttachment ?? pendingCopyAttachment)?.file === "string"
+              ? String((pendingMoveAttachment ?? pendingCopyAttachment)?.file).split("/").pop()
+              : null)
+          }
+          busy={movingAttachmentId != null || copyingAttachment}
+          onClose={() => {
+            setPendingMoveAttachment(null);
+            setPendingCopyAttachment(null);
+          }}
+          onSelect={async (folderId) => {
+            if (pendingMoveAttachment?.id != null) {
+              await handleMoveAttachment(pendingMoveAttachment.id, folderId);
               setPendingMoveAttachment(null);
-            }}
-            title="Paste here (Move)"
-            aria-label="Paste here"
-            className="size-11 rounded-full p-0 shadow-lg"
-          >
-            {movingAttachmentId != null ? (
-              <Loader2 className="size-5 animate-spin" />
-            ) : (
-              <ClipboardPaste className="size-5" />
-            )}
-          </AppButton>
-        </div>
-      ) : null}
-
-      {pendingCopyAttachment ? (
-        <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPendingCopyAttachment(null)}
-            title="Cancel copy"
-            aria-label="Cancel copy"
-            className="inline-flex size-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <X className="size-4" />
-          </button>
-          <AppButton
-            type="button"
-            disabled={copyingAttachment}
-            onClick={async () => {
-              await handleCopyAttachment(pendingCopyAttachment, activeFolder?.id ?? null);
+              return;
+            }
+            if (pendingCopyAttachment) {
+              await handleCopyAttachment(pendingCopyAttachment, folderId);
               setPendingCopyAttachment(null);
-            }}
-            title="Paste here (Copy)"
-            aria-label="Paste copy here"
-            className="size-11 rounded-full p-0 shadow-lg"
-          >
-            {copyingAttachment ? (
-              <Loader2 className="size-5 animate-spin" />
-            ) : (
-              <Copy className="size-5" />
-            )}
-          </AppButton>
-        </div>
+            }
+          }}
+        />
       ) : null}
     </div>
   );
 }
 
-function AttachmentRowItem({
-  attachment,
-  onDelete,
-  deleting,
-  onMoveTo,
-  onCopyTo,
-  isPendingMove,
-  tDownload,
-  tRemove,
-}: {
-  attachment: EntityAttachment;
-  onDelete: () => void;
-  deleting: boolean;
-  onMoveTo: () => void;
-  onCopyTo: () => void;
-  isPendingMove?: boolean;
-  tDownload: string;
-  tRemove: string;
-}) {
-  const [downloading, setDownloading] = React.useState(false);
-  const [menuOpen, setMenuOpen] = React.useState(false);
-  const menuRef = React.useRef<HTMLDivElement | null>(null);
-
-  React.useEffect(() => {
-    if (!menuOpen) return;
-    function handleClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [menuOpen]);
-
-  const url =
-    attachment.file ||
-    attachment.file_url ||
-    attachment.attachment ||
-    attachment.url ||
-    "#";
-  const name =
-    attachment.file_name ||
-    (typeof attachment.file === "string" ? attachment.file.split("/").pop() : null) ||
-    "Attachment";
-  const sizeText = formatFileSize(attachment.file_size);
-  const createdDate = attachment.created_at
-    ? new Date(attachment.created_at).toLocaleDateString()
-    : null;
-
-  async function handleDownload() {
-    if (downloading || !url || url === "#") return;
-    setDownloading(true);
-    try {
-      await downloadAttachmentFile(url, name);
-    } catch {
-      window.open(url, "_blank");
-    } finally {
-      setDownloading(false);
-    }
-  }
-
-  return (
-    <div
-      draggable={attachment.id != null}
-      onDragStart={(e) => {
-        if (attachment.id != null) {
-          e.dataTransfer.setData(
-            "application/json",
-            JSON.stringify({ attachmentId: attachment.id }),
-          );
-          e.dataTransfer.effectAllowed = "move";
-        }
-      }}
-      className={cn(
-        "group flex items-center justify-between gap-3 border-b border-slate-200/80 px-2 py-2 transition-colors hover:bg-slate-50/70 dark:border-slate-800/80 dark:hover:bg-slate-800/40",
-        attachment.id != null && "cursor-grab active:cursor-grabbing",
-        isPendingMove && "bg-blue-50/50 dark:bg-blue-950/20",
-      )}
-    >
-      <div className="flex min-w-0 items-center gap-2.5">
-        {getFileIcon(attachment.content_type_value, name)}
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-          <a
-            draggable={false}
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="truncate text-xs sm:text-sm font-medium text-slate-800 hover:text-[color:var(--dash-accent,#0284c7)] hover:underline dark:text-slate-100"
-          >
-            {name}
-          </a>
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-            {sizeText !== "—" ? <span>{sizeText}</span> : null}
-            {sizeText !== "—" && createdDate ? <span>•</span> : null}
-            {createdDate ? <span>{createdDate}</span> : null}
-          </div>
-        </div>
-      </div>
-
-      <div
-        className={cn(
-          "flex shrink-0 items-center gap-1 transition-opacity group-hover:opacity-100",
-          menuOpen ? "opacity-100" : "opacity-80",
-        )}
-      >
-        <button
-          type="button"
-          disabled={deleting}
-          onClick={onDelete}
-          title={tRemove}
-          className="inline-flex size-7 items-center justify-center rounded text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
-        >
-          <Trash2 className="size-3.5" />
-        </button>
-        {attachment.id != null || url !== "#" ? (
-          <div ref={menuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              title="More actions"
-              className="inline-flex size-7 items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            >
-              <MoreVertical className="size-3.5" />
-            </button>
-            {menuOpen ? (
-              <div className="absolute right-0 top-8 z-20 min-w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                {url !== "#" ? (
-                  <button
-                    type="button"
-                    disabled={downloading}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void handleDownload();
-                    }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    {downloading ? (
-                      <Loader2 className="size-3.5 animate-spin text-[color:var(--dash-accent,#0284c7)]" />
-                    ) : (
-                      <Download className="size-3.5 text-slate-500 dark:text-slate-400" />
-                    )}
-                    <span>{tDownload}</span>
-                  </button>
-                ) : null}
-                {attachment.id != null ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onMoveTo();
-                    }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <FolderInput className="size-3.5 text-slate-500 dark:text-slate-400" />
-                    <span>Move to</span>
-                  </button>
-                ) : null}
-                {url !== "#" ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onCopyTo();
-                    }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <Copy className="size-3.5 text-slate-500 dark:text-slate-400" />
-                    <span>Copy to</span>
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}

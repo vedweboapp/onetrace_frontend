@@ -83,7 +83,9 @@ export function AddressPlaceAutocomplete({
 }: Props) {
   const t = useTranslations("Dashboard.sites.location");
   const listId = `${id}-suggestions`;
-  const useGooglePlaces = variant === "primary" && isGoogleMapsEnabled();
+  // Any Google-backed field (address, site name, kiosk location, etc.) uses Places.
+  const useGooglePlaces = isGoogleMapsEnabled();
+  void variant;
 
   const [open, setOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(false);

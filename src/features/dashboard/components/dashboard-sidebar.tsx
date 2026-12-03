@@ -486,7 +486,7 @@ function DashboardMainSidebar({
     pathname === returnToStockHref || pathname.startsWith(`${returnToStockHref}/`);
   const itemsActive = pathname === itemsHref || pathname.startsWith(`${itemsHref}/`);
   const compositeActive = pathname === compositeHref || pathname.startsWith(`${compositeHref}/`);
-  const itemsSectionActive = itemsActive || compositeActive;
+  const itemsSectionActive = itemsActive || compositeActive || groupsActive;
   const serviceJobHref = `${routes.dashboard.jobs}?job_category=${JOB_CATEGORY.service}`;
   const projectJobHref = `${routes.dashboard.jobs}?job_category=${JOB_CATEGORY.project}`;
   const jobCategory = jobsActive ? parseJobCategoryParam(searchParams.get("job_category")) : undefined;
@@ -667,14 +667,6 @@ function DashboardMainSidebar({
           resolved={resolved}
         />
         <SidebarNavLink
-          href={groupsHref}
-          active={groupsActive}
-          label={t("groups")}
-          icon={Layers}
-          expanded={expanded}
-          resolved={resolved}
-        />
-        <SidebarNavLink
           href={materialRequestsHref}
           active={materialRequestsActive}
           label={t("materialRequests")}
@@ -700,7 +692,7 @@ function DashboardMainSidebar({
           resolved={resolved}
         />
         <SidebarNestedNav
-          label={t("products")}
+          label={t("materials")}
           icon={Package}
           active={itemsSectionActive}
           expanded={expanded}
@@ -715,6 +707,11 @@ function DashboardMainSidebar({
               href: compositeHref,
               label: t("compositeItems"),
               active: compositeActive,
+            },
+            {
+              href: groupsHref,
+              label: t("groups"),
+              active: groupsActive,
             },
           ]}
         />
