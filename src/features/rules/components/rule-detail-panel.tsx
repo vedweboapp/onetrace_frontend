@@ -45,6 +45,50 @@ function SeverityBadge({ value }: { value?: string | null }) {
 
 /* ─────────────────────── RulesList ─────────────────────────── */
 
+function toStringArray(val: unknown): string[] {
+  if (Array.isArray(val)) return val.map(String);
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed.map(String);
+    } catch {
+      return trimmed.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+  }
+  return [];
+}
+
+function parseTriggerCondition(
+  val: unknown,
+): { field: string; operator: string; value: string } | null {
+  if (!val) return null;
+  if (typeof val === "object" && "field" in val) {
+    const obj = val as { field?: unknown; operator?: unknown; value?: unknown };
+    return {
+      field: String(obj.field ?? ""),
+      operator: String(obj.operator ?? "equals"),
+      value: String(obj.value ?? ""),
+    };
+  }
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      if (parsed && typeof parsed === "object" && "field" in parsed) {
+        return {
+          field: String(parsed.field ?? ""),
+          operator: String(parsed.operator ?? "equals"),
+          value: String(parsed.value ?? ""),
+        };
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 function LabeledField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -90,7 +134,7 @@ function RulesList({ rules }: { rules: FormRenderRuleItem[] }) {
             {/* Action Fields */}
             <LabeledField label="Action Fields">
               <div className="flex flex-wrap gap-1">
-                {(rule.action_api_names ?? []).map((name, i) => (
+                {toStringArray(rule.action_api_names).map((name, i) => (
                   <span
                     key={`${name}-${i}`}
                     className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
@@ -103,21 +147,24 @@ function RulesList({ rules }: { rules: FormRenderRuleItem[] }) {
 
             {/* Trigger Condition */}
             <LabeledField label="Trigger Condition">
-              {rule.trigger_condition ? (
-                <div className="rounded bg-blue-50/70 border border-blue-100 dark:bg-blue-950/20 dark:border-blue-900/50 px-2 py-1 text-[11px] space-y-0.5">
-                  <p className="font-mono text-blue-700 dark:text-blue-300 break-all">
-                    {rule.trigger_condition.field}
-                  </p>
-                  <p className="text-slate-600 dark:text-slate-400">
-                    <span className="font-semibold">{rule.trigger_condition.operator}</span>{" "}
-                    &ldquo;{rule.trigger_condition.value}&rdquo;
-                  </p>
-                </div>
-              ) : (
-                <span className="text-[11px] text-slate-400 dark:text-slate-500 italic">
-                  Always active
-                </span>
-              )}
+              {(() => {
+                const tc = parseTriggerCondition(rule.trigger_condition);
+                return tc ? (
+                  <div className="flex flex-row flex-wrap items-center gap-1.5 rounded bg-blue-50/70 border border-blue-100 dark:bg-blue-950/20 dark:border-blue-900/50 px-2 py-1 text-[11px]">
+                    <p className="font-mono text-blue-700 dark:text-blue-300 break-all">
+                      {tc.field}
+                    </p>
+                    <p className="text-slate-600 dark:text-slate-400">
+                      <span className="font-semibold">{tc.operator}</span>{" "}
+                      &ldquo;{tc.value}&rdquo;
+                    </p>
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500 italic">
+                    Always active
+                  </span>
+                );
+              })()}
             </LabeledField>
 
             {/* Severity */}
@@ -132,21 +179,6 @@ function RulesList({ rules }: { rules: FormRenderRuleItem[] }) {
               </span>
             </LabeledField>
 
-            {/* Missing Data Behavior */}
-            <LabeledField label="Missing Data Behavior">
-              <span
-                className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-                  rule.missing_data_behavior === "fail"
-                    ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-                    : rule.missing_data_behavior === "warn"
-                    ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
-                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                }`}
-              >
-                {rule.missing_data_behavior}
-              </span>
-            </LabeledField>
-
             {/* Category */}
             <LabeledField label="Category">
               <p className="text-xs text-slate-700 dark:text-slate-300">
@@ -157,7 +189,7 @@ function RulesList({ rules }: { rules: FormRenderRuleItem[] }) {
             {/* Ignore Values */}
             <LabeledField label="Ignore Values">
               <div className="flex flex-wrap gap-1">
-                {(rule.ignore_values ?? []).map((v, i) => (
+                {toStringArray(rule.ignore_values).map((v, i) => (
                   <span
                     key={i}
                     className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400"
@@ -264,16 +296,16 @@ export function RuleDetailPanel({
         ruleId: r.id,
         selectedSectionCode: matchedSection?.code ?? r.section_code,
         sectionLabelFallback: r.section_label,
-        actionApiNames: r.action_api_names ?? [],
+        actionApiNames: toStringArray(r.action_api_names),
         defaultCategory: r.default_category ?? "",
         defaultTimescale: r.default_timescale || "3 MONTHS",
         defaultSeverity: r.default_severity || "SERIOUS BREACH",
-        missingDataBehavior: r.missing_data_behavior || "skip",
-        ignoreValuesText: (r.ignore_values ?? []).join(", "),
-        hasTrigger: r.trigger_condition !== null,
-        triggerField: r.trigger_condition?.field ?? "",
-        triggerOperator: r.trigger_condition?.operator ?? "equals",
-        triggerValue: r.trigger_condition?.value ?? "",
+        missingDataBehavior: "skip",
+        ignoreValuesText: toStringArray(r.ignore_values).join(", "),
+        hasTrigger: parseTriggerCondition(r.trigger_condition) !== null,
+        triggerField: parseTriggerCondition(r.trigger_condition)?.field ?? "",
+        triggerOperator: parseTriggerCondition(r.trigger_condition)?.operator ?? "equals",
+        triggerValue: parseTriggerCondition(r.trigger_condition)?.value ?? "",
       });
     });
     setEditBlocks(mapped.length > 0 ? mapped : [makeBlock()]);
@@ -351,12 +383,12 @@ export function RuleDetailPanel({
                     value: block.triggerValue,
                   }
                 : null,
-            missing_data_behavior: block.missingDataBehavior,
             default_category: block.defaultCategory.trim(),
             default_timescale: block.defaultTimescale,
             default_severity: block.defaultSeverity,
-            action_delimiter: ":",
             ignore_values: block.ignoreValuesText.split(",").map((v) => v.trim()),
+            items: block.itemId ?? null,
+            attachments: block.attachmentFile ?? null,
           };
           return block.ruleId != null
             ? updateFormRenderRule(block.ruleId, payload)

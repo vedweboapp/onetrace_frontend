@@ -17,6 +17,7 @@ import {
   GripHorizontal,
 } from "lucide-react";
 import { cn } from "@/core/utils/http.util";
+import { FloatingPortalToolbar } from "./floating-portal-toolbar";
 
 const PRESET_BG_COLORS = [
   { label: "Transparent", value: "transparent" },
@@ -467,11 +468,11 @@ export function ContainerBoxNodeView({
           boxSizing: "border-box",
         }}
       >
-        {/* Floating Quick Action Toolbar: ONLY rendered when clicked on the element */}
-        {isElementActive && (
+        {/* Floating Quick Action Toolbar: portaled to body so it is never clipped */}
+        <FloatingPortalToolbar anchorRef={containerRef} open={isElementActive}>
           <div
             contentEditable={false}
-            className="absolute -top-9 left-0 z-50 flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md shadow-md px-1.5 py-1 text-xs select-none pointer-events-auto animate-in fade-in duration-100"
+            className="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md shadow-md px-1.5 py-1 text-xs select-none pointer-events-auto animate-in fade-in duration-100"
             onClick={(e) => e.stopPropagation()}
           >
           {/* Drag to Move Box Handle */}
@@ -808,7 +809,7 @@ export function ContainerBoxNodeView({
             <Trash2 size={12} />
           </button>
         </div>
-      )}
+        </FloatingPortalToolbar>
 
       {/* Top Edge Move Bar (Subtle drag grip right on top edge): ONLY when clicked/active */}
       {isElementActive && (

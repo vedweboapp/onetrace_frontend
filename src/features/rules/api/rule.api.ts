@@ -30,11 +30,9 @@ export type FormRenderRuleItem = {
     value: string;
     operator: string;
   } | null;
-  missing_data_behavior: string;
   default_category: string;
   default_timescale: string;
   default_severity: string;
-  action_delimiter: string;
   ignore_values: string[];
   created_at: string;
   modified_at: string | null;
@@ -127,20 +125,31 @@ export type CreateFormRenderRulePayload = {
     value: string;
     operator: string;
   } | null;
-  missing_data_behavior: string;
   default_category: string;
   default_timescale: string;
   default_severity: string;
-  action_delimiter: string;
   ignore_values: string[];
+  items?: number | null;
+  attachments?: File | null;
 };
+
+function toRuleFormData(payload: Partial<CreateFormRenderRulePayload>): FormData {
+  const fd = new FormData();
+  const { attachments, ...jsonFields } = payload;
+  fd.append("JSONString", JSON.stringify(jsonFields));
+  if (attachments instanceof File) {
+    fd.append("attachments", attachments);
+  }
+  return fd;
+}
 
 export async function createFormRenderRule(
   payload: CreateFormRenderRulePayload,
 ): Promise<FormRenderRuleItem> {
   const { data } = await api.post<ApiEnvelope<FormRenderRuleItem> | FormRenderRuleItem>(
     RULE_PATHS.create,
-    payload,
+    toRuleFormData(payload),
+    { headers: { "Content-Type": "multipart/form-data" } },
   );
   if (data && typeof data === "object" && "success" in data) {
     assertApiSuccess(data);
@@ -157,7 +166,8 @@ export async function updateFormRenderRule(
 ): Promise<FormRenderRuleItem> {
   const { data } = await api.patch<ApiEnvelope<FormRenderRuleItem> | FormRenderRuleItem>(
     RULE_PATHS.update(ruleId),
-    payload,
+    toRuleFormData(payload),
+    { headers: { "Content-Type": "multipart/form-data" } },
   );
   if (data && typeof data === "object" && "success" in data) {
     assertApiSuccess(data);

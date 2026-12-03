@@ -115,12 +115,12 @@ export function RuleCreatePanel({ projectFormId }: { projectFormId: string }) {
               block.hasTrigger && block.triggerField.trim()
                 ? { field: block.triggerField.trim(), operator: block.triggerOperator, value: block.triggerValue }
                 : null,
-            missing_data_behavior: block.missingDataBehavior,
             default_category: block.defaultCategory.trim(),
             default_timescale: block.defaultTimescale,
             default_severity: block.defaultSeverity,
-            action_delimiter: ":",
             ignore_values: block.ignoreValuesText.split(",").map((v) => v.trim()),
+            items: block.itemId ?? null,
+            attachments: block.attachmentFile ?? null,
           });
         }),
       );
