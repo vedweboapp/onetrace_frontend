@@ -248,14 +248,16 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
     return groupedSections.reduce((acc, sec) => acc + sec.items.length, 0);
   }, [groupedSections]);
 
-  const insertVariable = (tag: string, key?: string, withLabel?: boolean) => {
+  const insertVariable = (tag: string, key?: string, withLabel?: boolean, fieldType = "text") => {
     if (!editor) return;
+    const varKey = key || tag.replace(/^<|>$/g, "");
+    const formatted = `\${key:"${varKey}",type:"${fieldType}"}`;
     editor
       .chain()
       .focus()
       .insertContent({
         type: "text",
-        text: `${tag} `,
+        text: `${formatted} `,
       })
       .run();
 
@@ -603,7 +605,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                                                 section.key === "form_template" && Boolean(sectionWithLabel[item.key]),
                                               )
                                             }
-                                            title={`Click to insert ${child.tag}`}
+                                            title={`Click to insert \${${child.key}}`}
                                             className={cn(
                                               "w-full flex items-center justify-between gap-2 px-2 py-1 rounded-md border text-left transition-all duration-150 cursor-pointer group text-[11px]",
                                               childInserted
@@ -636,7 +638,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                                 key={item.key}
                                 type="button"
                                 onClick={() => insertVariable(item.tag)}
-                                title={`Click to insert ${item.tag}`}
+                                title={`Click to insert \${${item.key}}`}
                                 className={cn(
                                   "w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-left transition-all duration-150 cursor-pointer group",
                                   isInserted

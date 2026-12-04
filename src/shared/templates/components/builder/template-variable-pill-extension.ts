@@ -39,10 +39,29 @@ export const TemplateVariablePillExtension = Extension.create({
           decorations(state) {
             const { doc } = state;
             const decorations: Decoration[] = [];
+            const jsonVarRegex = /\$\{key:"([^"]+)",type:"([^"]*)"\}/g;
             const regex = /<([a-zA-Z_][a-zA-Z0-9_.]*)>/g;
 
             doc.descendants((node, pos) => {
               if (!node.isText || !node.text) return;
+
+              jsonVarRegex.lastIndex = 0;
+              let jMatch: RegExpExecArray | null;
+              while ((jMatch = jsonVarRegex.exec(node.text)) !== null) {
+                const varKey = jMatch[1];
+                const fullTag = jMatch[0];
+                const from = pos + jMatch.index;
+                const to = from + fullTag.length;
+                decorations.push(
+                  Decoration.inline(from, to, {
+                    class: "template-var-pill",
+                    "data-tag": fullTag,
+                    "data-display": `\${${varKey}}`,
+                    title: `\${${varKey}}`,
+                  }),
+                );
+              }
+
               regex.lastIndex = 0;
               let match: RegExpExecArray | null;
               while ((match = regex.exec(node.text)) !== null) {
