@@ -44,7 +44,6 @@ import {
 } from "@/shared/components/entity";
 import {
   DetailBusinessCard,
-  DetailBusinessCardAvatar,
 } from "@/shared/components/layout/detail-business-card";
 import {
   detailCardRefName,
@@ -335,35 +334,6 @@ export function ProjectDetailScreen({ projectId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
-      summary={(detail) => (
-        <DetailBusinessCard
-          avatar={<DetailBusinessCardAvatar label={detail.name} />}
-          title={detail.name}
-          fields={[
-            { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
-            {
-              key: "client",
-              label: t("fields.client"),
-              value: detailCardRefName(detail.client),
-            },
-            {
-              key: "type",
-              label: t("fields.projectType"),
-              value: detailCardRefName(detail.project_type),
-            },
-            {
-              key: "status",
-              label: t("fields.projectStatus"),
-              value: detailCardRefName(detail.project_status, ["name", "label", "title"]),
-            },
-            {
-              key: "dates",
-              label: t("fields.startDate"),
-              value: detailCardText(detail.start_date),
-            },
-          ]}
-        />
-      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}
@@ -525,17 +495,47 @@ export function ProjectDetailScreen({ projectId }: Props) {
           ) : error && activeTab === "details" ? (
             <EntityDetailErrorState fill message={error} retryLabel={t("detail.retry")} onRetry={retry} />
           ) : detail && activeTab === "details" ? (
-            <ProjectDetailBody
-              detail={detail}
-              dateFmt={dateFmt}
-              dateOnlyFmt={dateOnlyFmt}
-              clientName={clientName}
-              clientOptions={clientOptions}
-              projectTypeById={projectTypeById}
-              statusOptions={statusOptions}
-              siteOptions={siteOptions}
-              onSaved={retry}
-            />
+            <div>
+              <div className="px-0 pb-3 pt-1 sm:pb-4">
+                <DetailBusinessCard
+                  title={detail.name}
+                  fields={[
+                    { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
+                    {
+                      key: "client",
+                      label: t("fields.client"),
+                      value: detailCardRefName(detail.client),
+                    },
+                    {
+                      key: "type",
+                      label: t("fields.projectType"),
+                      value: detailCardRefName(detail.project_type),
+                    },
+                    {
+                      key: "status",
+                      label: t("fields.projectStatus"),
+                      value: detailCardRefName(detail.project_status, ["name", "label", "title"]),
+                    },
+                    {
+                      key: "dates",
+                      label: t("fields.startDate"),
+                      value: detailCardText(detail.start_date),
+                    },
+                  ]}
+                />
+              </div>
+              <ProjectDetailBody
+                detail={detail}
+                dateFmt={dateFmt}
+                dateOnlyFmt={dateOnlyFmt}
+                clientName={clientName}
+                clientOptions={clientOptions}
+                projectTypeById={projectTypeById}
+                statusOptions={statusOptions}
+                siteOptions={siteOptions}
+                onSaved={retry}
+              />
+            </div>
           ) : loading ? (
             <EntityDetailTabLoadingState />
           ) : error ? (

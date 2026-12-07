@@ -144,24 +144,24 @@ export function GroupDetailBody({
           {subgroups.length > 0 ? (
             <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
               {subgroups.map((subgroup) => (
-                <li
-                  key={subgroup.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-4"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
-                      {subgroup.name}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {t("detail.subgroupItemCount", { count: subgroup.items?.length ?? 0 })}
-                    </p>
-                  </div>
-                  <DetailEntityLink
-                    href={`${routes.dashboard.groups}/${subgroup.id}`}
-                    className="shrink-0 text-xs font-medium text-blue-600 hover:underline"
+                <li key={subgroup.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50 sm:px-4 dark:hover:bg-slate-900/50"
+                    onClick={() => router.push(`${routes.dashboard.groups}/${subgroup.id}`)}
                   >
-                    {t("detail.openSubgroup")}
-                  </DetailEntityLink>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
+                        {subgroup.name}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {t("detail.subgroupItemCount", { count: subgroup.items?.length ?? 0 })}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs font-medium text-blue-600">
+                      {t("detail.openSubgroup")}
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -171,123 +171,118 @@ export function GroupDetailBody({
               iconName="groups"
               title={t("detail.subgroupsEmptyTitle")}
               description={t("detail.subgroupsEmptyDescription")}
-              action={addSubgroupButton}
             />
           )}
         </DetailPanelCard>
 
         <DetailPanelCard title={t("detail.sectionItems")} headerRight={addItemButton}>
           {linkedItems.length > 0 ? (
-            <>
-              <DetailLinkedTable
-                rowNumberHeader={t("detail.colNo")}
-                columns={[
-                  { id: "item", header: t("detail.colItem"), widthClass: "w-[38%]" },
-                  {
-                    id: "components",
-                    header: t("detail.colComponentCount"),
-                    narrow: true,
-                    align: "right",
-                    widthClass: "w-[14%]",
-                  },
-                  {
-                    id: "qty",
-                    header: t("detail.colQuantity"),
-                    narrow: true,
-                    align: "right",
-                    widthClass: "w-[12%]",
-                  },
-                  {
-                    id: "cost",
-                    header: t("detail.colCost"),
-                    narrow: true,
-                    align: "right",
-                    widthClass: "w-[18%]",
-                  },
-                  {
-                    id: "sell",
-                    header: t("detail.colSell"),
-                    narrow: true,
-                    align: "right",
-                    widthClass: "w-[18%]",
-                  },
-                ]}
-              >
-                {linkedItems.map((entry, index) => {
-                  const composite = compositeById.get(entry.item);
-                  const displayName = entry.item_name ?? composite?.name ?? "—";
-                  const componentCount =
-                    entry.components?.length ?? composite?.components?.length ?? null;
-                  const sellPrice =
-                    entry.item_selling_price ?? entry.selling_price ?? composite?.selling_price;
-                  return (
-                    <DetailLinkedTableRow key={`${entry.id ?? index}-${entry.item}`} index={index}>
-                      <DetailLinkedTableTd
-                        className={detailLinkedTableCellClassName({
-                          align: "left",
-                          cellClassName: "font-medium text-slate-900 dark:text-slate-100",
-                        })}
+            <DetailLinkedTable
+              rowNumberHeader={t("detail.colNo")}
+              columns={[
+                { id: "item", header: t("detail.colItem"), widthClass: "w-[38%]" },
+                {
+                  id: "components",
+                  header: t("detail.colComponentCount"),
+                  narrow: true,
+                  align: "right",
+                  widthClass: "w-[14%]",
+                },
+                {
+                  id: "qty",
+                  header: t("detail.colQuantity"),
+                  narrow: true,
+                  align: "right",
+                  widthClass: "w-[12%]",
+                },
+                {
+                  id: "cost",
+                  header: t("detail.colCost"),
+                  narrow: true,
+                  align: "right",
+                  widthClass: "w-[18%]",
+                },
+                {
+                  id: "sell",
+                  header: t("detail.colSell"),
+                  narrow: true,
+                  align: "right",
+                  widthClass: "w-[18%]",
+                },
+              ]}
+            >
+              {linkedItems.map((entry, index) => {
+                const composite = compositeById.get(entry.item);
+                const displayName = entry.item_name ?? composite?.name ?? "—";
+                const componentCount =
+                  entry.components?.length ?? composite?.components?.length ?? null;
+                const sellPrice =
+                  entry.item_selling_price ?? entry.selling_price ?? composite?.selling_price;
+                return (
+                  <DetailLinkedTableRow key={`${entry.id ?? index}-${entry.item}`} index={index}>
+                    <DetailLinkedTableTd
+                      className={detailLinkedTableCellClassName({
+                        align: "left",
+                        cellClassName: "font-medium text-slate-900 dark:text-slate-100",
+                      })}
+                    >
+                      <DetailEntityLink
+                        href={`${routes.dashboard.compositeItems}/${entry.item}`}
+                        className="block truncate text-blue-600 underline-offset-2 hover:underline"
                       >
-                        <DetailEntityLink
-                          href={`${routes.dashboard.compositeItems}/${entry.item}`}
-                          className="block truncate text-blue-600 underline-offset-2 hover:underline"
-                        >
-                          {formatLinkedItemLabel(displayName, entry.abbreviation)}
-                        </DetailEntityLink>
-                      </DetailLinkedTableTd>
-                      <DetailLinkedTableTd
-                        narrow
-                        className={detailLinkedTableCellClassName({
-                          align: "right",
-                          narrow: true,
-                          cellClassName: "tabular-nums",
-                        })}
-                      >
-                        {componentCount != null ? componentCount : "—"}
-                      </DetailLinkedTableTd>
-                      <DetailLinkedTableTd
-                        narrow
-                        className={detailLinkedTableCellClassName({
-                          align: "right",
-                          narrow: true,
-                          cellClassName: "tabular-nums",
-                        })}
-                      >
-                        {composite?.quantity ?? "—"}
-                      </DetailLinkedTableTd>
-                      <DetailLinkedTableTd
-                        narrow
-                        className={detailLinkedTableCellClassName({
-                          align: "right",
-                          narrow: true,
-                          cellClassName: "tabular-nums",
-                        })}
-                      >
-                        {moneyDisplay(composite?.cost_price)}
-                      </DetailLinkedTableTd>
-                      <DetailLinkedTableTd
-                        narrow
-                        className={detailLinkedTableCellClassName({
-                          align: "right",
-                          narrow: true,
-                          cellClassName: "tabular-nums",
-                        })}
-                      >
-                        {moneyDisplay(sellPrice)}
-                      </DetailLinkedTableTd>
-                    </DetailLinkedTableRow>
-                  );
-                })}
-              </DetailLinkedTable>
-              <div className="mt-3">{addItemButton}</div>
-            </>
+                        {formatLinkedItemLabel(displayName, entry.abbreviation)}
+                      </DetailEntityLink>
+                    </DetailLinkedTableTd>
+                    <DetailLinkedTableTd
+                      narrow
+                      className={detailLinkedTableCellClassName({
+                        align: "right",
+                        narrow: true,
+                        cellClassName: "tabular-nums",
+                      })}
+                    >
+                      {componentCount != null ? componentCount : "—"}
+                    </DetailLinkedTableTd>
+                    <DetailLinkedTableTd
+                      narrow
+                      className={detailLinkedTableCellClassName({
+                        align: "right",
+                        narrow: true,
+                        cellClassName: "tabular-nums",
+                      })}
+                    >
+                      {composite?.quantity ?? "—"}
+                    </DetailLinkedTableTd>
+                    <DetailLinkedTableTd
+                      narrow
+                      className={detailLinkedTableCellClassName({
+                        align: "right",
+                        narrow: true,
+                        cellClassName: "tabular-nums",
+                      })}
+                    >
+                      {moneyDisplay(composite?.cost_price)}
+                    </DetailLinkedTableTd>
+                    <DetailLinkedTableTd
+                      narrow
+                      className={detailLinkedTableCellClassName({
+                        align: "right",
+                        narrow: true,
+                        cellClassName: "tabular-nums",
+                      })}
+                    >
+                      {moneyDisplay(sellPrice)}
+                    </DetailLinkedTableTd>
+                  </DetailLinkedTableRow>
+                );
+              })}
+            </DetailLinkedTable>
           ) : (
             <DashboardEmptyState
               compact
               iconName="compositeItems"
               title={t("detail.itemsEmptyTitle")}
               description={t("detail.itemsEmptyDescription")}
-              action={addItemButton}
             />
           )}
         </DetailPanelCard>

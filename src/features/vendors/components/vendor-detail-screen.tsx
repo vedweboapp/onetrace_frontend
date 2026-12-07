@@ -24,7 +24,6 @@ import {
 } from "@/shared/components/entity";
 import {
   DetailBusinessCard,
-  DetailBusinessCardAvatar,
 } from "@/shared/components/layout/detail-business-card";
 import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
@@ -117,35 +116,6 @@ export function VendorDetailScreen({ vendorId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
-      summary={(detail) => {
-        const types = getVendorTypeRows(detail)
-          .map((row) => row.name?.trim())
-          .filter(Boolean)
-          .join(", ");
-        return (
-          <DetailBusinessCard
-            avatar={<DetailBusinessCardAvatar label={detail.name} />}
-            title={detail.name}
-            badge={
-              <ActiveStatusBadge
-                active={detail.is_active}
-                label={detail.is_active ? t("status.active") : t("status.inactive")}
-              />
-            }
-            fields={[
-              { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
-              { key: "type", label: t("fields.type"), value: detailCardText(types) },
-              { key: "email", label: t("fields.email"), value: detailCardText(detail.email) },
-              { key: "phone", label: t("fields.phone"), value: detailCardText(detail.phone) },
-              {
-                key: "status",
-                label: t("fields.status"),
-                value: detail.is_active ? t("status.active") : t("status.inactive"),
-              },
-            ]}
-          />
-        );
-      }}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}
@@ -201,7 +171,41 @@ export function VendorDetailScreen({ vendorId }: Props) {
           ) : error && activeTab === "details" ? (
             <EntityDetailErrorState fill message={error} retryLabel={t("detail.retry")} onRetry={retry} />
           ) : detail && activeTab === "details" ? (
-            <VendorDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
+            <div>
+              <div className="px-0 pb-3 pt-1 sm:pb-4">
+                <DetailBusinessCard
+                  title={detail.name}
+                  badge={
+                    <ActiveStatusBadge
+                      active={detail.is_active}
+                      label={detail.is_active ? t("status.active") : t("status.inactive")}
+                    />
+                  }
+                  fields={[
+                    { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
+                    {
+                      key: "type",
+                      label: t("fields.type"),
+                      value: detailCardText(
+                        getVendorTypeRows(detail)
+                          .map((row) => row.name?.trim())
+                          .filter(Boolean)
+                          .join(", "),
+                      ),
+                    },
+                    { key: "email", label: t("fields.email"), value: detailCardText(detail.email) },
+                    { key: "phone", label: t("fields.phone"), value: detailCardText(detail.phone) },
+                    {
+                      key: "status",
+                      label: t("fields.status"),
+                      value: detail.is_active ? t("status.active") : t("status.inactive"),
+                    },
+                  ]}
+                />
+              </div>
+
+              <VendorDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
+            </div>
           ) : loading ? (
             <EntityDetailTabLoadingState />
           ) : error ? (

@@ -43,26 +43,16 @@ const AddressMiniMap = dynamic(
 export function SiteDetailBody({
   detail,
   dateFmt,
-  clientName,
-  clientOptions = [],
   onSaved,
 }: {
   detail: Site;
   dateFmt: Intl.DateTimeFormat;
-  clientName: string | null;
-  clientOptions?: CheckmarkSelectOption[];
   /** Refresh detail after a successful quick-edit PATCH. */
   onSaved?: () => void;
 }) {
   const t = useTranslations("Dashboard.sites");
   const tMeta = useTranslations("Dashboard.common.detail");
   const tActions = useTranslations("Dashboard.common.actions");
-  const clientId =
-    typeof detail.client === "number"
-      ? detail.client
-      : typeof detail.client?.id === "number"
-        ? detail.client.id
-        : null;
 
   const rawParent = detail.parent ?? detail.parent_site;
   const parentSiteId =
@@ -109,17 +99,6 @@ export function SiteDetailBody({
     };
   }, [detail.id, parentSiteId, parentSiteName]);
 
-  const clientSelectOptions = React.useMemo(() => {
-    const list = [...clientOptions];
-    if (clientId != null && !list.some((o) => o.value === String(clientId))) {
-      list.unshift({
-        value: String(clientId),
-        label: clientName?.trim() || `#${clientId}`,
-      });
-    }
-    return list;
-  }, [clientOptions, clientId, clientName]);
-
   const patchSiteField = useDetailPatch(
     (body: Partial<SiteUpdatePayload>) => updateSite(detail.id, body as SiteUpdatePayload),
     { success: t("updatedToast"), error: t("toggleActiveError") },
@@ -161,45 +140,6 @@ export function SiteDetailBody({
       >
         <DetailPanelCard title={t("detail.sectionOverview")}>
           <DetailMetricsGrid>
-            <DetailEditableField
-              label={t("fields.siteName")}
-              value={detail.site_name}
-              kind="text"
-              required
-              requiredMessage={t("validation.siteName")}
-              editAriaLabel={tActions("edit")}
-              onSave={(next) => patchSiteField({ site_name: next })}
-            >
-              {detail.site_name}
-            </DetailEditableField>
-            <DetailEditableField
-              label={t("fields.client")}
-              value={clientId != null ? String(clientId) : ""}
-              kind="select"
-              options={clientSelectOptions}
-              selectSearchable
-              required
-              requiredMessage={t("validation.client")}
-              editAriaLabel={tActions("edit")}
-              onSave={async (next) => {
-                const nextId = Number.parseInt(next, 10);
-                if (!Number.isFinite(nextId) || nextId <= 0) return;
-                await patchSiteField({
-                  client: nextId,
-                });
-              }}
-            >
-              {clientId ? (
-                <DetailEntityLink
-                  href={`${routes.dashboard.clients}/${clientId}`}
-                  className="font-semibold text-blue-600 underline-offset-2 hover:underline"
-                >
-                  {clientName ?? "—"}
-                </DetailEntityLink>
-              ) : (
-                <span>{clientName ?? "—"}</span>
-              )}
-            </DetailEditableField>
             <DetailEditableField
               label={t("fields.parentSite")}
               value={parentSiteId != null ? String(parentSiteId) : ""}

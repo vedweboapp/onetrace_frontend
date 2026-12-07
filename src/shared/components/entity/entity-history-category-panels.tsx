@@ -119,7 +119,7 @@ function HistoryPanelChrome({
           ariaLabel={t("statusFiltersAria")}
         />
       </div>
-      <div className="flex items-center justify-between gap-3 px-0.5">
+      <div className="flex items-center justify-between gap-3 px-3 sm:px-4">
         <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-50 sm:text-base">
           {heading}
         </h3>
