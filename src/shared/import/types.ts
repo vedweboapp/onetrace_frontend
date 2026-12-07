@@ -21,7 +21,7 @@ export type ParsedImportFile = {
 export type ModuleImportConfig = {
   /** API path segment, e.g. `clients` → `POST clients/import/` */
   apiSegment: string;
-  /** Modal title entity name, e.g. "Clients" */
+  /** Modal title entity name, e.g. "Customers" */
   moduleLabel: string;
   fields: ImportFieldDef[];
 };

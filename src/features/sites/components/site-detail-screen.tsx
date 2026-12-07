@@ -16,6 +16,7 @@ import {
   EntityDetailErrorState,
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
+  EntityHistoryTab,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import {
@@ -65,6 +66,7 @@ export function SiteDetailScreen({ siteId }: Props) {
       { id: "details", label: tAudit("tabDetails") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "history", label: tCommon("historyTab.title") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
@@ -185,6 +187,11 @@ export function SiteDetailScreen({ siteId }: Props) {
             <SiteAttachmentsTab detail={detail} onSaved={retry} />
           ) : detail && activeTab === "notes" ? (
             <EntityNotesTab detailPath={SITE_PATHS.detail(detail.id)} />
+          ) : detail && activeTab === "history" ? (
+            <EntityHistoryTab
+              scope={{ kind: "site", id: detail.id }}
+              categories={["quotations"]}
+            />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.site}

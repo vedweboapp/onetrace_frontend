@@ -210,7 +210,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           setVendorOptions(
             vendors.map((v) => ({
               value: String(v.id),
-              label: v.name?.trim() || `Vendor #${v.id}`,
+              label: v.name?.trim() || `Supplier #${v.id}`,
             })),
           );
         } else {
@@ -218,7 +218,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           setVendorOptions(
             vendors.items.map((v) => ({
               value: String(v.id),
-              label: v.name?.trim() || `Vendor #${v.id}`,
+              label: v.name?.trim() || `Supplier #${v.id}`,
             })),
           );
         }
@@ -276,7 +276,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           seenGroups.add(it.groupId);
           groupExtras.push({
             value: String(it.groupId),
-            label: it.groupName || `Group #${it.groupId}`,
+            label: it.groupName || `Catalogue #${it.groupId}`,
           });
         }
         return { value: String(it.id), label: it.name };
@@ -330,7 +330,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           setVendorOptions(
             vendors.map((v) => ({
               value: String(v.id),
-              label: v.name?.trim() || `Vendor #${v.id}`,
+              label: v.name?.trim() || `Supplier #${v.id}`,
             })),
           );
           const currentVendor = getValues("vendor");
@@ -344,7 +344,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           setVendorOptions(
             vendors.items.map((v) => ({
               value: String(v.id),
-              label: v.name?.trim() || `Vendor #${v.id}`,
+              label: v.name?.trim() || `Supplier #${v.id}`,
             })),
           );
         }

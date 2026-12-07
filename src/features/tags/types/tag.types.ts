@@ -4,6 +4,11 @@ export type TagUserRef = {
   username: string;
 };
 
+/** Tag kind used in Settings → Customization and list filters. */
+export type TagType = "customer_tags" | "project_tags";
+
+export const TAG_TYPES = ["customer_tags", "project_tags"] as const;
+
 export type Tag = {
   id: number;
   uuid?: string;
@@ -13,6 +18,8 @@ export type Tag = {
   modified_at: string;
   name?: string;
   tag_name?: string;
+  /** API type: customer tags vs project tags. */
+  type?: TagType | string | null;
   bg_color?: string;
   text_color?: string;
   bg_colour?: string;
@@ -42,6 +49,7 @@ export type TagListResponse = {
 
 export type TagCreatePayload = {
   name: string;
+  type: TagType;
   bg_colour: string;
   text_colour: string;
 };

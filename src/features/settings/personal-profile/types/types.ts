@@ -15,6 +15,16 @@ export type ContactAddress = {
     is_primary?: boolean;
 };
 
+export type EmergencyContactInput = {
+    id?: number;
+    emergency_contact_name: string;
+    emergency_contact_relationship?: string;
+    emergency_contact_work_phone?: string;
+    emergency_contact_mobile_phone?: string;
+    emergency_contact_alt_phone?: string;
+    emergency_contact_address?: string;
+};
+
 
 export type Inputs = {
     firstName: string;
@@ -24,9 +34,13 @@ export type Inputs = {
     gender: string;
     role: string;
     joiningDate: string;
+    bank_account_name: string;
+    bank_sort_code: string;
+    bank_account_number: string;
     emails: ContactEmail[];
     phones: ContactPhone[];
     addresses: ContactAddress[];
+    emergency_contacts: EmergencyContactInput[];
 };
 
 export type PersonalProfileResponse = {
@@ -40,8 +54,12 @@ export type PersonalProfileResponse = {
         secondary_phone?: string | null;
         tertiary_phone?: string | null;
         first_name?: string;
-    last_name?: string;
-    user?: {
+        last_name?: string;
+        bank_account_name?: string | null;
+        bank_sort_code?: string | null;
+        bank_account_number?: string | null;
+        date_of_birth?: string | null;
+        user?: {
             email?: string;
             first_name?: string;
             last_name?: string;
@@ -50,6 +68,7 @@ export type PersonalProfileResponse = {
             is_verified?: boolean;
         };
     };
+    emergency_contacts?: EmergencyContactInput[] | null;
     created_at?: string;
     last_login?: string | null;
     /**

@@ -5,7 +5,9 @@ import { useTranslations } from "next-intl";
 import { z } from "zod";
 import { cn } from "@/core/utils/http.util";
 import { createTag, deleteTag, fetchTag, fetchTagsPage, updateTag } from "@/features/tags/api/tag.api";
-import type { Tag } from "@/features/tags/types/tag.types";
+import type { Tag, TagType } from "@/features/tags/types/tag.types";
+import { TAG_TYPES } from "@/features/tags/types/tag.types";
+import { isTagType, normalizeTagType, tagTypeOf } from "@/features/tags/utils/tag-type.util";
 import { reportLocalFormSubmitApiError, zHexColour6, zTrimmedNonEmpty } from "@/shared/form";
 import { DuplicateEntryFieldError } from "@/shared/form/components/duplicate-entry-field-error";
 import { useDuplicateEntryConflict } from "@/shared/form/hooks/use-duplicate-entry-conflict";
@@ -34,6 +36,7 @@ import {
   DashboardLoadErrorState,
   AddButton, AppButton,
   AppModal,
+  CheckmarkSelect,
   ConfirmDialog,
   DataTablePaginationBar,
   ListPageEmptyStates,
@@ -49,6 +52,7 @@ import {
   SurfaceShell,
   surfaceInputClassName,
 } from "@/shared/ui";
+import { useSearchParams } from "next/navigation";
 
 const DEFAULT_BG = "#DBEAFE";
 const DEFAULT_TEXT = "#1E40AF";
@@ -104,8 +108,23 @@ export function TagSettingsPanel() {
   const tCustomization = useTranslations("Dashboard.settingsNav.customization");
   const dateFmt = useDashboardDateFormat();
   const { page, pageSize, listViewMode, search, setUrl, setPage, setPageSize, setListViewMode } = useListUrlState();
+  const searchParams = useSearchParams();
+  const typeParam = searchParams.get("type");
+  const typeFilter = isTagType(typeParam) ? typeParam : "";
 
   const pageSizeOptions = React.useMemo(() => listPageSizeSelectOptions(), []);
+  const typeOptions = React.useMemo(
+    () =>
+      TAG_TYPES.map((value) => ({
+        value,
+        label: t(`typeOptions.${value}`),
+      })),
+    [t],
+  );
+  const typeFilterOptions = React.useMemo(
+    () => [{ value: "", label: t("filterAllTypes") }, ...typeOptions],
+    [t, typeOptions],
+  );
   const commitSearch = React.useCallback((q: string) => {
     const trimmed = q.trim();
     setUrl({ search: trimmed || null, page: null }, { replace: true });
@@ -132,10 +151,16 @@ export function TagSettingsPanel() {
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Tag | null>(null);
   const [tagName, setTagName] = React.useState("");
+  const [tagType, setTagType] = React.useState<TagType>("customer_tags");
   const [bgColour, setBgColour] = React.useState(DEFAULT_BG);
   const [textColour, setTextColour] = React.useState(DEFAULT_TEXT);
   const [saving, setSaving] = React.useState(false);
-  const [errors, setErrors] = React.useState<{ tag_name?: string; bg_colour?: string; text_colour?: string }>({});
+  const [errors, setErrors] = React.useState<{
+    tag_name?: string;
+    type?: string;
+    bg_colour?: string;
+    text_colour?: string;
+  }>({});
 
   const [deleteTarget, setDeleteTarget] = React.useState<Tag | null>(null);
   const [deleting, setDeleting] = React.useState(false);
@@ -149,6 +174,8 @@ export function TagSettingsPanel() {
       try {
         const { items: nextItems, pagination: p } = await fetchTagsPage(page, pageSize, {
           search: search || undefined,
+          ...(typeFilter === "customer_tags" ? { customer_tags: true } : {}),
+          ...(typeFilter === "project_tags" ? { project_tags: true } : {}),
         });
         if (!cancelled) {
           setItems(nextItems);
@@ -166,12 +193,13 @@ export function TagSettingsPanel() {
     return () => {
       cancelled = true;
     };
-  }, [page, pageSize, refreshNonce, search, t]);
+  }, [page, pageSize, refreshNonce, search, t, typeFilter]);
 
   function openCreate() {
     setDetailRow(null);
     setEditing(null);
     setTagName("");
+    setTagType(typeFilter || "customer_tags");
     setBgColour(DEFAULT_BG);
     setTextColour(DEFAULT_TEXT);
     setErrors({});
@@ -183,6 +211,7 @@ export function TagSettingsPanel() {
     setDetailRow(null);
     setEditing(row);
     setTagName(formatTagRowLabel(row));
+    setTagType(tagTypeOf(row));
     setBgColour(bgHex(row));
     setTextColour(textHex(row));
     setErrors({});
@@ -193,15 +222,27 @@ export function TagSettingsPanel() {
   async function submitForm() {
     const formSchema = z.object({
       tag_name: zTrimmedNonEmpty(t("validationName")),
+      type: z.enum(TAG_TYPES, { message: t("validationType") }),
       bg_colour: zHexColour6(t("validationHex")),
       text_colour: zHexColour6(t("validationHex")),
     });
-    const parsed = formSchema.safeParse({ tag_name: tagName, bg_colour: bgColour, text_colour: textColour });
+    const parsed = formSchema.safeParse({
+      tag_name: tagName,
+      type: tagType,
+      bg_colour: bgColour,
+      text_colour: textColour,
+    });
     if (!parsed.success) {
-      const nextErrors: { tag_name?: string; bg_colour?: string; text_colour?: string } = {};
+      const nextErrors: {
+        tag_name?: string;
+        type?: string;
+        bg_colour?: string;
+        text_colour?: string;
+      } = {};
       for (const issue of parsed.error.issues) {
         const field = String(issue.path[0] ?? "");
         if (field === "tag_name") nextErrors.tag_name = String(issue.message);
+        if (field === "type") nextErrors.type = String(issue.message);
         if (field === "bg_colour") nextErrors.bg_colour = String(issue.message);
         if (field === "text_colour") nextErrors.text_colour = String(issue.message);
       }
@@ -211,14 +252,14 @@ export function TagSettingsPanel() {
 
     setErrors({});
     duplicate.clear();
-    const { tag_name: name, bg_colour: bg, text_colour: fg } = parsed.data;
+    const { tag_name: name, type, bg_colour: bg, text_colour: fg } = parsed.data;
     setSaving(true);
     try {
       if (editing) {
-        await updateTag(editing.id, { name, bg_colour: bg, text_colour: fg });
+        await updateTag(editing.id, { name, type, bg_colour: bg, text_colour: fg });
         toastSuccess(t("saved"));
       } else {
-        await createTag({ name, bg_colour: bg, text_colour: fg });
+        await createTag({ name, type, bg_colour: bg, text_colour: fg });
         toastSuccess(t("created"));
       }
       setFormOpen(false);
@@ -233,6 +274,7 @@ export function TagSettingsPanel() {
         {
           fieldMap: {
             name: "tag_name",
+            type: "type",
             bg_color: "bg_colour",
             text_color: "text_colour",
           },
@@ -270,7 +312,7 @@ export function TagSettingsPanel() {
     }
   }
 
-  const hasActiveFilters = hasListActiveFilters({ search });
+  const hasActiveFilters = hasListActiveFilters({ search }) || Boolean(typeFilter);
   const { hideListChrome, listLoading, emptyStateKind, filtersActive } = useSimpleListEmptyState({
     loading,
     loadError,
@@ -283,6 +325,12 @@ export function TagSettingsPanel() {
     const c = entityCol<Tag>();
     return [
       c.custom("tag", t("table.tag"), (row) => <TagChip row={row} />),
+      c.custom(
+        "type",
+        t("table.type"),
+        (row) => t(`typeOptions.${tagTypeOf(row)}`),
+        { responsive: "sm" },
+      ),
       c.custom(
         "created",
         t("table.created"),
@@ -333,6 +381,21 @@ export function TagSettingsPanel() {
                 onCommit={commitSearch}
                 className="sm:max-w-sm"
               />
+              <div className="w-full sm:w-56">
+                <CheckmarkSelect
+                  id="tag-type-filter"
+                  listLabel={t("filterType")}
+                  options={typeFilterOptions}
+                  value={typeFilter}
+                  emptyLabel={t("filterAllTypes")}
+                  onChange={(value) =>
+                    setUrl(
+                      { type: isTagType(value) ? value : null, page: null },
+                      { replace: true },
+                    )
+                  }
+                />
+              </div>
             </div>
           }
         />
@@ -358,7 +421,9 @@ export function TagSettingsPanel() {
               title: t("emptyTitle"),
               description: t("emptyDescription"),
             }}
-            onClearFilters={() => setUrl({ search: null, page: null }, { replace: true })}
+            onClearFilters={() =>
+              setUrl({ search: null, type: null, page: null }, { replace: true })
+            }
           />
         ) : listViewMode === "list" ? (
           <div className="p-4 sm:p-6">
@@ -368,7 +433,7 @@ export function TagSettingsPanel() {
                   key={row.id}
                   title={<TagChip row={row} className="text-sm font-semibold" />}
                   meta={<>{t("detail.updatedAt")}: {dateFmt.format(new Date(row.modified_at))}{tagUserLabel(row.modified_by) !== "—" ? ` · ${tagUserLabel(row.modified_by)}` : ""}</>}
-                  description={`${t("detail.createdAt")}: ${dateFmt.format(new Date(row.created_at))}${tagUserLabel(row.created_by) !== "—" ? ` · ${t("detail.byUser", { user: tagUserLabel(row.created_by) })}` : ""} · ${bgHex(row).toUpperCase()} / ${textHex(row).toUpperCase()}`}
+                  description={`${t(`typeOptions.${tagTypeOf(row)}`)} · ${t("detail.createdAt")}: ${dateFmt.format(new Date(row.created_at))}${tagUserLabel(row.created_by) !== "—" ? ` · ${t("detail.byUser", { user: tagUserLabel(row.created_by) })}` : ""} · ${bgHex(row).toUpperCase()} / ${textHex(row).toUpperCase()}`}
                   onCardClick={() => setDetailRow(row)}
                 />
               ))}
@@ -436,6 +501,11 @@ export function TagSettingsPanel() {
             <SettingsDetailRow label={t("table.tag")}>
               <SettingsDetailTextValue>{formatTagRowLabel(detailRow)}</SettingsDetailTextValue>
             </SettingsDetailRow>
+            <SettingsDetailRow label={t("table.type")}>
+              <SettingsDetailTextValue>
+                {t(`typeOptions.${tagTypeOf(detailRow)}`)}
+              </SettingsDetailTextValue>
+            </SettingsDetailRow>
             {detailRow.uuid ? (
               <SettingsDetailRow label="UUID">
                 <SettingsDetailTextValue mono>{detailRow.uuid}</SettingsDetailTextValue>
@@ -502,6 +572,22 @@ export function TagSettingsPanel() {
         footer={<><AppButton type="button" variant="secondary" size="sm" disabled={saving} onClick={() => setFormOpen(false)}>{t("modal.cancel")}</AppButton><AppButton type="button" variant="primary" size="sm" loading={saving} onClick={() => void submitForm()}>{t("modal.save")}</AppButton></>}
       >
         <div className="flex flex-col gap-4">
+          <FieldGroup label={<span>{t("modal.type")} <span className="text-red-500">*</span></span>} htmlFor="tag-type">
+            <CheckmarkSelect
+              id="tag-type"
+              listLabel={t("modal.type")}
+              options={typeOptions}
+              value={tagType}
+              emptyLabel={t("placeholders.type")}
+              disabled={saving}
+              invalid={!!errors.type}
+              onChange={(value) => {
+                setTagType(normalizeTagType(value));
+                if (errors.type) setErrors((prev) => ({ ...prev, type: undefined }));
+              }}
+            />
+            {errors.type ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.type}</p> : null}
+          </FieldGroup>
           <FieldGroup label={<span>{t("modal.tagName")} <span className="text-red-500">*</span></span>} htmlFor="tag-name">
             <input id="tag-name" value={tagName} onChange={(e) => { setTagName(sanitizeTitleInput(e.target.value)); if (errors.tag_name) setErrors((prev) => ({ ...prev, tag_name: undefined })); }} className={cn(surfaceInputClassName, errors.tag_name && "border-red-500 focus:border-red-500 focus:ring-red-500/20")} autoComplete="off" />
             {errors.tag_name ? (

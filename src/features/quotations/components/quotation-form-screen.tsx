@@ -741,7 +741,7 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const { items } = await fetchTagsPage(1, 20, { is_active: true, dropdown: true });
+        const { items } = await fetchTagsPage(1, 20, { is_active: true, dropdown: true, customer_tags: true });
         if (!cancelled) {
           const toLabel = (row: Tag) => row.name ?? row.tag_name ?? `#${row.id}`;
           setTagOptions(items.map((row) => ({ value: String(row.id), label: toLabel(row) })));
@@ -1275,7 +1275,7 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
       const [{ items: clients }, byRole, tagsRes] = await Promise.all([
         fetchClientsPage(1, 20, { is_active: true, dropdown: true }),
         fetchUsersForAppRoles(["technician", "sales", "manager"]),
-        fetchTagsPage(1, 20, { is_active: true, dropdown: true }),
+        fetchTagsPage(1, 20, { is_active: true, dropdown: true, customer_tags: true }),
       ]);
       setClientOptions((prev) => {
         const incoming = clientsToSelectOptions(clients);
@@ -2065,6 +2065,8 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
       <TagFormModal
         open={tagModalOpen}
         onClose={() => setTagModalOpen(false)}
+        defaultType="customer_tags"
+        lockType
         onSaved={handleTagCreated}
       />
     </div>

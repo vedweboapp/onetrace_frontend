@@ -3,7 +3,7 @@ import type { CheckmarkSelectOption } from "@/shared/ui/checkmark-select";
 
 export function clientToSelectOption(client: Client): CheckmarkSelectOption {
   const name = (client.name ?? "").trim();
-  return { value: String(client.id), label: name || `Client #${client.id}` };
+  return { value: String(client.id), label: name || `Customer #${client.id}` };
 }
 
 export function clientsToSelectOptions(clients: Client[]): CheckmarkSelectOption[] {

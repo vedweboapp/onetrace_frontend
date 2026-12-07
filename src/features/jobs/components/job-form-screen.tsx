@@ -638,10 +638,10 @@ export function JobFormScreen({ mode, jobId }: Props) {
       }
       if (selectTarget === "group") {
         setValue("job_meta_items.0.group", selectId, { shouldDirty: true, shouldValidate: true });
-        setGroupOptions((prev) => ensureCheckmarkOption(prev, selectId, `Group #${selectId}`));
+        setGroupOptions((prev) => ensureCheckmarkOption(prev, selectId, `Catalogue #${selectId}`));
         try {
           const g = await fetchGroup(Number.parseInt(selectId, 10));
-          const label = g.name?.trim() || `Group #${g.id}`;
+          const label = g.name?.trim() || `Catalogue #${g.id}`;
           setGroupOptions((prev) => ensureCheckmarkOption(prev, String(g.id), label));
           setValue("job_meta_items.0.group_name", label, { shouldDirty: true });
         } catch {

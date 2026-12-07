@@ -182,7 +182,7 @@ export function QuotationSendVendorsModal({
     <AppModal
       open={open}
       onClose={() => (!submitting ? onClose() : undefined)}
-      title="Send Quotation to Vendors"
+      title="Send Quotation to Suppliers"
       size="lg"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-3">

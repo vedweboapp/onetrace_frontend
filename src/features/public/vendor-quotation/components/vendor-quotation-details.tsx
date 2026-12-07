@@ -416,7 +416,7 @@ function extractGroupedItems(detail: QuotationDetail): VendorLineItem[] {
         : null;
 
     const name: string =
-      pin.name ?? pin.item_name ?? (compId ? `Composite Item #${compId}` : "Unknown Item");
+      pin.name ?? pin.item_name ?? (compId ? `Prebuild #${compId}` : "Unknown Item");
 
     const key: string =
       itemId != null
@@ -1082,7 +1082,7 @@ export function VendorQuotationDetails() {
               </div>
 
               <dl className="grid grid-cols-1 gap-1 text-sm border-t border-slate-100 pt-3">
-                {vendorName && <InfoRow label="Vendor" value={vendorName} />}
+                {vendorName && <InfoRow label="Supplier" value={vendorName} />}
                 <InfoRow label="Customer" value={customerName} />
                 <InfoRow label="Project" value={projectName} />
                 <InfoRow label="Site" value={siteName} />
