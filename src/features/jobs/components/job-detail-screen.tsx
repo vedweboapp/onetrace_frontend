@@ -31,6 +31,14 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
 } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import {
+  detailCardRefName,
+  detailCardText,
+} from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
@@ -192,6 +200,39 @@ export function JobDetailScreen({ jobId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      summary={(detail) => (
+        <DetailBusinessCard
+          avatar={<DetailBusinessCardAvatar label={detail.title || detail.job_serial_number || "Job"} />}
+          title={detail.title || detail.job_serial_number || `#${detail.id}`}
+          fields={[
+            {
+              key: "serial",
+              label: t("fields.title"),
+              value: detailCardText(detail.job_serial_number || detail.title),
+            },
+            {
+              key: "status",
+              label: t("fields.jobStatus"),
+              value: detailCardRefName(detail.job_status, ["name", "label", "title"]),
+            },
+            {
+              key: "client",
+              label: t("fields.client"),
+              value: detailCardRefName(detail.client),
+            },
+            {
+              key: "project",
+              label: t("fields.project"),
+              value: detailCardRefName(detail.project),
+            },
+            {
+              key: "site",
+              label: t("fields.site"),
+              value: detailCardRefName(detail.site, ["site_name", "name"]),
+            },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

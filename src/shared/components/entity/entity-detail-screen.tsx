@@ -56,6 +56,8 @@ export type EntityDetailScreenProps<T> = {
     reloadQuiet: () => Promise<void>;
   }) => ReactNode;
   headerExtension?: ReactNode;
+  /** Glanceable summary card under tabs / above tab content (visible on every tab). */
+  summary?: (detail: T) => ReactNode;
   children?: (ctx: { detail: T; dateFmt: Intl.DateTimeFormat; retry: () => void }) => ReactNode;
   renderSurface?: (ctx: EntityDetailScreenContext<T>) => ReactNode;
   onDetailChange?: (detail: T | null) => void;
@@ -84,6 +86,7 @@ export function EntityDetailScreen<T>({
   children,
   renderSurface,
   headerExtension,
+  summary,
   onDetailChange,
   footer,
   className,
@@ -147,6 +150,10 @@ export function EntityDetailScreen<T>({
             : null
         }
       />
+
+      {!loading && !error && !notFound && detail && summary ? (
+        <div className="px-0 pb-3 pt-1 sm:pb-4">{summary(detail)}</div>
+      ) : null}
 
       {wrapSurface ? (
         <SurfaceShell className={cn(detailRecordSurfaceShellClassName, entityDetailSurfaceClassName)}>

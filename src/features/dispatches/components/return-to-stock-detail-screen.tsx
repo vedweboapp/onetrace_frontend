@@ -7,13 +7,20 @@ import { DISPATCH_RETURN_REQUEST_PATHS } from "@/features/dispatches/api/dispatc
 import { toastSuccess, toastError, getApiErrorDisplayMessage } from "@/shared/feedback/app-toast";
 import { ReturnToStockDetailBody } from "@/features/dispatches/components/return-to-stock-detail-body";
 import type { DispatchReturnRequest } from "@/features/dispatches/types/dispatch.types";
+import { dispatchWorkerLabel } from "@/features/dispatches/utils/dispatch-display.util";
 import { ReturnRequestAttachmentsTab } from "./return-request-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { EntityDetailScreen } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { AppButton, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 
 type Props = {
   requestId: number;
@@ -66,6 +73,51 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
         />
       )}
       subtitle={(detail) => dispatchReturnWorkerSubtitle(detail)}
+      summary={(detail) => {
+        const statusLabel =
+          detail.status === "pending"
+            ? t("return.statusReturnRequest")
+            : detail.status === "completed"
+              ? t("return.statusReturnedToStock")
+              : detail.status === "rejected"
+                ? t("return.statusRejected")
+                : detailCardText(detail.status);
+        const lines = detail.lines ?? [];
+        const qty = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
+        return (
+          <DetailBusinessCard
+            avatar={<DetailBusinessCardAvatar label={detail.request_number || "Return"} />}
+            title={detail.request_number}
+            fields={[
+              {
+                key: "number",
+                label: t("return.detail.requestNumber"),
+                value: detailCardText(detail.request_number),
+              },
+              {
+                key: "worker",
+                label: t("table.workerName"),
+                value: dispatchWorkerLabel(detail.worker_name ?? detail.worker),
+              },
+              {
+                key: "status",
+                label: t("table.status"),
+                value: statusLabel,
+              },
+              {
+                key: "requestedAt",
+                label: t("return.detail.requestedAt"),
+                value: formatFlexibleApiDate(detail.requested_at, dueFmt) || "—",
+              },
+              {
+                key: "items",
+                label: t("return.list.items"),
+                value: t("return.card.items", { count: lines.length, qty }),
+              },
+            ]}
+          />
+        );
+      }}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

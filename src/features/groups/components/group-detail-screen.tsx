@@ -20,6 +20,11 @@ import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 
 type Props = {
@@ -83,6 +88,31 @@ export function GroupDetailScreen({ groupId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      summary={(detail) => (
+        <DetailBusinessCard
+          avatar={<DetailBusinessCardAvatar label={detail.name} />}
+          title={detail.name}
+          fields={[
+            { key: "name", label: t("table.name"), value: detailCardText(detail.name) },
+            {
+              key: "items",
+              label: t("table.itemCount"),
+              value: detailCardText(detail.items?.length ?? 0),
+            },
+            {
+              key: "subgroups",
+              label: t("detail.subgroupCount"),
+              value: detailCardText(detail.subgroups?.length ?? 0),
+            },
+            {
+              key: "status",
+              label: t("table.status"),
+              value: detail.is_active ? t("statusActive") : t("statusInactive"),
+            },
+            { key: "id", label: t("detail.metaGroupId"), value: `#${detail.id}` },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}
@@ -122,7 +152,7 @@ export function GroupDetailScreen({ groupId }: Props) {
     >
       {({ detail, dateFmt, retry }) =>
         activeTab === "subgroups" ? (
-          <GroupSubgroupsTab detail={detail} />
+          <GroupSubgroupsTab detail={detail} onSaved={retry} />
         ) : activeTab === "attachments" ? (
           <GroupAttachmentsTab detail={detail} onSaved={retry} />
         ) : activeTab === "notes" ? (

@@ -21,12 +21,18 @@ import {
   EntityDetailScreen,
   EntityDetailTabLoadingState,
 } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { CustomizableAppTabs, ConfirmDialog, type AppTabItem } from "@/shared/ui";
+import { ActiveStatusBadge, CustomizableAppTabs, ConfirmDialog, type AppTabItem } from "@/shared/ui";
+import { getVendorTypeRows } from "@/features/vendors/utils/vendor-nested-fields.util";
 
 type Props = {
   vendorId: number;
@@ -108,6 +114,35 @@ export function VendorDetailScreen({ vendorId }: Props) {
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
+      }}
+      summary={(detail) => {
+        const types = getVendorTypeRows(detail)
+          .map((row) => row.name?.trim())
+          .filter(Boolean)
+          .join(", ");
+        return (
+          <DetailBusinessCard
+            avatar={<DetailBusinessCardAvatar label={detail.name} />}
+            title={detail.name}
+            badge={
+              <ActiveStatusBadge
+                active={detail.is_active}
+                label={detail.is_active ? t("status.active") : t("status.inactive")}
+              />
+            }
+            fields={[
+              { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
+              { key: "type", label: t("fields.type"), value: detailCardText(types) },
+              { key: "email", label: t("fields.email"), value: detailCardText(detail.email) },
+              { key: "phone", label: t("fields.phone"), value: detailCardText(detail.phone) },
+              {
+                key: "status",
+                label: t("fields.status"),
+                value: detail.is_active ? t("status.active") : t("status.inactive"),
+              },
+            ]}
+          />
+        );
       }}
       headerExtension={
         <CustomizableAppTabs

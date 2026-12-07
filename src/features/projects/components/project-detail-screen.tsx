@@ -41,6 +41,14 @@ import {
   EntityDetailScreen,
   EntityDetailTabLoadingState,
 } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import {
+  detailCardRefName,
+  detailCardText,
+} from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
@@ -325,6 +333,35 @@ export function ProjectDetailScreen({ projectId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      summary={(detail) => (
+        <DetailBusinessCard
+          avatar={<DetailBusinessCardAvatar label={detail.name} />}
+          title={detail.name}
+          fields={[
+            { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
+            {
+              key: "client",
+              label: t("fields.client"),
+              value: detailCardRefName(detail.client),
+            },
+            {
+              key: "type",
+              label: t("fields.projectType"),
+              value: detailCardRefName(detail.project_type),
+            },
+            {
+              key: "status",
+              label: t("fields.projectStatus"),
+              value: detailCardRefName(detail.project_status, ["name", "label", "title"]),
+            },
+            {
+              key: "dates",
+              label: t("fields.startDate"),
+              value: detailCardText(detail.start_date),
+            },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

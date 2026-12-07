@@ -738,11 +738,16 @@ html[data-font-size] .text-\[12px\],
   order: 1 !important;
 }
 
-/* Flush single-line value text under the label (forms have no inset mismatch).
- * Bordered description textareas keep their own padding via .detail-textarea-box. */
-.dash-appearance-scope[data-form-label="top"] .detail-field .detail-value-surface:not(textarea):not(.detail-textarea-box) {
+/* Flush single-line *display* value text under the label (forms have no inset mismatch).
+ * Bordered inline editors + description textareas keep their own padding. */
+.dash-appearance-scope[data-form-label="top"] .detail-field .detail-value-surface:not(textarea):not(.detail-textarea-box):not(.detail-inline-editor) {
   padding-left: 0;
   padding-right: 0;
+}
+
+/* Inline edit inputs always keep breathing room inside the border. */
+.dash-appearance-scope .detail-field .detail-inline-editor {
+  padding: 0.5rem 0.75rem !important;
 }
 
 /* Description / notes boxes always keep inner padding (view + edit). */

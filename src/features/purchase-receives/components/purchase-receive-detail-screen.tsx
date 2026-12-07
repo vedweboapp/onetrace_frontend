@@ -8,16 +8,27 @@ import { fetchPurchaseReceive, updatePurchaseReceiveAttachments } from "@/featur
 import { PURCHASE_RECEIVE_PATHS } from "@/features/purchase-receives/api/purchase-receive.paths";
 import { PurchaseReceiveDetailBody } from "@/features/purchase-receives/components/purchase-receive-detail-body";
 import type { PurchaseReceiveDetail } from "@/features/purchase-receives/types/purchase-receive.types";
-import { normalizePurchaseReceiveStatus } from "@/features/purchase-receives/utils/purchase-receive-nested-fields.util";
+import {
+  nestedId,
+  normalizePurchaseReceiveStatus,
+  purchaseReceivePoLabel,
+  purchaseReceiveVendorLabel,
+} from "@/features/purchase-receives/utils/purchase-receive-nested-fields.util";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 import { PurchaseReceiveAttachmentsTab } from "@/features/purchase-receives/components/purchase-receive-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { CustomizableAppTabs } from "@/shared/ui";
+import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 
 type Props = {
   purchaseReceiveId: number;
@@ -29,6 +40,15 @@ export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tCommon = useTranslations("Dashboard.common");
   const tabsStorageKey = useTabOrderStorageKey("purchaseReceiveDetail");
+  const dateFmt = React.useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      }),
+    [],
+  );
 
   const [activeTab, setActiveTab] = React.useState<"overview" | "lineItems" | "attachments" | "notes" | "timeline">("overview");
   const [vendorNames, setVendorNames] = React.useState<Record<number, string>>({});
@@ -95,6 +115,47 @@ export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
           ]}
         />
       )}
+      summary={(detail) => {
+        const vendorId = nestedId(detail.vendor);
+        return (
+          <DetailBusinessCard
+            avatar={
+              <DetailBusinessCardAvatar label={detail.purchase_receive_number || "Receive"} />
+            }
+            title={detail.purchase_receive_number}
+            fields={[
+              {
+                key: "number",
+                label: t("fields.purchaseReceiveNumber"),
+                value: detailCardText(detail.purchase_receive_number),
+              },
+              {
+                key: "vendor",
+                label: t("fields.vendor"),
+                value: purchaseReceiveVendorLabel(
+                  detail.vendor,
+                  vendorId != null ? vendorNames[vendorId] : undefined,
+                ),
+              },
+              {
+                key: "po",
+                label: t("fields.purchaseOrder"),
+                value: purchaseReceivePoLabel(detail),
+              },
+              {
+                key: "receiveDate",
+                label: t("fields.receiveDate"),
+                value: formatFlexibleApiDate(detail.receive_date, dateFmt) || "—",
+              },
+              {
+                key: "status",
+                label: t("fields.status"),
+                value: statusLabel(detail.status),
+              },
+            ]}
+          />
+        );
+      }}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

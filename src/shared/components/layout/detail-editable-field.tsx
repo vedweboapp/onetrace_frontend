@@ -43,9 +43,11 @@ export const detailValueSurfaceClassName = cn(
   "dark:text-slate-300",
 );
 
+/** Bordered inline edit control — keeps inset padding even when top-label CSS flushes display values. */
 export const detailInlineEditorClassName = cn(
   detailValueSurfaceClassName,
-  "box-border w-full min-w-0 border border-slate-200/90 bg-white outline-none transition",
+  "detail-inline-editor box-border w-full min-w-0 border border-slate-200/90 bg-white outline-none transition",
+  "px-3 py-2",
   "focus-visible:border-slate-300 focus-visible:ring-2 focus-visible:ring-slate-900/10",
   "dark:border-slate-700 dark:bg-slate-900/80",
 );
@@ -485,7 +487,7 @@ export function DetailEditableField({
                   aria-invalid={Boolean(error)}
                   className={cn(
                     detailInlineEditorClassName,
-                    "block resize-none break-words px-3 py-2.5 leading-relaxed [overflow-wrap:anywhere]",
+                    "block resize-none break-words leading-relaxed [overflow-wrap:anywhere]",
                     error && "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20",
                   )}
                   onChange={(e) => {
