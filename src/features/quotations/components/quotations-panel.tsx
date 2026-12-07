@@ -257,7 +257,7 @@ export function QuotationsPanel() {
       try {
         const [contactsRes, tagsRes, roleUsers, sitesRes] = await Promise.all([
           fetchContactsPage(1, 20, { is_active: true, dropdown: true }),
-          fetchTagsPage(1, 20, { is_active: true, dropdown: true }),
+          fetchTagsPage(1, 20, { is_active: true, dropdown: true, customer_tags: true }),
           fetchUsersForAppRoles(["technician", "manager", "sales"]),
           fetchSitesPage(1, 20, { dropdown: true }),
         ]);

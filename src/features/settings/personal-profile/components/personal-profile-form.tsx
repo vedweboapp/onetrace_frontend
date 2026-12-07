@@ -20,9 +20,11 @@ import { buildAddressSearchContext } from "@/shared/utils/address-place-form.uti
 import { cn } from "@/core/utils/http.util";
 import {
     Calendar,
+    Landmark,
     Mail,
     MapPin,
     Plus,
+    ShieldAlert,
     Trash2,
 } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
@@ -34,6 +36,11 @@ import { useAuthStore } from "@/features/auth/store/auth.store";
 import { toastSuccess } from "@/shared/feedback/app-toast";
 import { reportFormSubmitApiError } from "@/shared/form/report-form-api-error.util";
 import { useTranslations } from "next-intl";
+import {
+    emptyUserEmergencyContactFormRow,
+    mapUserEmergencyContactApiToFormRow,
+    mapUserEmergencyContactsFormToPayload,
+} from "@/features/users/utils/user-emergency-contact.util";
 
 const normalizeCountryIso = (rawCountry: string) => {
     const normalized = (rawCountry ?? "").trim();
@@ -136,6 +143,9 @@ const PersonalProfileForm = forwardRef<
             gender: "male",
             // role: "Senior Driver",
             joiningDate: "",
+            bank_account_name: "",
+            bank_sort_code: "",
+            bank_account_number: "",
             emails: [{ email: "", is_primary: true }],
             phones: [{ phone: "", is_primary: true }],
             addresses: [
@@ -149,6 +159,7 @@ const PersonalProfileForm = forwardRef<
                     is_primary: true,
                 },
             ],
+            emergency_contacts: [emptyUserEmergencyContactFormRow()],
         },
     });
 
@@ -187,6 +198,9 @@ const PersonalProfileForm = forwardRef<
                 joiningDate: initialData.created_at?.split("T")[0] || "",
                 // role: "Senior Driver",
                 date_of_birth: initialData?.user_detail?.date_of_birth,
+                bank_account_name: initialData?.user_detail?.bank_account_name ?? "",
+                bank_sort_code: initialData?.user_detail?.bank_sort_code ?? "",
+                bank_account_number: initialData?.user_detail?.bank_account_number ?? "",
                 addresses: initialData?.addresses?.length
                     ? initialData.addresses.map((address: any) => {
                           const rawCountry = (address?.country_iso ?? address?.country ?? "").trim();
@@ -216,6 +230,12 @@ const PersonalProfileForm = forwardRef<
                               is_primary: true,
                           },
                       ],
+                emergency_contacts: Array.isArray(initialData?.emergency_contacts) &&
+                initialData.emergency_contacts.length > 0
+                    ? initialData.emergency_contacts.map((contact: any) =>
+                          mapUserEmergencyContactApiToFormRow(contact),
+                      )
+                    : [emptyUserEmergencyContactFormRow()],
             });
         }
     }, [initialData, reset]);
@@ -247,6 +267,15 @@ const PersonalProfileForm = forwardRef<
         name: "addresses",
     });
 
+    const {
+        fields: emergencyContactFields,
+        append: appendEmergencyContact,
+        remove: removeEmergencyContact,
+    } = useFieldArray({
+        control,
+        name: "emergency_contacts",
+    });
+
     // Helper function to convert image to base64
     const imageToBase64 = async (file: File | Blob): Promise<string> => {
         return new Promise((resolve, reject) => {
@@ -271,7 +300,21 @@ const PersonalProfileForm = forwardRef<
                     last_name: data.lastName,
                     date_of_birth: data.date_of_birth,
                     gender: data.gender.charAt(0).toUpperCase() + data.gender.slice(1),
+                    bank_account_name: data.bank_account_name?.trim() || null,
+                    bank_sort_code: data.bank_sort_code?.trim() || null,
+                    bank_account_number: data.bank_account_number?.trim() || null,
                 },
+                emergency_contacts: mapUserEmergencyContactsFormToPayload(
+                    (data.emergency_contacts ?? []).map((row) => ({
+                        ...(typeof row.id === "number" && row.id > 0 ? { id: row.id } : {}),
+                        emergency_contact_name: row.emergency_contact_name ?? "",
+                        emergency_contact_relationship: row.emergency_contact_relationship ?? "",
+                        emergency_contact_work_phone: row.emergency_contact_work_phone ?? "",
+                        emergency_contact_mobile_phone: row.emergency_contact_mobile_phone ?? "",
+                        emergency_contact_alt_phone: row.emergency_contact_alt_phone ?? "",
+                        emergency_contact_address: row.emergency_contact_address ?? "",
+                    })),
+                ),
 
                 // Primary email (first marked as primary or first email)
                 // email:
@@ -364,6 +407,10 @@ const PersonalProfileForm = forwardRef<
     const watchedEmails = useWatch({ control, name: "emails" });
     const watchedPhones = useWatch({ control, name: "phones" });
     const watchedAddresses = useWatch({ control, name: "addresses" });
+    const watchedBankAccountName = useWatch({ control, name: "bank_account_name" });
+    const watchedBankSortCode = useWatch({ control, name: "bank_sort_code" });
+    const watchedBankAccountNumber = useWatch({ control, name: "bank_account_number" });
+    const watchedEmergencyContacts = useWatch({ control, name: "emergency_contacts" });
     const phoneCountry = usePhoneCountryFromAddresses(control);
 
     const hasContactEmails = (watchedEmails ?? []).some(
@@ -372,8 +419,24 @@ const PersonalProfileForm = forwardRef<
     const hasContactPhones = (watchedPhones ?? []).some(
         (row) => typeof row?.phone === "string" && row.phone.trim().length > 0,
     );
+    const hasBankDetails = Boolean(
+        watchedBankAccountName?.trim() ||
+            watchedBankSortCode?.trim() ||
+            watchedBankAccountNumber?.trim(),
+    );
+    const hasEmergencyContacts = (watchedEmergencyContacts ?? []).some(
+        (row) =>
+            Boolean(row?.emergency_contact_name?.trim()) ||
+            Boolean(row?.emergency_contact_relationship?.trim()) ||
+            Boolean(row?.emergency_contact_work_phone?.trim()) ||
+            Boolean(row?.emergency_contact_mobile_phone?.trim()) ||
+            Boolean(row?.emergency_contact_alt_phone?.trim()) ||
+            Boolean(row?.emergency_contact_address?.trim()),
+    );
     // View: hide when empty. Edit: always show so users can add email/phone.
     const showContactDetails = isEditing || hasContactEmails || hasContactPhones;
+    const showBankDetails = isEditing || hasBankDetails;
+    const showEmergencyContacts = isEditing || hasEmergencyContacts;
 
     // Ensure editable blank rows exist when entering edit with no contacts.
     useEffect(() => {
@@ -384,7 +447,18 @@ const PersonalProfileForm = forwardRef<
         if (phoneFields.length === 0) {
             appendPhone({ phone: "", is_primary: true });
         }
-    }, [isEditing, emailFields.length, phoneFields.length, appendEmail, appendPhone]);
+        if (emergencyContactFields.length === 0) {
+            appendEmergencyContact(emptyUserEmergencyContactFormRow());
+        }
+    }, [
+        isEditing,
+        emailFields.length,
+        phoneFields.length,
+        emergencyContactFields.length,
+        appendEmail,
+        appendPhone,
+        appendEmergencyContact,
+    ]);
 
     useImperativeHandle(ref, () => ({
         submit: () => handleSubmit(handleActualSubmit)(),
@@ -489,6 +563,142 @@ const PersonalProfileForm = forwardRef<
                     />
                 </FormFieldRow>
             </FormSectionCard>
+
+            {showBankDetails ? (
+            <FormSectionCard title={t("BankDetails")} icon={<Landmark size={20} />}>
+                <FormFieldRow cols="2">
+                    <Input
+                        label={t("BankAccountName")}
+                        register={register("bank_account_name", {
+                            onChange: () => clearErrors("bank_account_name"),
+                        })}
+                        errors={errors.bank_account_name}
+                        readOnly={!isEditing}
+                    />
+                    <Input
+                        label={t("BankSortCode")}
+                        register={register("bank_sort_code", {
+                            onChange: () => clearErrors("bank_sort_code"),
+                        })}
+                        errors={errors.bank_sort_code}
+                        readOnly={!isEditing}
+                        placeholder={t("placeholders.bankSortCode")}
+                    />
+                    <Input
+                        label={t("BankAccountNumber")}
+                        register={register("bank_account_number", {
+                            onChange: () => clearErrors("bank_account_number"),
+                        })}
+                        errors={errors.bank_account_number}
+                        readOnly={!isEditing}
+                        placeholder={t("placeholders.bankAccountNumber")}
+                    />
+                </FormFieldRow>
+            </FormSectionCard>
+            ) : null}
+
+            {showEmergencyContacts ? (
+            <FormSectionCard title={t("EmergencyContacts")} icon={<ShieldAlert size={20} />}>
+                <div className="space-y-4">
+                    {emergencyContactFields.map((contactField, index) => (
+                        <div
+                            key={contactField.id}
+                            className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
+                        >
+                            <div className="flex items-center justify-between gap-3">
+                                <h3 className="text-[length:var(--dash-body-size,0.875rem)] font-semibold text-slate-900 dark:text-slate-100">
+                                    {t("EmergencyContactN", { n: index + 1 })}
+                                </h3>
+                                {isEditing && emergencyContactFields.length > 1 ? (
+                                    <AppButton
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="gap-1.5 text-slate-500 hover:text-red-600"
+                                        onClick={() => removeEmergencyContact(index)}
+                                    >
+                                        <Trash2 size={14} /> {t("RemoveEmergencyContact")}
+                                    </AppButton>
+                                ) : null}
+                            </div>
+                            <FormFieldRow cols="2">
+                                <Input
+                                    label={t("EmergencyContactName")}
+                                    register={register(
+                                        `emergency_contacts.${index}.emergency_contact_name` as const,
+                                    )}
+                                    readOnly={!isEditing}
+                                />
+                                <Input
+                                    label={t("EmergencyContactRelationship")}
+                                    register={register(
+                                        `emergency_contacts.${index}.emergency_contact_relationship` as const,
+                                    )}
+                                    readOnly={!isEditing}
+                                />
+                                <FieldGroup
+                                    label={t("EmergencyContactMobilePhone")}
+                                    htmlFor={`profile-emergency-mobile-${index}`}
+                                >
+                                    <SurfacePhoneField
+                                        control={control}
+                                        name={`emergency_contacts.${index}.emergency_contact_mobile_phone` as const}
+                                        id={`profile-emergency-mobile-${index}`}
+                                        label=""
+                                        disabled={!isEditing}
+                                        countryIso={phoneCountry}
+                                    />
+                                </FieldGroup>
+                                <FieldGroup
+                                    label={t("EmergencyContactWorkPhone")}
+                                    htmlFor={`profile-emergency-work-${index}`}
+                                >
+                                    <SurfacePhoneField
+                                        control={control}
+                                        name={`emergency_contacts.${index}.emergency_contact_work_phone` as const}
+                                        id={`profile-emergency-work-${index}`}
+                                        label=""
+                                        disabled={!isEditing}
+                                        countryIso={phoneCountry}
+                                    />
+                                </FieldGroup>
+                                <FieldGroup
+                                    label={t("EmergencyContactAltPhone")}
+                                    htmlFor={`profile-emergency-alt-${index}`}
+                                >
+                                    <SurfacePhoneField
+                                        control={control}
+                                        name={`emergency_contacts.${index}.emergency_contact_alt_phone` as const}
+                                        id={`profile-emergency-alt-${index}`}
+                                        label=""
+                                        disabled={!isEditing}
+                                        countryIso={phoneCountry}
+                                    />
+                                </FieldGroup>
+                                <Input
+                                    label={t("EmergencyContactAddress")}
+                                    register={register(
+                                        `emergency_contacts.${index}.emergency_contact_address` as const,
+                                    )}
+                                    readOnly={!isEditing}
+                                />
+                            </FormFieldRow>
+                        </div>
+                    ))}
+                    {isEditing ? (
+                        <AppButton
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => appendEmergencyContact(emptyUserEmergencyContactFormRow())}
+                            className="gap-2"
+                        >
+                            <Plus size={14} /> {t("AddEmergencyContact")}
+                        </AppButton>
+                    ) : null}
+                </div>
+            </FormSectionCard>
+            ) : null}
 
             {/* Contact Details — hide empty shell in view mode when no emails/phones */}
             {showContactDetails ? (

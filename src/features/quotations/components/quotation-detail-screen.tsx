@@ -397,7 +397,7 @@ export function QuotationDetailScreen({ quotationId }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const { items: tags } = await fetchTagsPage(1, 20, { is_active: true, dropdown: true });
+        const { items: tags } = await fetchTagsPage(1, 20, { is_active: true, dropdown: true, customer_tags: true });
         if (!cancelled) {
           const mapped: Record<number, string> = {};
           for (const row of tags) {

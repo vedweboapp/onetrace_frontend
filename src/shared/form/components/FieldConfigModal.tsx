@@ -1351,7 +1351,7 @@ export default function FieldConfigModal({
             {options.length === 0 ? (
               <p className="text-xs text-gray-500 mt-1">
                 {isComposite
-                  ? "Select composite items above to choose a default"
+                  ? "Select prebuilds above to choose a default"
                   : "Add options above to choose a default"}
               </p>
             ) : null}
@@ -1378,7 +1378,7 @@ export default function FieldConfigModal({
             {options.length === 0 ? (
               <p className="text-sm text-gray-500">
                 {isComposite
-                  ? "Select composite items above to choose defaults"
+                  ? "Select prebuilds above to choose defaults"
                   : "Add options above to choose defaults"}
               </p>
             ) : (
@@ -1427,10 +1427,10 @@ export default function FieldConfigModal({
                     </div>
                     <div>
                       <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 block">
-                        Is Composite
+                        Is Prebuild
                       </span>
                       <span className="text-xs text-gray-500 dark:text-gray-400">
-                        Link items from catalog to this picklist
+                        Link prebuilds from catalogue to this picklist
                       </span>
                     </div>
                   </div>
@@ -1461,7 +1461,7 @@ export default function FieldConfigModal({
                         type="text"
                         value={itemSearch}
                         onChange={(e) => setItemSearch(e.target.value)}
-                        placeholder="Search items by name..."
+                        placeholder="Search prebuilds by name..."
                         className="w-full rounded-md border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-8 pr-3 py-1.5 text-sm text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
@@ -1494,11 +1494,11 @@ export default function FieldConfigModal({
                     <div className="max-h-48 overflow-y-auto rounded-md border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 divide-y divide-gray-100 dark:divide-slate-700/60 shadow-inner">
                       {itemsLoading ? (
                         <div className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                          Loading items from catalog...
+                          Loading prebuilds from catalogue...
                         </div>
                       ) : filteredPool.length === 0 ? (
                         <div className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                          {itemsPool.length === 0 ? "No items available" : "No items match your search"}
+                          {itemsPool.length === 0 ? "No prebuilds available" : "No prebuilds match your search"}
                         </div>
                       ) : (
                         filteredPool.map((item) => {

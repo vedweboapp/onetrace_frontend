@@ -5,7 +5,9 @@ import { useTranslations } from "next-intl";
 import { z } from "zod";
 import { cn } from "@/core/utils/http.util";
 import { createTag, updateTag } from "@/features/tags/api/tag.api";
-import type { Tag } from "@/features/tags/types/tag.types";
+import type { Tag, TagType } from "@/features/tags/types/tag.types";
+import { TAG_TYPES } from "@/features/tags/types/tag.types";
+import { normalizeTagType, tagTypeOf } from "@/features/tags/utils/tag-type.util";
 import { reportLocalFormSubmitApiError, zHexColour6, zTrimmedNonEmpty } from "@/shared/form";
 import { DuplicateEntryFieldError } from "@/shared/form/components/duplicate-entry-field-error";
 import { useDuplicateEntryConflict } from "@/shared/form/hooks/use-duplicate-entry-conflict";
@@ -13,7 +15,13 @@ import { settingsRecordHref } from "@/shared/form/settings-record-query";
 import { routes } from "@/shared/config/routes";
 import { sanitizeTitleInput } from "@/shared/form/field-input.util";
 import { toastSuccess } from "@/shared/feedback/app-toast";
-import { AppButton, AppModal, FieldGroup, surfaceInputClassName } from "@/shared/ui";
+import {
+  AppButton,
+  AppModal,
+  CheckmarkSelect,
+  FieldGroup,
+  surfaceInputClassName,
+} from "@/shared/ui";
 
 const DEFAULT_BG = "#DBEAFE";
 const DEFAULT_TEXT = "#1E40AF";
@@ -49,10 +57,21 @@ export type TagFormModalProps = {
   onClose: () => void;
   /** When set, modal opens in edit mode. Omit for create. */
   editing?: Tag | null;
+  /** Prefill / lock create type (e.g. quotations → customer_tags). */
+  defaultType?: TagType;
+  /** When true, type select is hidden and `defaultType` is forced on create. */
+  lockType?: boolean;
   onSaved?: (row: Tag) => void;
 };
 
-export function TagFormModal({ open, onClose, editing = null, onSaved }: TagFormModalProps) {
+export function TagFormModal({
+  open,
+  onClose,
+  editing = null,
+  defaultType = "customer_tags",
+  lockType = false,
+  onSaved,
+}: TagFormModalProps) {
   const t = useTranslations("Dashboard.tags");
   const isEdit = editing != null;
   const duplicate = useDuplicateEntryConflict({
@@ -60,46 +79,62 @@ export function TagFormModal({ open, onClose, editing = null, onSaved }: TagForm
   });
 
   const [tagName, setTagName] = React.useState("");
+  const [tagType, setTagType] = React.useState<TagType>(defaultType);
   const [bgColour, setBgColour] = React.useState(DEFAULT_BG);
   const [textColour, setTextColour] = React.useState(DEFAULT_TEXT);
   const [saving, setSaving] = React.useState(false);
   const [errors, setErrors] = React.useState<{
     tag_name?: string;
+    type?: string;
     bg_colour?: string;
     text_colour?: string;
   }>({});
+
+  const typeOptions = React.useMemo(
+    () =>
+      TAG_TYPES.map((value) => ({
+        value,
+        label: t(`typeOptions.${value}`),
+      })),
+    [t],
+  );
 
   React.useEffect(() => {
     if (!open) return;
     if (editing) {
       setTagName(tagLabel(editing));
+      setTagType(tagTypeOf(editing, defaultType));
       setBgColour(bgHex(editing));
       setTextColour(textHex(editing));
     } else {
       setTagName("");
+      setTagType(normalizeTagType(defaultType));
       setBgColour(DEFAULT_BG);
       setTextColour(DEFAULT_TEXT);
     }
     setErrors({});
     duplicate.clear();
-  }, [open, editing]);
+  }, [open, editing, defaultType]);
 
   async function submitForm() {
     const formSchema = z.object({
       tag_name: zTrimmedNonEmpty(t("validationName")),
+      type: z.enum(TAG_TYPES, { message: t("validationType") }),
       bg_colour: zHexColour6(t("validationHex")),
       text_colour: zHexColour6(t("validationHex")),
     });
     const parsed = formSchema.safeParse({
       tag_name: tagName,
+      type: tagType,
       bg_colour: bgColour,
       text_colour: textColour,
     });
     if (!parsed.success) {
-      const nextErrors: { tag_name?: string; bg_colour?: string; text_colour?: string } = {};
+      const nextErrors: { tag_name?: string; type?: string; bg_colour?: string; text_colour?: string } = {};
       for (const issue of parsed.error.issues) {
         const field = String(issue.path[0] ?? "");
         if (field === "tag_name") nextErrors.tag_name = String(issue.message);
+        if (field === "type") nextErrors.type = String(issue.message);
         if (field === "bg_colour") nextErrors.bg_colour = String(issue.message);
         if (field === "text_colour") nextErrors.text_colour = String(issue.message);
       }
@@ -109,12 +144,12 @@ export function TagFormModal({ open, onClose, editing = null, onSaved }: TagForm
 
     setErrors({});
     duplicate.clear();
-    const { tag_name: name, bg_colour: bg, text_colour: fg } = parsed.data;
+    const { tag_name: name, type, bg_colour: bg, text_colour: fg } = parsed.data;
     setSaving(true);
     try {
       const saved = isEdit
-        ? await updateTag(editing.id, { name, bg_colour: bg, text_colour: fg })
-        : await createTag({ name, bg_colour: bg, text_colour: fg });
+        ? await updateTag(editing.id, { name, type, bg_colour: bg, text_colour: fg })
+        : await createTag({ name, type, bg_colour: bg, text_colour: fg });
       toastSuccess(isEdit ? t("saved") : t("created"));
       onSaved?.(saved);
       onClose();
@@ -127,6 +162,7 @@ export function TagFormModal({ open, onClose, editing = null, onSaved }: TagForm
         {
           fieldMap: {
             name: "tag_name",
+            type: "type",
             bg_color: "bg_colour",
             text_color: "text_colour",
           },
@@ -157,6 +193,33 @@ export function TagFormModal({ open, onClose, editing = null, onSaved }: TagForm
       }
     >
       <div className="flex flex-col gap-4">
+        {!lockType ? (
+          <FieldGroup
+            label={
+              <span>
+                {t("modal.type")} <span className="text-red-500">*</span>
+              </span>
+            }
+            htmlFor="tag-quick-type"
+          >
+            <CheckmarkSelect
+              id="tag-quick-type"
+              listLabel={t("modal.type")}
+              options={typeOptions}
+              value={tagType}
+              emptyLabel={t("placeholders.type")}
+              disabled={saving}
+              invalid={!!errors.type}
+              onChange={(value) => {
+                setTagType(normalizeTagType(value, defaultType));
+                if (errors.type) setErrors((prev) => ({ ...prev, type: undefined }));
+              }}
+            />
+            {errors.type ? (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.type}</p>
+            ) : null}
+          </FieldGroup>
+        ) : null}
         <FieldGroup
           label={
             <span>

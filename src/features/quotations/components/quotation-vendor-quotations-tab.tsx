@@ -369,7 +369,7 @@ function extractVendorRfqItems(
   rawPins.forEach((pin: any) => {
     const compId: number | null = pin.composite_item_id != null ? Number(pin.composite_item_id) : null;
     const itemId: number | null = pin.item_id != null ? Number(pin.item_id) : (pin.item?.id != null ? Number(pin.item.id) : null);
-    const name: string = pin.item?.name ?? pin.name ?? pin.item_name ?? (itemId ? `Item #${itemId}` : compId ? `Composite Item #${compId}` : "Item");
+    const name: string = pin.item?.name ?? pin.name ?? pin.item_name ?? (itemId ? `Item #${itemId}` : compId ? `Prebuild #${compId}` : "Item");
     const key: string = itemId != null ? `item_${itemId}` : compId != null ? `cmp_${compId}` : `name_${name.toLowerCase().trim().replace(/\s+/g, "_")}`;
     const qty = Number(pin.quantity ?? 1);
     const groupName: string | null = pin.group_name ?? null;
@@ -768,7 +768,7 @@ export function QuotationVendorQuotationsTab({ quotationId, quoteName, detail, o
     const url = token ? `${window.location.origin}${routes.public.vendorQuotationToken(token)}` : `${window.location.origin}${routes.public.vendorQuotation}`;
     void navigator.clipboard.writeText(url);
     setCopied(String(vid));
-    toastSuccess("Vendor portal link copied to clipboard");
+    toastSuccess("Supplier portal link copied to clipboard");
     setTimeout(() => setCopied(null), 2000);
   }, []);
 
@@ -1121,7 +1121,7 @@ export function QuotationVendorQuotationsTab({ quotationId, quoteName, detail, o
                                     isApproved
                                       ? "This item has already been approved"
                                       : !isSubmitted
-                                        ? "Vendor quotation must be submitted to approve"
+                                        ? "Supplier quotation must be submitted to approve"
                                         : !hasValidPrice
                                           ? "No valid unit price provided by vendor"
                                           : `Approve ${row.name}`

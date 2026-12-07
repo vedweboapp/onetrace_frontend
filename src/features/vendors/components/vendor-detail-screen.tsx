@@ -20,6 +20,7 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
   EntityDetailTabLoadingState,
+  EntityHistoryTab,
 } from "@/shared/components/entity";
 import {
   DetailBusinessCard,
@@ -58,6 +59,7 @@ export function VendorDetailScreen({ vendorId }: Props) {
       { id: "items", label: t("detail.tabs.items") },
       { id: "attachments", label: t("detail.tabs.attachments") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "history", label: tCommon("historyTab.title") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [t, tAudit, tCommon],
@@ -212,6 +214,11 @@ export function VendorDetailScreen({ vendorId }: Props) {
             <VendorAttachmentsTab detail={detail} onSaved={retry} />
           ) : detail && activeTab === "notes" ? (
             <EntityNotesTab detailPath={VENDOR_PATHS.detail(detail.id)} />
+          ) : detail && activeTab === "history" ? (
+            <EntityHistoryTab
+              scope={{ kind: "vendor", id: detail.id }}
+              categories={["purchaseOrders", "purchaseReceives"]}
+            />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.vendor}

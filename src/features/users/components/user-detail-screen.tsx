@@ -10,6 +10,7 @@ import { fetchRoles, fetchUserProfile, updateUserAttachments, updateUserProfile 
 import { USER_PATHS } from "@/features/users/api/user.paths";
 import type { UserProfile } from "@/features/users/types/user.types";
 import { resolveUserAddresses } from "@/features/users/utils/user-form-map";
+import { resolveUserEmergencyContacts } from "@/features/users/utils/user-emergency-contact.util";
 import { normalizeUserAvailabilityFromApi } from "@/features/users/utils/user-availability.util";
 import {
   loadUserProfileSelectOptions,
@@ -249,6 +250,10 @@ export function UserDetailScreen({ userId }: { userId: number }) {
   const basePay = detail ? resolveBasePay(detail) : "";
   const basePayType = detail ? resolveBasePayType(detail) : "fixed_amount";
   const availableDays = detail ? resolveUserAvailability(detail) : [];
+  const emergencyContacts = detail ? resolveUserEmergencyContacts(detail) : [];
+  const bankAccountName = detail?.user_detail.bank_account_name?.trim() ?? "";
+  const bankSortCode = detail?.user_detail.bank_sort_code?.trim() ?? "";
+  const bankAccountNumber = detail?.user_detail.bank_account_number?.trim() ?? "";
 
   return (
     <div className="min-h-0 w-full pb-8 sm:pb-10">
@@ -487,6 +492,89 @@ export function UserDetailScreen({ userId }: { userId: number }) {
                         : t("fields.basePayTypeFixed")}
                     </DetailEditableField>
                   </DetailMetricsGrid>
+                </DetailPanelCard>
+
+                <DetailPanelCard title={t("fields.bankDetails")} variant="flat">
+                  <DetailMetricsGrid>
+                    <DetailEditableField
+                      label={t("fields.bankAccountName")}
+                      value={bankAccountName}
+                      editAriaLabel={tActions("edit")}
+                      empty="—"
+                      onSave={(next) =>
+                        patchField({
+                          user_detail: { bank_account_name: next.trim() || null },
+                        })
+                      }
+                    >
+                      {bankAccountName || "—"}
+                    </DetailEditableField>
+                    <DetailEditableField
+                      label={t("fields.bankSortCode")}
+                      value={bankSortCode}
+                      editAriaLabel={tActions("edit")}
+                      empty="—"
+                      onSave={(next) =>
+                        patchField({
+                          user_detail: { bank_sort_code: next.trim() || null },
+                        })
+                      }
+                    >
+                      {bankSortCode || "—"}
+                    </DetailEditableField>
+                    <DetailEditableField
+                      label={t("fields.bankAccountNumber")}
+                      value={bankAccountNumber}
+                      editAriaLabel={tActions("edit")}
+                      empty="—"
+                      onSave={(next) =>
+                        patchField({
+                          user_detail: { bank_account_number: next.trim() || null },
+                        })
+                      }
+                    >
+                      {bankAccountNumber || "—"}
+                    </DetailEditableField>
+                  </DetailMetricsGrid>
+                </DetailPanelCard>
+
+                <DetailPanelCard title={t("fields.emergencyContacts")} variant="flat">
+                  {emergencyContacts.length === 0 ? (
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                      {t("detail.emergencyContactsUnavailable")}
+                    </p>
+                  ) : (
+                    <div className="space-y-4">
+                      {emergencyContacts.map((contact, index) => (
+                        <div
+                          key={contact.id ?? `${contact.emergency_contact_name}-${index}`}
+                          className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
+                        >
+                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                            {contact.emergency_contact_name?.trim() ||
+                              t("emergencyContacts.rowLabel", { number: index + 1 })}
+                          </p>
+                          <DetailMetricsGrid>
+                            <DetailMetricCard label={t("fields.emergencyContactRelationship")}>
+                              {contact.emergency_contact_relationship?.trim() || "—"}
+                            </DetailMetricCard>
+                            <DetailMetricCard label={t("fields.emergencyContactMobilePhone")}>
+                              {contact.emergency_contact_mobile_phone?.trim() || "—"}
+                            </DetailMetricCard>
+                            <DetailMetricCard label={t("fields.emergencyContactWorkPhone")}>
+                              {contact.emergency_contact_work_phone?.trim() || "—"}
+                            </DetailMetricCard>
+                            <DetailMetricCard label={t("fields.emergencyContactAltPhone")}>
+                              {contact.emergency_contact_alt_phone?.trim() || "—"}
+                            </DetailMetricCard>
+                            <DetailMetricCard label={t("fields.emergencyContactAddress")}>
+                              {contact.emergency_contact_address?.trim() || "—"}
+                            </DetailMetricCard>
+                          </DetailMetricsGrid>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </DetailPanelCard>
 
                 {availableDays.length > 0 ? (

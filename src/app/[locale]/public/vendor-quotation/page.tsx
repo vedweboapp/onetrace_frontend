@@ -5,7 +5,7 @@ import { VendorQuotationDetails } from "@/features/public/vendor-quotation/compo
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Vendor Quotation Review | OneTrace",
+  title: "Supplier Quotation Review | OneTrace",
   description: "Review, edit, and submit vendor quotation line items, prices, and expected delivery schedules.",
 };
 

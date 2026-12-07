@@ -8,7 +8,14 @@ import {
   parseListApiPage,
 } from "@/shared/utils/list-dropdown-fetch.util";
 import { TAG_PATHS } from "./tag.paths";
-import type { Tag, TagCreatePayload, TagListResponse, TagUpdatePayload } from "../types/tag.types";
+import type {
+  Tag,
+  TagCreatePayload,
+  TagListResponse,
+  TagType,
+  TagUpdatePayload,
+} from "../types/tag.types";
+import { isTagType } from "../utils/tag-type.util";
 
 function assertEnvelopeSuccess(envelope: { success: boolean; message?: string }) {
   if (!envelope.success) {
@@ -21,11 +28,18 @@ export type TagListFilters = {
   search?: string;
   is_active?: boolean;
   dropdown?: boolean;
+  /** When true, list only customer tags. */
+  customer_tags?: boolean;
+  /** When true, list only project tags. */
+  project_tags?: boolean;
+  /** Optional exact type filter if the API supports `type=`. */
+  type?: TagType;
 };
 
 function toTagWritePayload(body: TagCreatePayload | TagUpdatePayload): Record<string, unknown> {
   const src = body as {
     name?: string;
+    type?: string;
     bg_colour?: string;
     text_colour?: string;
     bg_color?: string;
@@ -34,6 +48,7 @@ function toTagWritePayload(body: TagCreatePayload | TagUpdatePayload): Record<st
   };
   const out: Record<string, unknown> = {};
   if (typeof src.name === "string") out.name = src.name;
+  if (isTagType(src.type)) out.type = src.type;
   const bg = src.bg_color ?? src.bg_colour;
   const text = src.text_color ?? src.text_colour;
   if (typeof bg === "string") out.bg_color = bg;
@@ -51,6 +66,13 @@ export async function fetchTagsPage(
   const q = filters?.search?.trim();
   if (q) params.search = q;
   if (typeof filters?.is_active === "boolean") params.is_active = String(filters.is_active);
+  if (typeof filters?.customer_tags === "boolean") {
+    params.customer_tags = String(filters.customer_tags);
+  }
+  if (typeof filters?.project_tags === "boolean") {
+    params.project_tags = String(filters.project_tags);
+  }
+  if (isTagType(filters?.type)) params.type = filters.type;
   applyDropdownListParam(params, filters?.dropdown);
 
   return resolveDropdownListPages({

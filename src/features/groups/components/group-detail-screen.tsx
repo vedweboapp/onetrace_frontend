@@ -82,7 +82,7 @@ export function GroupDetailScreen({ groupId }: Props) {
             { label: detail.name },
           ]}
         />
-      )}
+      )} 
       labels={{
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),

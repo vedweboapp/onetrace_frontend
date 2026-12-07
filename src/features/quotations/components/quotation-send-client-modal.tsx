@@ -297,7 +297,7 @@ export function QuotationSendClientModal({
     <AppModal
       open={open}
       onClose={() => (!busy ? onClose() : undefined)}
-      title="Send Quotation to Client"
+      title="Send Quotation to Customer"
       size="4xl"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
@@ -331,7 +331,7 @@ export function QuotationSendClientModal({
               className="inline-flex items-center gap-1.5"
             >
               <Send className="size-3.5" />
-              <span>Send to Client</span>
+              <span>Send to Customer</span>
             </AppButton>
             <AppButton
               type="button"

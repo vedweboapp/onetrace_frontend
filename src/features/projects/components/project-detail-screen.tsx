@@ -40,6 +40,7 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
   EntityDetailTabLoadingState,
+  EntityHistoryTab,
 } from "@/shared/components/entity";
 import {
   DetailBusinessCard,
@@ -217,6 +218,7 @@ export function ProjectDetailScreen({ projectId }: Props) {
     }
     tabs.push({ id: "attachments", label: t("detail.tabs.attachments") });
     tabs.push({ id: "notes", label: tCommon("notesTab.title") });
+    tabs.push({ id: "history", label: tCommon("historyTab.title") });
     tabs.push({ id: "timeline", label: tAudit("tabTimeline") });
     return tabs;
   }, [hasQuotations, hasJobs, t, tAudit, tCommon]);
@@ -552,6 +554,11 @@ export function ProjectDetailScreen({ projectId }: Props) {
             <ProjectAttachmentsTab detail={detail} onSaved={retry} />
           ) : detail && activeTab === "notes" ? (
             <EntityNotesTab detailPath={PROJECT_PATHS.detail(detail.id)} />
+          ) : detail && activeTab === "history" ? (
+            <EntityHistoryTab
+              scope={{ kind: "project", id: detail.id }}
+              categories={["jobs", "quotations"]}
+            />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.project}

@@ -392,7 +392,7 @@ function TermsSection() {
 
       <div style={{ fontWeight: 600, marginTop: 10 }}>1. Definitions & Interpretation</div>
       <div style={{ color: "#4b5563" }}>
-        <span className="font-bold">"Red 5" </span> means Red 05 Ltd.  <span className="font-bold">"Client"</span> means the company or person to whom the accompanying
+        <span className="font-bold">"Red 5" </span> means Red 05 Ltd.  <span className="font-bold">"Customer"</span> means the company or person to whom the accompanying
         quotation is addressed. <span className="font-bold">"Works"</span> means the fire stopping services described in the quotation.
       </div>
 
@@ -596,7 +596,7 @@ function ClientSignatureSection({
             {showSignature ? (
               <img
                 src={signatureUrl!}
-                alt="Client signature"
+                alt="Customer signature"
                 style={{
                   maxWidth: "100%",
                   maxHeight: 88,
@@ -619,7 +619,7 @@ function ClientSignatureSection({
               fontWeight: 600,
             }}
           >
-            {clientName || "Client"}
+            {clientName || "Customer"}
           </div>
         </div>
 
