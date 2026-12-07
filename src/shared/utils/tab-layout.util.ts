@@ -5,7 +5,11 @@ export type TabLayoutChoice = {
 
 export type TabLayoutsMap = Record<string, TabLayoutChoice>;
 
-/** Merge saved order with current default ids (drop unknown, append new). */
+/**
+ * Merge saved order with current default ids (drop unknown).
+ * New tabs are inserted beside their default neighbors (not always appended),
+ * so defaults like Scope & pricing stay after Details even for older saved layouts.
+ */
 export function applyTabOrder(defaultIds: readonly string[], savedIds: readonly string[] | null | undefined): string[] {
   if (!savedIds?.length) return [...defaultIds];
   const allowed = new Set(defaultIds);
@@ -16,9 +20,19 @@ export function applyTabOrder(defaultIds: readonly string[], savedIds: readonly 
     seen.add(id);
     ordered.push(id);
   }
-  for (const id of defaultIds) {
+  for (let i = 0; i < defaultIds.length; i++) {
+    const id = defaultIds[i]!;
     if (seen.has(id)) continue;
-    ordered.push(id);
+    let insertAt = ordered.length;
+    for (let j = i - 1; j >= 0; j--) {
+      const prevIdx = ordered.indexOf(defaultIds[j]!);
+      if (prevIdx !== -1) {
+        insertAt = prevIdx + 1;
+        break;
+      }
+    }
+    ordered.splice(insertAt, 0, id);
+    seen.add(id);
   }
   return ordered;
 }

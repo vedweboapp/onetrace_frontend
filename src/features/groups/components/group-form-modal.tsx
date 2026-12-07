@@ -16,8 +16,8 @@ import {
   GROUP_ABBREVIATION_MAX_LENGTH,
   type GroupCompositeRowError,
 } from "@/features/groups/utils/group-composite-rows.util";
-import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
-import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
+import { fetchItemsPage } from "@/features/items/api/item.api";
+import type { Item } from "@/features/items/types/item.types";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { routes } from "@/shared/config/routes";
 import { buildEntityDetailHrefAfterSave } from "@/shared/utils/detail-from-list.util";
@@ -89,7 +89,7 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
   const [name, setName] = React.useState("");
   const [parent, setParent] = React.useState("");
   const [rows, setRows] = React.useState<CompositeRow[]>([{ id: nextRowId(), item: "", abbreviation: "" }]);
-  const [compositeOptions, setCompositeOptions] = React.useState<CompositeItem[]>([]);
+  const [compositeOptions, setCompositeOptions] = React.useState<Item[]>([]);
   const [groupOptions, setGroupOptions] = React.useState<CheckmarkSelectOption[]>([]);
   const [compositeLoadError, setCompositeLoadError] = React.useState<string | null>(null);
   const [parentLoadError, setParentLoadError] = React.useState<string | null>(null);
@@ -135,13 +135,13 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
     (async () => {
       setCompositeLoadError(null);
       setParentLoadError(null);
-      const [compositesResult, groupsResult] = await Promise.allSettled([
-        fetchCompositeItemsPage(1, 20, { dropdown: true }),
+      const [itemsResult, groupsResult] = await Promise.allSettled([
+        fetchItemsPage(1, 20, { isActive: true, dropdown: true }),
         fetchGroupsPage(1, 20, { dropdown: true }),
       ]);
       if (cancelled) return;
-      if (compositesResult.status === "fulfilled") {
-        setCompositeOptions(compositesResult.value.items);
+      if (itemsResult.status === "fulfilled") {
+        setCompositeOptions(itemsResult.value.items);
       } else {
         setCompositeLoadError(t("compositeLoadError"));
       }
@@ -261,8 +261,7 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
       isBusy={submitting}
       footer={
         <>
-          <AppButton type="button" 
-          variant="secondary" size="sm" disabled={submitting} onClick={handleCloseAttempt}>
+          <AppButton type="button" variant="secondary" size="sm" disabled={submitting} onClick={handleCloseAttempt}>
             {t("cancel")}
           </AppButton>
           <AppButton type="submit" form="group-form" variant="primary" size="sm" loading={submitting}>

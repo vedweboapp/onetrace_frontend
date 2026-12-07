@@ -30,6 +30,8 @@ export const API_ERROR_MESSAGE_KEYS: Record<string, string> = {
   "a user with this email already exists": "userEmailExists",
   "email already exists": "emailAlreadyExists",
   "this email already exists": "emailAlreadyExists",
+  "record with provided unique constraint already exists": "uniqueConstraintExists",
+  "a record with this unique value already exists": "uniqueConstraintExists",
   "project type already exists in your organization": "projectTypeExistsInOrganization",
   "installation type already exists in your organization": "installationTypeExistsInOrganization",
   "vendor type already exists in your organization": "vendorTypeExistsInOrganization",

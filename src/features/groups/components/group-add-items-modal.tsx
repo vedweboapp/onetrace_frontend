@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
-import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
+import { fetchItemsPage } from "@/features/items/api/item.api";
+import type { Item } from "@/features/items/types/item.types";
 import { updateGroup } from "@/features/groups/api/group.api";
 import type { GroupItemRef } from "@/features/groups/types/group.types";
 import {
@@ -49,7 +49,7 @@ export function GroupAddItemsModal({
   const [rows, setRows] = React.useState<CompositeRow[]>([
     { id: nextRowId(), item: "", abbreviation: "" },
   ]);
-  const [options, setOptions] = React.useState<CompositeItem[]>([]);
+  const [options, setOptions] = React.useState<Item[]>([]);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [rowErrors, setRowErrors] = React.useState<Record<string, GroupCompositeRowError>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -65,7 +65,8 @@ export function GroupAddItemsModal({
     (async () => {
       setLoadError(null);
       try {
-        const { items } = await fetchCompositeItemsPage(1, 20, { dropdown: true });
+        // Full catalogue: prebuilds + goods + labours/services.
+        const { items } = await fetchItemsPage(1, 20, { isActive: true, dropdown: true });
         if (!cancelled) setOptions(items);
       } catch {
         if (!cancelled) setLoadError(t("compositeLoadError"));
@@ -77,7 +78,11 @@ export function GroupAddItemsModal({
   }, [open, t]);
 
   const selectOptions = React.useMemo<CheckmarkSelectOption[]>(
-    () => options.map((opt) => ({ value: String(opt.id), label: opt.name })),
+    () =>
+      options.map((opt) => ({
+        value: String(opt.id),
+        label: opt.name,
+      })),
     [options],
   );
 
@@ -198,6 +203,9 @@ export function GroupAddItemsModal({
                     options={optionsForRow(row.id)}
                     emptyLabel={t("compositeItemPlaceholder")}
                     disabled={busy}
+                    portaled
+                    searchable
+                    className="w-full"
                   />
                   {err?.item ? <p className={fieldErrorTextClassName}>{err.item}</p> : null}
                 </div>
