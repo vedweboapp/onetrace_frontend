@@ -24,7 +24,6 @@ import {
 } from "@/shared/components/entity";
 import {
   DetailBusinessCard,
-  DetailBusinessCardAvatar,
 } from "@/shared/components/layout/detail-business-card";
 import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
@@ -100,33 +99,6 @@ export function ClientDetailScreen({ clientId, className }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
-      summary={(detail) => (
-        <DetailBusinessCard
-          avatar={<DetailBusinessCardAvatar label={detail.name} />}
-          title={detail.name}
-          badge={
-            <ActiveStatusBadge
-              active={detail.is_active}
-              label={detail.is_active ? t("status.active") : t("status.inactive")}
-            />
-          }
-          fields={[
-            { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
-            { key: "email", label: t("fields.email"), value: detailCardText(detail.email) },
-            { key: "phone", label: t("fields.phone"), value: detailCardText(detail.phone) },
-            {
-              key: "status",
-              label: t("table.status"),
-              value: detail.is_active ? t("status.active") : t("status.inactive"),
-            },
-            {
-              key: "id",
-              label: "ID",
-              value: `#${detail.id}`,
-            },
-          ]}
-        />
-      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}
@@ -171,7 +143,36 @@ export function ClientDetailScreen({ clientId, className }: Props) {
               onRetry={retry}
             />
           ) : detail && activeTab === "details" ? (
-            <ClientDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
+            <div>
+              <div className="px-0 pb-3 pt-1 sm:pb-4">
+                <DetailBusinessCard
+                  title={detail.name}
+                  badge={
+                    <ActiveStatusBadge
+                      active={detail.is_active}
+                      label={detail.is_active ? t("status.active") : t("status.inactive")}
+                    />
+                  }
+                  fields={[
+                    { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
+                    { key: "email", label: t("fields.email"), value: detailCardText(detail.email) },
+                    { key: "phone", label: t("fields.phone"), value: detailCardText(detail.phone) },
+                    {
+                      key: "status",
+                      label: t("table.status"),
+                      value: detail.is_active ? t("status.active") : t("status.inactive"),
+                    },
+                    {
+                      key: "id",
+                      label: "ID",
+                      value: `#${detail.id}`,
+                    },
+                  ]}
+                />
+              </div>
+
+              <ClientDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
+            </div>
           ) : loading ? (
             <EntityDetailTabLoadingState />
           ) : error ? (

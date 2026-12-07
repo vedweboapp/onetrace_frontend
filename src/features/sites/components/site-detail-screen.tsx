@@ -21,7 +21,6 @@ import {
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import {
   DetailBusinessCard,
-  DetailBusinessCardAvatar,
 } from "@/shared/components/layout/detail-business-card";
 import {
   detailCardRefName,
@@ -58,7 +57,6 @@ export function SiteDetailScreen({ siteId }: Props) {
   const tCommon = useTranslations("Dashboard.common");
   const tabsStorageKey = useTabOrderStorageKey("siteDetail");
   const [clientNameById, setClientNameById] = React.useState<Record<number, string>>({});
-  const [clientOptions, setClientOptions] = React.useState<{ value: string; label: string }[]>([]);
   const [activeTab, setActiveTab] = React.useState("details");
 
   const detailTabs = React.useMemo<AppTabItem[]>(
@@ -79,18 +77,14 @@ export function SiteDetailScreen({ siteId }: Props) {
         const { items } = await fetchClientsPage(1, 20, { is_active: true, dropdown: true });
         if (!cancelled) {
           const mapped: Record<number, string> = {};
-          const options: { value: string; label: string }[] = [];
           for (const row of items) {
             mapped[row.id] = row.name;
-            options.push({ value: String(row.id), label: row.name });
           }
           setClientNameById(mapped);
-          setClientOptions(options);
         }
       } catch {
         if (!cancelled) {
           setClientNameById({});
-          setClientOptions([]);
         }
       }
     })();
@@ -119,33 +113,6 @@ export function SiteDetailScreen({ siteId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
-      summary={(detail) => (
-        <DetailBusinessCard
-          avatar={<DetailBusinessCardAvatar label={detail.site_name} />}
-          title={detail.site_name}
-          badge={
-            <ActiveStatusBadge
-              active={detail.is_active}
-              label={detail.is_active ? t("status.active") : t("status.inactive")}
-            />
-          }
-          fields={[
-            { key: "name", label: t("fields.siteName"), value: detailCardText(detail.site_name) },
-            {
-              key: "client",
-              label: t("fields.client"),
-              value: detailCardText(siteClientName(detail, clientNameById) || detailCardRefName(detail.client)),
-            },
-            { key: "city", label: t("fields.city"), value: detailCardText(detail.city) },
-            { key: "country", label: t("fields.country"), value: detailCardText(detail.country) },
-            {
-              key: "status",
-              label: t("fields.status"),
-              value: detail.is_active ? t("status.active") : t("status.inactive"),
-            },
-          ]}
-        />
-      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}
@@ -176,13 +143,38 @@ export function SiteDetailScreen({ siteId }: Props) {
           ) : error ? (
             <EntityDetailErrorState message={error} retryLabel={t("detail.retry")} onRetry={retry} />
           ) : detail && activeTab === "details" ? (
-            <SiteDetailBody
-              detail={detail}
-              clientName={siteClientName(detail, clientNameById)}
-              clientOptions={clientOptions}
-              dateFmt={dateFmt}
-              onSaved={retry}
-            />
+            <div>
+              <div className="px-0 pb-3 pt-1 sm:pb-4">
+                <DetailBusinessCard
+                  title={detail.site_name}
+                  badge={
+                    <ActiveStatusBadge
+                      active={detail.is_active}
+                      label={detail.is_active ? t("status.active") : t("status.inactive")}
+                    />
+                  }
+                  fields={[
+                    { key: "name", label: t("fields.siteName"), value: detailCardText(detail.site_name) },
+                    {
+                      key: "client",
+                      label: t("fields.client"),
+                      value: detailCardText(
+                        siteClientName(detail, clientNameById) || detailCardRefName(detail.client),
+                      ),
+                    },
+                    { key: "city", label: t("fields.city"), value: detailCardText(detail.city) },
+                    { key: "country", label: t("fields.country"), value: detailCardText(detail.country) },
+                    {
+                      key: "status",
+                      label: t("fields.status"),
+                      value: detail.is_active ? t("status.active") : t("status.inactive"),
+                    },
+                  ]}
+                />
+              </div>
+
+              <SiteDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
+            </div>
           ) : detail && activeTab === "attachments" ? (
             <SiteAttachmentsTab detail={detail} onSaved={retry} />
           ) : detail && activeTab === "notes" ? (
