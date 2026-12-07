@@ -174,12 +174,10 @@ export function QuotationDetailScreen({ quotationId }: Props) {
   const showJobTabs = hasJobs || (wantsJobRelatedTab && !jobsResolved);
 
   const detailTabs = React.useMemo<AppTabItem[]>(() => {
-    // Details → Scope & pricing → Attachments → Notes → Vendor quotations → Job tabs → Timeline
+    // Details → Scope & pricing → Supplier quotations → Jobs/Schedule/Forms → Attachments → Notes → Timeline
     const tabs: AppTabItem[] = [
       { id: "details", label: t("relatedTabs.details") },
       { id: "pricing", label: t("formTabs.pricing") },
-      { id: "attachments", label: t("relatedTabs.attachments") },
-      { id: "notes", label: tCommon("notesTab.title") },
       { id: "vendors", label: t("formTabs.vendorQuotations") },
     ];
     if (showJobTabs) {
@@ -192,6 +190,8 @@ export function QuotationDetailScreen({ quotationId }: Props) {
         tabs.push({ id: "forms", label: t("relatedTabs.forms") });
       }
     }
+    tabs.push({ id: "attachments", label: t("relatedTabs.attachments") });
+    tabs.push({ id: "notes", label: tCommon("notesTab.title") });
     tabs.push({ id: "timeline", label: tAudit("tabTimeline") });
     return tabs;
   }, [showJobTabs, isProjectQuote, t, tAudit, tCommon]);

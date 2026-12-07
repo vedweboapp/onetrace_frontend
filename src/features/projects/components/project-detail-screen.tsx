@@ -196,14 +196,11 @@ export function ProjectDetailScreen({ projectId }: Props) {
   }, [projectId]);
 
   const detailTabs = React.useMemo<AppTabItem[]>(() => {
-    // Always: Overview, Forms (Assign), Take Off (Add), Timeline.
-    // Quotes + Location only after at least one quote exists.
-    // Jobs only after at least one job exists.
-    // Job sheets / Docs / Approvals: no data and no create action → hidden.
+    // Details → Drawings → Forms → Quotes/Location → Jobs → Attachments → Notes → History → Timeline
     const tabs: AppTabItem[] = [
       { id: "details", label: t("detail.tabs.details") },
-      { id: "forms", label: t("detail.tabs.forms") },
       { id: "drawings", label: t("detail.tabs.drawings") },
+      { id: "forms", label: t("detail.tabs.forms") },
     ];
     if (hasQuotations) {
       tabs.push({ id: "quotations", label: t("detail.tabs.quotations") });

@@ -596,7 +596,8 @@ export function CheckmarkSelect({
                 left: dropdownPlacement.left,
                 width: dropdownPlacement.width,
                 transform: dropdownPlacement.transform,
-                zIndex: 200,
+                // Above AppModal (`z-[9999999]`) so lists stay visible inside dialogs.
+                zIndex: 10000001,
                 ["--dash-accent" as string]: portalAccent,
                 ["--dash-on-accent" as string]: portalOnAccent,
               },

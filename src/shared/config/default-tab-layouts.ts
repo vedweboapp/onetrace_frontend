@@ -3,63 +3,124 @@ import type { TabLayoutChoice, TabLayoutsMap } from "@/shared/utils/tab-layout.u
 /**
  * Appearance-setting defaults for detail/form tab order.
  * Used on first login / new users when the profile has no `tab_layouts` yet.
- * Keep in sync with BE `appearance_settings.preferences.tab_layouts` seeds.
+ * Keep in sync with screen `detailTabs` arrays and BE preference seeds.
+ *
+ * Flow convention across modules:
+ * 1) Record / work content tabs
+ * 2) Attachments → Notes
+ * 3) History (related records, when present)
+ * 4) Timeline (audit) last
  */
 export const DEFAULT_TAB_LAYOUTS: TabLayoutsMap = {
   clientDetail: {
-    order: ["details", "contacts", "sites", "projects", "timeline"],
+    order: [
+      "details",
+      "contacts",
+      "sites",
+      "projects",
+      "attachments",
+      "notes",
+      "history",
+      "timeline",
+    ],
     hidden: [],
   },
-  contactDetail: { order: ["details", "timeline"], hidden: [] },
-  siteDetail: { order: ["details", "timeline"], hidden: [] },
+  contactDetail: {
+    order: ["details", "attachments", "notes", "timeline"],
+    hidden: [],
+  },
+  siteDetail: {
+    order: ["details", "attachments", "notes", "history", "timeline"],
+    hidden: [],
+  },
   vendorDetail: {
-    order: ["details", "contacts", "items", "timeline"],
+    order: [
+      "details",
+      "contacts",
+      "items",
+      "attachments",
+      "notes",
+      "history",
+      "timeline",
+    ],
     hidden: [],
   },
   projectDetail: {
     order: [
       "details",
-      "forms",
       "drawings",
+      "forms",
       "quotations",
-      "jobs",
-      "jobsheets",
       "location",
-      "docs",
-      "approvals",
+      "jobs",
+      "attachments",
+      "notes",
+      "history",
       "timeline",
     ],
     hidden: [],
   },
   jobDetail: {
-    order: ["overview", "scheduling", "materials", "dispatch", "returns", "forms", "timeline"],
+    order: [
+      "overview",
+      "scheduling",
+      "materials",
+      "dispatch",
+      "returns",
+      "forms",
+      "attachments",
+      "notes",
+      "timeline",
+    ],
     hidden: [],
   },
   quotationDetail: {
     order: [
       "details",
+      "pricing",
       "vendors",
       "jobs",
-      "jobsheets",
       "schedule",
-      "location",
-      "docs",
-      "approvals",
+      "forms",
+      "attachments",
+      "notes",
       "timeline",
     ],
     hidden: [],
   },
-  quotationDetailBody: { order: ["project", "pricing"], hidden: [] },
   quotationForm: { order: ["project", "pricing"], hidden: [] },
   quotationFormModal: { order: ["project", "pricing"], hidden: [] },
-  invoiceDetail: { order: ["overview", "lineItems", "timeline"], hidden: [] },
-  purchaseOrderDetail: { order: ["overview", "lineItems", "timeline"], hidden: [] },
-  purchaseReceiveDetail: { order: ["overview", "lineItems", "timeline"], hidden: [] },
-  materialRequestDetail: { order: ["overview", "dispatches", "timeline"], hidden: [] },
+  invoiceDetail: {
+    order: ["overview", "lineItems", "attachments", "notes", "timeline"],
+    hidden: [],
+  },
+  purchaseOrderDetail: {
+    order: ["overview", "lineItems", "attachments", "notes", "timeline"],
+    hidden: [],
+  },
+  purchaseReceiveDetail: {
+    order: ["overview", "lineItems", "attachments", "notes", "timeline"],
+    hidden: [],
+  },
+  materialRequestDetail: {
+    order: ["overview", "dispatches", "attachments", "notes", "timeline"],
+    hidden: [],
+  },
   itemDetail: { order: ["details", "attachments", "notes", "timeline"], hidden: [] },
-  compositeItemDetail: { order: ["details", "attachments", "notes", "timeline"], hidden: [] },
-  groupDetail: { order: ["details", "subgroups", "attachments", "notes", "timeline"], hidden: [] },
-  userDetail: { order: ["overview", "scheduling"], hidden: [] },
+  compositeItemDetail: {
+    order: ["details", "attachments", "notes", "timeline"],
+    hidden: [],
+  },
+  groupDetail: {
+    order: ["details", "attachments", "notes", "timeline"],
+    hidden: [],
+  },
+  dispatchDetail: { order: ["details", "attachments", "notes"], hidden: [] },
+  returnToStockDetail: { order: ["details", "attachments", "notes"], hidden: [] },
+  userDetail: {
+    order: ["overview", "scheduling", "attachments", "notes"],
+    hidden: [],
+  },
   usersSettings: { order: ["users", "groups"], hidden: [] },
   materialsCatalogue: { order: ["items", "composite", "groups"], hidden: [] },
   personalProfile: { order: ["profile", "appearance"], hidden: [] },

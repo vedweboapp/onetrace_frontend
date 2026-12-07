@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, FolderTree } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { fetchItemsPage } from "@/features/items/api/item.api";
 import type { Item } from "@/features/items/types/item.types";
 import {
   catalogSellingPriceNumber,
   parseItemSellingPrice,
 } from "@/features/items/utils/item-selling-price.util";
+import { resolveItemType } from "@/features/items/utils/item-type.util";
 import { fetchGroup, fetchGroupsPage } from "@/features/groups/api/group.api";
 import type { Group, GroupItemRef, GroupSubgroup } from "@/features/groups/types/group.types";
 import { isSelectableParentGroup } from "@/features/groups/utils/group-parent-payload.util";
@@ -42,10 +43,10 @@ type Props = {
   onTrailChange?: (trail: MaterialsPickerTrail) => void;
 };
 
-type PickerLevel =
-  | { kind: "root" }
-  | { kind: "group"; group: Group }
-  | { kind: "subgroup"; group: Group; subgroup: GroupSubgroup };
+type PickMode = "catalogue" | "direct";
+
+/** Sentinel: pick items linked on the parent catalogue (not a subgroup). */
+const GROUP_ITEMS_VALUE = "__group_items__";
 
 function parseQty(raw: string): number {
   const n = Number.parseFloat(String(raw).trim());
@@ -69,6 +70,11 @@ function itemUnitPrice(ref: GroupItemRef, catalog?: Item, override?: string): nu
   return catalogSellingPriceNumber(catalog);
 }
 
+function isGoodsOrPrebuild(row: Item): boolean {
+  if (row.is_composite) return true;
+  return resolveItemType(row.item_type) !== "service";
+}
+
 export function QuotationDraftSectionMaterials({
   pins,
   readOnly = false,
@@ -84,10 +90,15 @@ export function QuotationDraftSectionMaterials({
   const onTrailChangeRef = React.useRef(onTrailChange);
   onTrailChangeRef.current = onTrailChange;
 
+  const [mode, setMode] = React.useState<PickMode>("catalogue");
   const [groups, setGroups] = React.useState<Group[]>([]);
+  const [catalogItems, setCatalogItems] = React.useState<Item[]>([]);
   const [groupId, setGroupId] = React.useState("");
-  const [level, setLevel] = React.useState<PickerLevel>({ kind: "root" });
+  const [subgroupId, setSubgroupId] = React.useState("");
+  const [activeGroup, setActiveGroup] = React.useState<Group | null>(null);
+  const [activeSubgroup, setActiveSubgroup] = React.useState<Group | null>(null);
   const [loadingGroup, setLoadingGroup] = React.useState(false);
+  const [loadingSubgroup, setLoadingSubgroup] = React.useState(false);
   const [pickedItemId, setPickedItemId] = React.useState("");
   const [quantity, setQuantity] = React.useState("1");
   const [unitPrice, setUnitPrice] = React.useState("");
@@ -101,10 +112,18 @@ export function QuotationDraftSectionMaterials({
     let cancelled = false;
     (async () => {
       try {
-        const gRes = await fetchGroupsPage(1, 20, { dropdown: true });
-        if (!cancelled) setGroups(gRes.items);
+        const [gRes, iRes] = await Promise.all([
+          fetchGroupsPage(1, 20, { dropdown: true }),
+          fetchItemsPage(1, 20, { isActive: true, dropdown: true }),
+        ]);
+        if (cancelled) return;
+        setGroups(gRes.items);
+        setCatalogItems(iRes.items.filter(isGoodsOrPrebuild));
       } catch {
-        if (!cancelled) setGroups([]);
+        if (!cancelled) {
+          setGroups([]);
+          setCatalogItems([]);
+        }
       }
     })();
     return () => {
@@ -125,25 +144,58 @@ export function QuotationDraftSectionMaterials({
     [parentGroups, t],
   );
 
-  const currentSubgroups: GroupSubgroup[] = React.useMemo(() => {
-    if (level.kind === "group") return level.group.subgroups ?? [];
-    return [];
-  }, [level]);
+  const subgroups: GroupSubgroup[] = React.useMemo(
+    () => activeGroup?.subgroups ?? [],
+    [activeGroup],
+  );
 
-  const currentItems: GroupItemRef[] = React.useMemo(() => {
-    if (level.kind === "subgroup") return level.subgroup.items ?? [];
-    return [];
-  }, [level]);
+  const subgroupOptions = React.useMemo(() => {
+    const rows = [
+      { value: "", label: t("groupPickerSelectSubgroup") },
+      ...subgroups.map((sg) => ({
+        value: String(sg.id),
+        label: sg.name,
+      })),
+    ];
+    const groupItemCount = activeGroup?.items?.length ?? 0;
+    if (groupItemCount > 0) {
+      rows.splice(1, 0, {
+        value: GROUP_ITEMS_VALUE,
+        label: t("groupPickerGroupItemsOption", { count: groupItemCount }),
+      });
+    }
+    return rows;
+  }, [activeGroup?.items?.length, subgroups, t]);
 
-  const itemOptions = React.useMemo(
+  const catalogueItemRefs: GroupItemRef[] = React.useMemo(() => {
+    if (!activeGroup) return [];
+    if (subgroupId === GROUP_ITEMS_VALUE) return activeGroup.items ?? [];
+    if (activeSubgroup) return activeSubgroup.items ?? [];
+    // No subgroups → use items on the selected catalogue entry.
+    if (subgroups.length === 0) return activeGroup.items ?? [];
+    return [];
+  }, [activeGroup, activeSubgroup, subgroupId, subgroups.length]);
+
+  const catalogueItemOptions = React.useMemo(
     () => [
-      { value: "", label: t("pickCompositePlaceholder") },
-      ...currentItems.map((ref) => ({
+      { value: "", label: t("selectItem") },
+      ...catalogueItemRefs.map((ref) => ({
         value: String(ref.item),
         label: itemLabel(ref),
       })),
     ],
-    [currentItems, t],
+    [catalogueItemRefs, t],
+  );
+
+  const directItemOptions = React.useMemo(
+    () => [
+      { value: "", label: t("selectItem") },
+      ...catalogItems.map((row) => ({
+        value: String(row.id),
+        label: row.name?.trim() || `#${row.id}`,
+      })),
+    ],
+    [catalogItems, t],
   );
 
   const labels = React.useMemo<CompositeLineLabels>(
@@ -161,7 +213,18 @@ export function QuotationDraftSectionMaterials({
   const qtyValue = parseQty(quantity);
   const unitValue = parseItemSellingPrice(unitPrice);
   const lineTotal = qtyValue * (unitValue > 0 ? unitValue : 0);
-  const saveDisabled = saving || !pickedItemId || level.kind !== "subgroup";
+
+  const needsSubgroupPick = mode === "catalogue" && Boolean(activeGroup) && subgroups.length > 0;
+  const catalogueReady =
+    mode === "catalogue" &&
+    Boolean(activeGroup) &&
+    (!needsSubgroupPick || subgroupId !== "") &&
+    !loadingGroup &&
+    !loadingSubgroup;
+  const canSave =
+    !saving &&
+    Boolean(pickedItemId) &&
+    (mode === "direct" || catalogueReady);
 
   function resetItemForm() {
     setPickedItemId("");
@@ -169,62 +232,57 @@ export function QuotationDraftSectionMaterials({
     setQuantity("1");
   }
 
-  async function handleGroupChange(nextId: string) {
-    setGroupId(nextId);
+  function resetCatalogueBranch() {
+    setSubgroupId("");
+    setActiveSubgroup(null);
     resetItemForm();
-    if (!nextId) {
-      setLevel({ kind: "root" });
-      return;
-    }
-    setLoadingGroup(true);
-    try {
-      const detail = await fetchGroup(Number.parseInt(nextId, 10));
-      setLevel({ kind: "group", group: detail });
-    } catch {
-      setLevel({ kind: "root" });
-    } finally {
-      setLoadingGroup(false);
-    }
-  }
-
-  function openSubgroup(subgroup: GroupSubgroup) {
-    if (level.kind !== "group") return;
-    resetItemForm();
-    setLevel({ kind: "subgroup", group: level.group, subgroup });
   }
 
   const goToRoot = React.useCallback(() => {
+    setGroupId("");
+    setActiveGroup(null);
+    setSubgroupId("");
+    setActiveSubgroup(null);
     setPickedItemId("");
     setUnitPrice("");
     setQuantity("1");
-    setGroupId("");
-    setLevel({ kind: "root" });
   }, []);
 
   const goToGroup = React.useCallback(() => {
+    setSubgroupId("");
+    setActiveSubgroup(null);
     setPickedItemId("");
     setUnitPrice("");
     setQuantity("1");
-    setLevel((current) => {
-      if (current.kind !== "subgroup") return current;
-      return { kind: "group", group: current.group };
-    });
   }, []);
 
   React.useEffect(() => {
     const report = onTrailChangeRef.current;
     if (!report) return;
-    if (level.kind === "root") {
+    if (mode !== "catalogue" || !activeGroup) {
       report(null);
       return;
     }
+    const subgroupName =
+      subgroupId && subgroupId !== GROUP_ITEMS_VALUE
+        ? activeSubgroup?.name ??
+          subgroups.find((sg) => String(sg.id) === subgroupId)?.name
+        : undefined;
     report({
-      groupName: level.group.name,
-      subgroupName: level.kind === "subgroup" ? level.subgroup.name : undefined,
+      groupName: activeGroup.name,
+      subgroupName,
       onGoRoot: goToRoot,
-      onGoGroup: level.kind === "subgroup" ? goToGroup : undefined,
+      onGoGroup: subgroupName ? goToGroup : undefined,
     });
-  }, [level, goToRoot, goToGroup]);
+  }, [
+    mode,
+    activeGroup,
+    activeSubgroup,
+    subgroupId,
+    subgroups,
+    goToRoot,
+    goToGroup,
+  ]);
 
   React.useEffect(() => {
     return () => {
@@ -232,35 +290,107 @@ export function QuotationDraftSectionMaterials({
     };
   }, []);
 
-  function handlePickItem(nextId: string) {
+  async function handleGroupChange(nextId: string) {
+    setGroupId(nextId);
+    resetCatalogueBranch();
+    setActiveGroup(null);
+    if (!nextId) return;
+    setLoadingGroup(true);
+    try {
+      const detail = await fetchGroup(Number.parseInt(nextId, 10));
+      setActiveGroup(detail);
+      // No subgroups → items are on the group itself; no extra step.
+      if ((detail.subgroups?.length ?? 0) === 0) {
+        setSubgroupId("");
+      }
+    } catch {
+      setActiveGroup(null);
+    } finally {
+      setLoadingGroup(false);
+    }
+  }
+
+  async function handleSubgroupChange(nextId: string) {
+    setSubgroupId(nextId);
+    resetItemForm();
+    setActiveSubgroup(null);
+    if (!nextId || nextId === GROUP_ITEMS_VALUE) return;
+    setLoadingSubgroup(true);
+    try {
+      // Nested subgroup payloads often omit items — load the subgroup record.
+      const detail = await fetchGroup(Number.parseInt(nextId, 10));
+      setActiveSubgroup(detail);
+    } catch {
+      setActiveSubgroup(null);
+    } finally {
+      setLoadingSubgroup(false);
+    }
+  }
+
+  function handlePickCatalogueItem(nextId: string) {
     setPickedItemId(nextId);
     if (!nextId) {
       setUnitPrice("");
       return;
     }
     const id = Number.parseInt(nextId, 10);
-    const ref = currentItems.find((row) => row.item === id);
-    if (!ref) {
+    const ref = catalogueItemRefs.find((row) => row.item === id);
+    const catalog = catalogItems.find((row) => row.id === id);
+    if (!ref && !catalog) {
       setUnitPrice("");
       return;
     }
-    const price = itemUnitPrice(ref);
+    const price = ref ? itemUnitPrice(ref, catalog) : catalogSellingPriceNumber(catalog);
+    setUnitPrice(price > 0 ? String(price) : "");
+  }
+
+  function handlePickDirectItem(nextId: string) {
+    setPickedItemId(nextId);
+    if (!nextId) {
+      setUnitPrice("");
+      return;
+    }
+    const id = Number.parseInt(nextId, 10);
+    const catalog = catalogItems.find((row) => row.id === id);
+    const price = catalogSellingPriceNumber(catalog);
     setUnitPrice(price > 0 ? String(price) : "");
   }
 
   function addSelectedLine() {
-    if (level.kind !== "subgroup" || !pickedItemId) return;
+    if (!pickedItemId) return;
     const id = Number.parseInt(pickedItemId, 10);
-    const ref = currentItems.find((row) => row.item === id);
-    if (!ref) return;
+    if (!Number.isFinite(id) || id <= 0) return;
+
+    const catalog = catalogItems.find((row) => row.id === id);
+    let name = catalog?.name?.trim() || `#${id}`;
+    let unit = catalogSellingPriceNumber(catalog);
+    let isComposite = Boolean(catalog?.is_composite);
+
+    if (mode === "catalogue") {
+      const ref = catalogueItemRefs.find((row) => row.item === id);
+      if (!ref && !catalog) return;
+      if (ref) {
+        name = itemLabel(ref, catalog);
+        unit = itemUnitPrice(ref, catalog, unitPrice);
+      } else {
+        unit = parseItemSellingPrice(unitPrice) || unit;
+      }
+    } else {
+      unit = parseItemSellingPrice(unitPrice) || unit;
+    }
 
     const qty = parseQty(quantity);
-    const unit = itemUnitPrice(ref, undefined, unitPrice);
-    const groupLookup = resolveQuotationDraftLineGroup(String(level.subgroup.id), {
+    const groupIdForLine =
+      mode === "catalogue"
+        ? subgroupId && subgroupId !== GROUP_ITEMS_VALUE
+          ? subgroupId
+          : groupId
+        : "";
+    const groupLookup = resolveQuotationDraftLineGroup(groupIdForLine, {
       groups: [
         ...groups,
-        { id: level.group.id, name: level.group.name },
-        { id: level.subgroup.id, name: level.subgroup.name },
+        ...(activeGroup ? [{ id: activeGroup.id, name: activeGroup.name }] : []),
+        ...(activeSubgroup ? [{ id: activeSubgroup.id, name: activeSubgroup.name }] : []),
       ],
       optionLabelById: Object.fromEntries(
         groupOptions.filter((o) => o.value).map((o) => [o.value, o.label]),
@@ -273,10 +403,10 @@ export function QuotationDraftSectionMaterials({
         id: newQuotationDraftId("line"),
         pin_id: null,
         composite_item_id: id,
-        name: itemLabel(ref),
+        name,
         quantity: qty,
         selling_price: unit,
-        is_composite: false,
+        is_composite: isComposite,
         ...groupLookup,
         pin_count: 1,
       },
@@ -286,132 +416,181 @@ export function QuotationDraftSectionMaterials({
 
   if (!showAddForm && pins.length === 0) return null;
 
+  const showItemSelect =
+    mode === "direct" ||
+    (catalogueReady && (catalogueItemRefs.length > 0 || !loadingSubgroup));
+
   return (
     <div className="space-y-3">
       {!readOnly && showAddForm ? (
         <div className="w-full min-w-0 space-y-3">
-          <div className="max-w-md min-w-0">
-            <CheckmarkSelect
-              id={`${formId}-group`}
-              portaled
-              searchable
-              listLabel={`${t("groupPickerSelectGroup")} *`}
-              options={groupOptions}
-              value={groupId}
-              emptyLabel={t("groupPickerSelectGroup")}
-              disabled={saving || loadingGroup}
-              onChange={(value) => void handleGroupChange(value)}
-              className="w-full"
-            />
+          <div
+            role="tablist"
+            aria-label={t("itemPickModeAria")}
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-900/60"
+          >
+            {(
+              [
+                { id: "catalogue" as const, label: t("itemPickModeCatalogue") },
+                { id: "direct" as const, label: t("itemPickModeDirect") },
+              ] as const
+            ).map((tab) => {
+              const active = mode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  disabled={saving}
+                  onClick={() => {
+                    setMode(tab.id);
+                    resetItemForm();
+                    if (tab.id === "direct") {
+                      onTrailChangeRef.current?.(null);
+                    }
+                  }}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-sm font-medium transition",
+                    active
+                      ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-50"
+                      : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          {level.kind === "root" ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t("groupPickerSelectGroupHint")}</p>
-          ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-              {loadingGroup ? (
-                <div className="space-y-2 p-3">
-                  <div className="h-9 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
-                  <div className="h-9 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
-                </div>
-              ) : level.kind === "group" ? (
-                <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {currentSubgroups.length === 0 ? (
-                    <li className="px-3 py-4 text-sm text-slate-500 dark:text-slate-400">
-                      {t("groupPickerNoSubgroups")}
-                    </li>
-                  ) : (
-                    currentSubgroups.map((subgroup) => (
-                      <li key={subgroup.id}>
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() => openSubgroup(subgroup)}
-                          className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-900/40"
-                        >
-                          <FolderTree className="size-4 shrink-0 text-slate-400" aria-hidden />
-                          <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800 dark:text-slate-100">
-                            {subgroup.name}
-                          </span>
-                          <span className="text-xs text-slate-400">
-                            {t("groupPickerSubgroupItems", { count: subgroup.items?.length ?? 0 })}
-                          </span>
-                          <ChevronRight className="size-4 shrink-0 text-slate-400" aria-hidden />
-                        </button>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              ) : (
-                <div className="space-y-3 p-3">
-                  <div className="flex max-w-4xl min-w-0 flex-row flex-wrap items-end gap-2">
-                    <div className="min-w-0 flex-1 sm:min-w-[14rem]">
-                      <CheckmarkSelect
-                        id={`${formId}-item`}
-                        portaled
-                        searchable
-                        listLabel={t("pickCompositePlaceholder")}
-                        options={itemOptions}
-                        value={pickedItemId}
-                        emptyLabel={t("pickCompositePlaceholder")}
-                        disabled={saving || currentItems.length === 0}
-                        onChange={handlePickItem}
-                        className="w-full"
-                      />
-                    </div>
-                    <div className="w-[6.5rem] shrink-0 sm:w-28">
-                      <NumericInput
-                        integer
-                        value={quantity}
-                        onChange={setQuantity}
-                        disabled={saving}
-                        aria-label={t("qty")}
-                        placeholder={t("qty")}
-                        className="w-full"
-                      />
-                    </div>
-                    <div className="w-[7.5rem] shrink-0 sm:w-32">
-                      <MoneyInput
-                        size="sm"
-                        value={unitPrice}
-                        onChange={(e) => setUnitPrice(e.target.value)}
-                        disabled={saving || !pickedItemId}
-                        aria-label={t("unitPrice")}
-                        placeholder={t("unitPrice")}
-                        className="w-full"
-                        min={0}
-                        step="0.01"
-                      />
-                    </div>
-                    <div className="w-[7.5rem] shrink-0 sm:w-32">
-                      <div
-                        className={cn(
-                          "flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2.5 text-sm tabular-nums text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200",
-                        )}
-                        aria-label={t("lineTotal")}
-                        title={t("lineTotal")}
-                      >
-                        {formatMoneyDisplay(lineTotal, loc)}
-                      </div>
-                    </div>
-                    <AppButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={saveDisabled}
-                      onClick={addSelectedLine}
-                    >
-                      {t("saveComposite")}
-                    </AppButton>
-                  </div>
+          {mode === "catalogue" ? (
+            <div className="grid max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2">
+              <CheckmarkSelect
+                id={`${formId}-group`}
+                portaled
+                searchable
+                listLabel={t("groupPickerSelectGroup")}
+                options={groupOptions}
+                value={groupId}
+                emptyLabel={t("groupPickerSelectGroup")}
+                disabled={saving || loadingGroup}
+                onChange={(value) => void handleGroupChange(value)}
+                className="w-full"
+              />
 
-                  {currentItems.length === 0 ? (
-                    <p className="text-sm text-slate-500 dark:text-slate-400">{t("noItems")}</p>
-                  ) : null}
-                </div>
-              )}
+              {activeGroup && subgroups.length > 0 ? (
+                <CheckmarkSelect
+                  id={`${formId}-subgroup`}
+                  portaled
+                  searchable
+                  listLabel={t("groupPickerSelectSubgroup")}
+                  options={subgroupOptions}
+                  value={subgroupId}
+                  emptyLabel={t("groupPickerSelectSubgroup")}
+                  disabled={saving || loadingGroup || loadingSubgroup}
+                  onChange={(value) => void handleSubgroupChange(value)}
+                  className="w-full"
+                />
+              ) : null}
             </div>
-          )}
+          ) : null}
+
+          {!groupId && mode === "catalogue" ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("groupPickerSelectGroupHint")}</p>
+          ) : null}
+
+          {loadingGroup || loadingSubgroup ? (
+            <div className="max-w-4xl space-y-2">
+              <div className="h-9 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
+            </div>
+          ) : null}
+
+          {mode === "catalogue" &&
+          activeGroup &&
+          subgroups.length > 0 &&
+          !subgroupId &&
+          !loadingGroup ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {t("groupPickerSelectSubgroupHint")}
+            </p>
+          ) : null}
+
+          {showItemSelect ? (
+            <div className="space-y-2">
+              <div className="flex max-w-4xl min-w-0 flex-row flex-wrap items-end gap-2">
+                <div className="min-w-0 flex-1 sm:min-w-[14rem]">
+                  <CheckmarkSelect
+                    id={`${formId}-item`}
+                    portaled
+                    searchable
+                    listLabel={t("selectItem")}
+                    options={mode === "direct" ? directItemOptions : catalogueItemOptions}
+                    value={pickedItemId}
+                    emptyLabel={t("selectItem")}
+                    disabled={
+                      saving ||
+                      (mode === "catalogue"
+                        ? catalogueItemRefs.length === 0
+                        : catalogItems.length === 0)
+                    }
+                    onChange={mode === "direct" ? handlePickDirectItem : handlePickCatalogueItem}
+                    className="w-full"
+                  />
+                </div>
+                <div className="w-[6.5rem] shrink-0 sm:w-28">
+                  <NumericInput
+                    integer
+                    value={quantity}
+                    onChange={setQuantity}
+                    disabled={saving}
+                    aria-label={t("qty")}
+                    placeholder={t("qty")}
+                    className="w-full"
+                  />
+                </div>
+                <div className="w-[7.5rem] shrink-0 sm:w-32">
+                  <MoneyInput
+                    size="sm"
+                    value={unitPrice}
+                    onChange={(e) => setUnitPrice(e.target.value)}
+                    disabled={saving || !pickedItemId}
+                    aria-label={t("unitPrice")}
+                    placeholder={t("unitPrice")}
+                    className="w-full"
+                    min={0}
+                    step="0.01"
+                  />
+                </div>
+                <div className="w-[7.5rem] shrink-0 sm:w-32">
+                  <div
+                    className={cn(
+                      "flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2.5 text-sm tabular-nums text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200",
+                    )}
+                    aria-label={t("lineTotal")}
+                    title={t("lineTotal")}
+                  >
+                    {formatMoneyDisplay(lineTotal, loc)}
+                  </div>
+                </div>
+                <AppButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!canSave}
+                  onClick={addSelectedLine}
+                >
+                  {t("saveComposite")}
+                </AppButton>
+              </div>
+
+              {mode === "catalogue" &&
+              catalogueReady &&
+              catalogueItemRefs.length === 0 &&
+              !loadingSubgroup ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t("noItems")}</p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
