@@ -148,6 +148,7 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
           ]}
         />
       )}
+      showSummary={activeTab === "overview"}
       summary={(detail) => {
         const clientId = nestedId(detail.client);
         return (

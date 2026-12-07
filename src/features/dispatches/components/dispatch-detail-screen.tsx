@@ -72,6 +72,7 @@ export function DispatchDetailScreen({ dispatchId }: Props) {
           ]}
         />
       )}
+      showSummary={activeTab === "details"}
       summary={(detail) => (
         <DetailBusinessCard
           avatar={

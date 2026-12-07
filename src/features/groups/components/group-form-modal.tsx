@@ -261,7 +261,8 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
       isBusy={submitting}
       footer={
         <>
-          <AppButton type="button" variant="secondary" size="sm" disabled={submitting} onClick={handleCloseAttempt}>
+          <AppButton type="button" 
+          variant="secondary" size="sm" disabled={submitting} onClick={handleCloseAttempt}>
             {t("cancel")}
           </AppButton>
           <AppButton type="submit" form="group-form" variant="primary" size="sm" loading={submitting}>

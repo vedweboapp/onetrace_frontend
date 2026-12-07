@@ -30,6 +30,24 @@ export const detailTabTableBodyClassName = cn(
   "[&>*:first-child_.overflow-auto]:flex-none",
 );
 
+/** Bordered SaaS frame for detail list tabs (History, Contacts, Sites…). */
+export const detailTabScrollFrameClassName = cn(
+  // Fixed viewport height so the table scrolls inside the frame (not the page).
+  "flex h-[min(36rem,calc(100dvh-13.5rem))] w-full min-w-0 flex-col overflow-hidden",
+  "rounded-xl border border-slate-200/90 bg-white shadow-sm",
+  "dark:border-slate-800 dark:bg-slate-950",
+);
+
+/**
+ * Table scrolls inside the frame; pagination stays pinned under the table.
+ */
+export const detailTabScrollTableBodyClassName = cn(
+  "flex min-h-0 w-full flex-1 flex-col overflow-hidden",
+  "[&>*:first-child]:min-h-0 [&>*:first-child]:flex-1",
+  "[&>*:last-child]:shrink-0 [&>*:last-child]:border-t [&>*:last-child]:border-slate-200/90",
+  "dark:[&>*:last-child]:border-slate-800",
+);
+
 export const detailTabEmptyClassName =
   "px-4 py-8 text-center text-sm text-slate-600 dark:text-slate-400 sm:px-6";
 

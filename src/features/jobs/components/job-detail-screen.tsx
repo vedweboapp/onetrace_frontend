@@ -200,6 +200,7 @@ export function JobDetailScreen({ jobId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      showSummary={activeTab === "overview"}
       summary={(detail) => (
         <DetailBusinessCard
           avatar={<DetailBusinessCardAvatar label={detail.title || detail.job_serial_number || "Job"} />}

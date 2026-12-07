@@ -4,6 +4,7 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { cn } from "@/core/utils/http.util";
 import { fetchJobStatusesPage } from "@/features/job-status/api/job-status.api";
 import { fetchJobsPage } from "@/features/jobs/api/job.api";
 import type { Job } from "@/features/jobs/types/job.types";
@@ -94,6 +95,12 @@ function useHistoryReturnTo() {
   );
 }
 
+function isMeaningfulJobTitle(value: string | null | undefined): string {
+  const title = value?.trim() || "";
+  if (!title || title === "-" || title === "—" || title === "–") return "";
+  return title;
+}
+
 function HistoryPanelChrome({
   status,
   onStatusChange,
@@ -110,7 +117,7 @@ function HistoryPanelChrome({
   const t = useTranslations("Dashboard.common.historyTab");
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 px-3 py-3 sm:px-4 dark:border-slate-800 dark:bg-slate-900/40">
+      <div className="flex shrink-0 flex-col gap-2 px-0.5 sm:px-1">
         <EntityHistoryStatusFilters
           options={statusOptions}
           value={status}
@@ -118,13 +125,11 @@ function HistoryPanelChrome({
           allLabel={t("allStatuses")}
           ariaLabel={t("statusFiltersAria")}
         />
-      </div>
-      <div className="flex items-center justify-between gap-3 px-3 sm:px-4">
         <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-50 sm:text-base">
           {heading}
         </h3>
       </div>
-      {children}
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -213,16 +218,30 @@ export function EntityHistoryJobsPanel({
   const columns = React.useMemo(() => {
     const c = entityCol<Job>();
     return [
-      c.custom("title", tJobs("table.title"), (row) => (
-        <div className="min-w-0">
-          <p className={`truncate font-semibold ${entityNameLinkClassName}`}>{row.title || "—"}</p>
-          {row.job_serial_number?.trim() ? (
-            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-              {row.job_serial_number.trim()}
+      c.custom("title", tJobs("table.title"), (row) => {
+        const title = isMeaningfulJobTitle(row.title);
+        const serial = row.job_serial_number?.trim() || "";
+        if (title) {
+          return (
+            <div className="min-w-0">
+              <p className={cn("truncate font-semibold", entityNameLinkClassName)}>{title}</p>
+              {serial ? (
+                <p className="truncate text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  {serial}
+                </p>
+              ) : null}
+            </div>
+          );
+        }
+        if (serial) {
+          return (
+            <p className={cn("truncate font-semibold tabular-nums", entityNameLinkClassName)}>
+              {serial}
             </p>
-          ) : null}
-        </div>
-      )),
+          );
+        }
+        return <span className="text-slate-400 dark:text-slate-500">—</span>;
+      }),
       c.text("client", tJobs("fields.client"), (r) => jobClientLabel(r.client)),
       c.text("project", tJobs("fields.project"), (r) => jobProjectLabel(r.project)),
       c.text("site", tJobs("fields.site"), (r) => jobSiteLabel(r.site)),
@@ -256,6 +275,7 @@ export function EntityHistoryJobsPanel({
       heading={heading}
     >
       <DetailTabListShell
+        framed
         loading={loading}
         loadError={loadError}
         isEmpty={items.length === 0}
@@ -273,7 +293,7 @@ export function EntityHistoryJobsPanel({
           />
         }
       >
-        <DetailTabTableBody>
+        <DetailTabTableBody scrollable>
           <EntityDataTable
             columns={columns}
             rows={items}
@@ -282,7 +302,7 @@ export function EntityHistoryJobsPanel({
                 buildDetailHrefWithListReturn(`${routes.dashboard.jobs}/${row.id}`, returnTo, row.id),
               )
             }
-            fillHeight={false}
+            fillHeight
           />
           <DataTablePaginationBar
             pagination={pagination}
@@ -365,6 +385,7 @@ export function EntityHistoryQuotationsPanel({
         if (scope.kind === "client") filters.customer = scope.id;
         if (scope.kind === "site") filters.site = scope.id;
         if (scope.kind === "project") filters.project = scope.id;
+        if (scope.kind === "vendor") filters.vendor = scope.id;
         if (status) filters.status = status;
         const { items: rows, pagination: p } = await fetchQuotationsPage(page, pageSize, filters);
         if (!cancelled) {
@@ -419,6 +440,7 @@ export function EntityHistoryQuotationsPanel({
       heading={heading}
     >
       <DetailTabListShell
+        framed
         loading={loading}
         loadError={loadError}
         isEmpty={items.length === 0}
@@ -438,7 +460,7 @@ export function EntityHistoryQuotationsPanel({
           />
         }
       >
-        <DetailTabTableBody>
+        <DetailTabTableBody scrollable>
           <EntityDataTable
             columns={columns}
             rows={items}
@@ -451,7 +473,7 @@ export function EntityHistoryQuotationsPanel({
                 ),
               )
             }
-            fillHeight={false}
+            fillHeight
           />
           <DataTablePaginationBar
             pagination={pagination}
@@ -606,6 +628,7 @@ export function EntityHistoryInvoicesPanel({
       heading={heading}
     >
       <DetailTabListShell
+        framed
         loading={loading}
         loadError={loadError}
         isEmpty={items.length === 0}
@@ -625,7 +648,7 @@ export function EntityHistoryInvoicesPanel({
           />
         }
       >
-        <DetailTabTableBody>
+        <DetailTabTableBody scrollable>
           <EntityDataTable
             columns={columns}
             rows={items}
@@ -638,7 +661,7 @@ export function EntityHistoryInvoicesPanel({
                 ),
               )
             }
-            fillHeight={false}
+            fillHeight
           />
           <DataTablePaginationBar
             pagination={pagination}
@@ -793,6 +816,7 @@ export function EntityHistoryPurchaseOrdersPanel({
       heading={heading}
     >
       <DetailTabListShell
+        framed
         loading={loading}
         loadError={loadError}
         isEmpty={items.length === 0}
@@ -812,7 +836,7 @@ export function EntityHistoryPurchaseOrdersPanel({
           />
         }
       >
-        <DetailTabTableBody>
+        <DetailTabTableBody scrollable>
           <EntityDataTable
             columns={columns}
             rows={items}
@@ -825,7 +849,7 @@ export function EntityHistoryPurchaseOrdersPanel({
                 ),
               )
             }
-            fillHeight={false}
+            fillHeight
           />
           <DataTablePaginationBar
             pagination={pagination}
@@ -976,6 +1000,7 @@ export function EntityHistoryPurchaseReceivesPanel({
       heading={heading}
     >
       <DetailTabListShell
+        framed
         loading={loading}
         loadError={loadError}
         isEmpty={items.length === 0}
@@ -995,7 +1020,7 @@ export function EntityHistoryPurchaseReceivesPanel({
           />
         }
       >
-        <DetailTabTableBody>
+        <DetailTabTableBody scrollable>
           <EntityDataTable
             columns={columns}
             rows={items}
@@ -1008,7 +1033,7 @@ export function EntityHistoryPurchaseReceivesPanel({
                 ),
               )
             }
-            fillHeight={false}
+            fillHeight
           />
           <DataTablePaginationBar
             pagination={pagination}

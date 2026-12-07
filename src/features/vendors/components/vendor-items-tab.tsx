@@ -115,6 +115,7 @@ export function VendorItemsTab({ vendorId }: Props) {
 
   return (
     <DetailTabListShell
+      framed
       loading={loading}
       loadError={loadError}
       isEmpty={items.length === 0}
@@ -133,12 +134,12 @@ export function VendorItemsTab({ vendorId }: Props) {
         />
       }
     >
-      <DetailTabTableBody>
+      <DetailTabTableBody scrollable>
         <EntityDataTable
           columns={columns}
           rows={items}
           onRowClick={(row) => openItemDetail(row.id)}
-          fillHeight={false}
+          fillHeight
         />
         <DataTablePaginationBar
           pagination={pagination}
