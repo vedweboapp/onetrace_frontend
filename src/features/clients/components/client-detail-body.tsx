@@ -6,10 +6,12 @@ import { updateClient } from "@/features/clients/api/client.api";
 import type { Client } from "@/features/clients/types/client.types";
 import { resolveClientAddresses } from "@/features/clients/utils/client-form-map";
 import { DetailSystemMetadataSection } from "@/shared/components/entity";
+import { DetailBusinessCard } from "@/shared/components/layout/detail-business-card";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import { DetailEntityAddressFields } from "@/shared/components/layout/detail-entity-address-fields";
 import {
-  DetailMetricsGrid,
+  DetailActiveStatusField,
+  DetailMetricCard,
   DetailPagePadding,
   DetailPanelCard,
   detailPageBodyPaddingClassName,
@@ -81,44 +83,76 @@ export function ClientDetailBody({
   return (
     <DetailPagePadding className={detailPageBodyPaddingClassName}>
       <div className={detailPageStackClassName}>
-        <DetailPanelCard title={t("detail.panelOverview")} variant="flat">
-          <DetailMetricsGrid>
-            <DetailEditableField
-              label={t("fields.name")}
-              value={detail.name}
-              kind="text"
-              required
-              requiredMessage={t("validation.name")}
-              editAriaLabel={tActions("edit")}
-              onSave={(next) => patchField({ name: next })}
-            >
-              {detail.name}
-            </DetailEditableField>
-            <DetailEditableField
-              label={t("fields.email")}
-              value={detail.email}
-              kind="email"
-              required
-              requiredMessage={t("validation.email")}
-              editAriaLabel={tActions("edit")}
-              onSave={(next) => patchField({ email: next })}
-            >
-              {detail.email}
-            </DetailEditableField>
-            <DetailEditableField
-              label={t("fields.phone")}
-              value={detail.phone ?? ""}
-              kind="tel"
-              required
-              requiredMessage={t("validation.phoneInvalid")}
-              editAriaLabel={tActions("edit")}
-              empty={t("detail.notProvided")}
-              onSave={(next) => patchField({ phone: next })}
-            >
-              {detail.phone?.trim() ? detail.phone : null}
-            </DetailEditableField>
-          </DetailMetricsGrid>
-        </DetailPanelCard>
+        <DetailBusinessCard
+          fields={[
+            {
+              key: "name",
+              node: (
+                <DetailEditableField
+                  label={t("fields.name")}
+                  value={detail.name}
+                  kind="text"
+                  required
+                  requiredMessage={t("validation.name")}
+                  editAriaLabel={tActions("edit")}
+                  onSave={(next) => patchField({ name: next })}
+                >
+                  {detail.name}
+                </DetailEditableField>
+              ),
+            },
+            {
+              key: "email",
+              node: (
+                <DetailEditableField
+                  label={t("fields.email")}
+                  value={detail.email}
+                  kind="email"
+                  required
+                  requiredMessage={t("validation.email")}
+                  editAriaLabel={tActions("edit")}
+                  onSave={(next) => patchField({ email: next })}
+                >
+                  {detail.email}
+                </DetailEditableField>
+              ),
+            },
+            {
+              key: "phone",
+              node: (
+                <DetailEditableField
+                  label={t("fields.phone")}
+                  value={detail.phone ?? ""}
+                  kind="tel"
+                  required
+                  requiredMessage={t("validation.phoneInvalid")}
+                  editAriaLabel={tActions("edit")}
+                  empty={t("detail.notProvided")}
+                  onSave={(next) => patchField({ phone: next })}
+                >
+                  {detail.phone?.trim() ? detail.phone : null}
+                </DetailEditableField>
+              ),
+            },
+            {
+              key: "status",
+              node: (
+                <DetailActiveStatusField
+                  label={t("table.status")}
+                  isActive={detail.is_active}
+                  activeLabel={t("status.active")}
+                  inactiveLabel={t("status.inactive")}
+                  editAriaLabel={tActions("edit")}
+                  onSave={(next) => patchField({ is_active: next })}
+                />
+              ),
+            },
+            {
+              key: "id",
+              node: <DetailMetricCard label="ID">#{detail.id}</DetailMetricCard>,
+            },
+          ]}
+        />
 
         <DetailPanelCard title={t("fields.addresses")} variant="flat">
           {addresses.length === 0 ? (
@@ -129,7 +163,7 @@ export function ClientDetailBody({
                 <DetailEntityAddressFields
                   key={addr.id ?? `${addr.address_type}-${originalIndex}`}
                   separated={displayIndex > 0}
-                  blockHeading={t("addresses.rowLabel", { number: displayIndex + 1   })}
+                  blockHeading={t("addresses.rowLabel", { number: displayIndex + 1 })}
                   address={addr}
                   addressIndex={originalIndex}
                   allAddresses={addresses}

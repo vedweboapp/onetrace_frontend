@@ -24,9 +24,14 @@ import {
   detailMapFillClassName,
 } from "@/shared/components/layout/detail-page-map-layout";
 import {
+  DetailBusinessCard,
+  type DetailBusinessCardField,
+} from "@/shared/components/layout/detail-business-card";
+import {
   DetailMetricsGrid,
   DetailPagePadding,
   DetailPanelCard,
+  detailPageStackClassName,
 } from "@/shared/components/layout/detail-metric-card";
 import { routes } from "@/shared/config/routes";
 import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
@@ -44,11 +49,13 @@ export function SiteDetailBody({
   detail,
   dateFmt,
   onSaved,
+  businessCardFields,
 }: {
   detail: Site;
   dateFmt: Intl.DateTimeFormat;
   /** Refresh detail after a successful quick-edit PATCH. */
   onSaved?: () => void;
+  businessCardFields?: DetailBusinessCardField[];
 }) {
   const t = useTranslations("Dashboard.sites");
   const tMeta = useTranslations("Dashboard.common.detail");
@@ -138,6 +145,10 @@ export function SiteDetailBody({
         showMap
         mapFillHeight
       >
+        <div className={detailPageStackClassName}>
+        {businessCardFields && businessCardFields.length > 0 ? (
+          <DetailBusinessCard fields={businessCardFields} />
+        ) : null}
         <DetailPanelCard title={t("detail.sectionOverview")}>
           <DetailMetricsGrid>
             <DetailEditableField
@@ -290,6 +301,7 @@ export function SiteDetailBody({
             notModifiedYet: tMeta("notModifiedYet"),
           }}
         />
+        </div>
       </DetailPageMapLayout>
     </DetailPagePadding>
   );

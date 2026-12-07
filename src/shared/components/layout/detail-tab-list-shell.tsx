@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/utils/http.util";
 import { DashboardLoadErrorState } from "@/shared/ui/dashboard-load-error-state";
 import {
+  detailTabScrollFrameClassName,
+  detailTabScrollTableBodyClassName,
   detailTabStandaloneFillClassName,
   detailTabTableBodyClassName,
 } from "./detail-tab-layout";
@@ -18,12 +20,16 @@ type Props = {
   errorFallback?: ReactNode;
   children: ReactNode;
   className?: string;
+  /**
+   * Bordered frame with internal table scroll (History / Contacts / Sites tabs).
+   * Prefer this for detail list tabs so the page doesn’t stretch endlessly.
+   */
+  framed?: boolean;
 };
 
 /**
  * Detail list tab shell — toolbar + table body, or centered empty/loading/error.
- * With rows: natural height so pagination sits under the table (no filler gap).
- * Empty/loading/error: full remaining viewport height (same feel as Home WIP).
+ * `framed`: SaaS bordered panel with table scroll + pinned pagination.
  */
 export function DetailTabListShell({
   loading,
@@ -35,6 +41,7 @@ export function DetailTabListShell({
   errorFallback,
   children,
   className,
+  framed = false,
 }: Props) {
   const showTable = !loadError && !loading && !isEmpty;
   const fillViewport = !showTable;
@@ -43,7 +50,11 @@ export function DetailTabListShell({
     <div
       className={cn(
         "flex min-w-0 w-full flex-col",
-        fillViewport ? detailTabStandaloneFillClassName : null,
+        framed
+          ? cn(detailTabScrollFrameClassName, fillViewport && "justify-center")
+          : fillViewport
+            ? detailTabStandaloneFillClassName
+            : null,
         className,
       )}
     >
@@ -51,7 +62,7 @@ export function DetailTabListShell({
       <div
         className={cn(
           "flex min-w-0 flex-col",
-          fillViewport && "min-h-0 flex-1",
+          (fillViewport || framed) && "min-h-0 flex-1",
         )}
       >
         {loadError ? (
@@ -71,13 +82,25 @@ export function DetailTabListShell({
 /**
  * Edge-to-edge table + pagination for detail list tabs.
  * Place `EntityDataTable` then `DataTablePaginationBar` as children.
+ * Pass `scrollable` with `framed` list shell + `EntityDataTable fillHeight`.
  */
 export function DetailTabTableBody({
   children,
   className,
+  scrollable = false,
 }: {
   children: ReactNode;
   className?: string;
+  scrollable?: boolean;
 }) {
-  return <div className={cn(detailTabTableBodyClassName, className)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        scrollable ? detailTabScrollTableBodyClassName : detailTabTableBodyClassName,
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }

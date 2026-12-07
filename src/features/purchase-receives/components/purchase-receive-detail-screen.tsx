@@ -115,6 +115,7 @@ export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
           ]}
         />
       )}
+      showSummary={activeTab === "overview"}
       summary={(detail) => {
         const vendorId = nestedId(detail.vendor);
         return (

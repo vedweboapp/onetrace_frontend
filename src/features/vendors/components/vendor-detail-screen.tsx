@@ -22,17 +22,12 @@ import {
   EntityDetailTabLoadingState,
   EntityHistoryTab,
 } from "@/shared/components/entity";
-import {
-  DetailBusinessCard,
-} from "@/shared/components/layout/detail-business-card";
-import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { ActiveStatusBadge, CustomizableAppTabs, ConfirmDialog, type AppTabItem } from "@/shared/ui";
-import { getVendorTypeRows } from "@/features/vendors/utils/vendor-nested-fields.util";
+import { CustomizableAppTabs, ConfirmDialog, type AppTabItem } from "@/shared/ui";
 
 type Props = {
   vendorId: number;
@@ -171,41 +166,7 @@ export function VendorDetailScreen({ vendorId }: Props) {
           ) : error && activeTab === "details" ? (
             <EntityDetailErrorState fill message={error} retryLabel={t("detail.retry")} onRetry={retry} />
           ) : detail && activeTab === "details" ? (
-            <div>
-              <div className="px-0 pb-3 pt-1 sm:pb-4">
-                <DetailBusinessCard
-                  title={detail.name}
-                  badge={
-                    <ActiveStatusBadge
-                      active={detail.is_active}
-                      label={detail.is_active ? t("status.active") : t("status.inactive")}
-                    />
-                  }
-                  fields={[
-                    { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
-                    {
-                      key: "type",
-                      label: t("fields.type"),
-                      value: detailCardText(
-                        getVendorTypeRows(detail)
-                          .map((row) => row.name?.trim())
-                          .filter(Boolean)
-                          .join(", "),
-                      ),
-                    },
-                    { key: "email", label: t("fields.email"), value: detailCardText(detail.email) },
-                    { key: "phone", label: t("fields.phone"), value: detailCardText(detail.phone) },
-                    {
-                      key: "status",
-                      label: t("fields.status"),
-                      value: detail.is_active ? t("status.active") : t("status.inactive"),
-                    },
-                  ]}
-                />
-              </div>
-
-              <VendorDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
-            </div>
+            <VendorDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
           ) : loading ? (
             <EntityDetailTabLoadingState />
           ) : error ? (
@@ -221,7 +182,7 @@ export function VendorDetailScreen({ vendorId }: Props) {
           ) : detail && activeTab === "history" ? (
             <EntityHistoryTab
               scope={{ kind: "vendor", id: detail.id }}
-              categories={["purchaseOrders", "purchaseReceives"]}
+              categories={["quotations", "purchaseOrders", "purchaseReceives"]}
             />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline

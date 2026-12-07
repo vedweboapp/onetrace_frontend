@@ -86,6 +86,7 @@ export function ItemDetailScreen({ itemId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      showSummary={activeTab === "details"}
       summary={(detail) => (
         <DetailBusinessCard
           avatar={<DetailBusinessCardAvatar label={detail.name} />}

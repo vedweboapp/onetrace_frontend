@@ -73,6 +73,7 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
         />
       )}
       subtitle={(detail) => dispatchReturnWorkerSubtitle(detail)}
+      showSummary={activeTab === "details"}
       summary={(detail) => {
         const statusLabel =
           detail.status === "pending"

@@ -2,9 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import { formatContactName } from "@/features/contacts/utils/contact-name.util";
 import { updateQuotation } from "@/features/quotations/api/quotation.api";
 import {
@@ -61,8 +59,6 @@ import {
   DetailPanelCard,
 } from "@/shared/components/layout/detail-metric-card";
 import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
-import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { CustomizableAppTabs } from "@/shared/ui";
 import type { CheckmarkSelectOption } from "@/shared/ui/checkmark-select";
 import { routes } from "@/shared/config/routes";
 import {
@@ -274,6 +270,8 @@ const detailEntityLinkClassName =
 
 type Props = {
   detail: QuotationDetail;
+  /** Top-level quote tab content — no nested Details / Scope subtabs. */
+  panel?: "details" | "pricing";
   /** When `customer` is a bare id, resolve the name from your clients cache. */
   customerName?: string;
   /** When `project` is a bare id, resolve the name from your projects cache. */
@@ -298,6 +296,7 @@ type Props = {
 
 export function QuotationDetailBody({
   detail,
+  panel = "details",
   customerName,
   projectName,
   siteNames,
@@ -317,16 +316,6 @@ export function QuotationDetailBody({
   const t = useTranslations("Dashboard.quotations");
   const tMeta = useTranslations("Dashboard.common.detail");
   const tActions = useTranslations("Dashboard.common.actions");
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const tabsStorageKey = useTabOrderStorageKey("quotationDetailBody");
-  const [detailTab, setDetailTab] = React.useState<"project" | "pricing">(() => {
-    const sectionParam = searchParams.get("section");
-    const tabParam = searchParams.get("tab");
-    if (sectionParam === "pricing" || tabParam === "pricing") return "pricing";
-    return "project";
-  });
 
   const statusOptions = React.useMemo(
     () =>
@@ -342,32 +331,6 @@ export function QuotationDetailBody({
     { success: t("updatedToast"), error: t("saveError") },
     onSaved,
   );
-
-  const goToTab = React.useCallback(
-    (tab: "project" | "pricing") => {
-      setDetailTab(tab);
-      const params = new URLSearchParams(searchParams.toString());
-      if (tab === "project") params.delete("section");
-      else params.set("section", tab);
-      if (params.get("tab") === "pricing") params.delete("tab");
-      const qs = params.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-      if (typeof window !== "undefined") {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-    },
-    [pathname, router, searchParams],
-  );
-
-  React.useEffect(() => {
-    const sectionParam = searchParams.get("section");
-    const tabParam = searchParams.get("tab");
-    if (sectionParam === "pricing" || tabParam === "pricing") {
-      setDetailTab("pricing");
-    } else {
-      setDetailTab("project");
-    }
-  }, [detail.id, searchParams]);
 
   const siteRows = React.useMemo(() => quotationSiteListRows(detail, siteNames), [detail, siteNames]);
 
@@ -650,86 +613,9 @@ export function QuotationDetailBody({
 
   const showMapColumn = siteLocationSplit != null;
 
-  return (
-    <DetailPagePadding>
-      <CustomizableAppTabs
-        tabs={[
-          { id: "project", label: t(isServiceQuotation ? "formTabs.details" : "formTabs.project") },
-          { id: "pricing", label: t("formTabs.pricing") },
-        ]}
-        value={detailTab}
-        onValueChange={(id) => goToTab(id as "project" | "pricing")}
-        storageKey={tabsStorageKey}
-        ariaLabel={t("formTabs.aria")}
-        panelIdPrefix="quotation-detail"
-        className="mb-1"
-      />
-      <div
-        role="tabpanel"
-        id="quotation-detail-project"
-        aria-labelledby="quotation-detail-trigger-project"
-        className={cn(detailTab !== "project" && "hidden")}
-      >
-        <DetailPageMapLayout
-          showMap={showMapColumn}
-          mapFillHeight={showMapColumn}
-          mapTitle={t("detail.sectionMap")}
-          map={siteLocationSplit?.map ?? null}
-        >
-          {overviewCard}
-
-          {showMapColumn ? (
-            <DetailPanelCard title={t("detail.sectionSiteAddress")}>
-              {siteLocationSplit?.address ?? (
-                <p className="text-sm text-slate-500 dark:text-slate-400">{t("mapNoStructuredAddress")}</p>
-              )}
-            </DetailPanelCard>
-          ) : null}
-
-          <QuotationDetailPeopleSection
-            detail={detail}
-            additionalContactEntries={additionalContactEntries}
-            t={t}
-            tActions={tActions}
-            contactOptions={contactOptions}
-            salespersonOptions={salespersonOptions}
-            onSaveField={patchField}
-          />
-
-          <ContactRolesPanel
-            rows={resolveContactRoleRows(
-              detail.contacts ??
-                (detail as any).quotation_contact_persons ??
-                (detail as any).contact_persons,
-            )}
-            title={t("detail.panelContactRoles")}
-            emptyLabel={t("detail.contactRolesEmpty")}
-          />
-
-          <DetailSystemMetadataSection
-            createdAt={detail.created_at}
-            modifiedAt={modifiedAt}
-            dateFmt={dateFmt}
-            createdBy={detail.created_by}
-            modifiedBy={detail.modified_by}
-            labels={{
-              sectionTitle: tMeta("systemMetadata"),
-              createdAt: t("fields.createdAt"),
-              updatedAt: t("fields.updatedAt"),
-              createdBy: t("fields.createdBy"),
-              modifiedBy: tMeta("modifiedBy"),
-              notModifiedYet: tMeta("notModifiedYet"),
-            }}
-          />
-        </DetailPageMapLayout>
-      </div>
-
-      <div
-        role="tabpanel"
-        id="quotation-detail-pricing"
-        aria-labelledby="quotation-detail-trigger-pricing"
-        className={cn(detailTab !== "pricing" && "hidden")}
-      >
+  if (panel === "pricing") {
+    return (
+      <DetailPagePadding>
         <DetailPanelCard title={t("levels.sectionsTitle")}>
           {scopeDraft ? (
             <QuotationDraftComposer
@@ -745,7 +631,64 @@ export function QuotationDetailBody({
             <p className="text-sm text-slate-500 dark:text-slate-400">{t("page.editQuoteScopeEmpty")}</p>
           )}
         </DetailPanelCard>
-      </div>
+      </DetailPagePadding>
+    );
+  }
+
+  return (
+    <DetailPagePadding>
+      <DetailPageMapLayout
+        showMap={showMapColumn}
+        mapFillHeight={showMapColumn}
+        mapTitle={t("detail.sectionMap")}
+        map={siteLocationSplit?.map ?? null}
+      >
+        {overviewCard}
+
+        {showMapColumn ? (
+          <DetailPanelCard title={t("detail.sectionSiteAddress")}>
+            {siteLocationSplit?.address ?? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t("mapNoStructuredAddress")}</p>
+            )}
+          </DetailPanelCard>
+        ) : null}
+
+        <QuotationDetailPeopleSection
+          detail={detail}
+          additionalContactEntries={additionalContactEntries}
+          t={t}
+          tActions={tActions}
+          contactOptions={contactOptions}
+          salespersonOptions={salespersonOptions}
+          onSaveField={patchField}
+        />
+
+        <ContactRolesPanel
+          rows={resolveContactRoleRows(
+            detail.contacts ??
+              (detail as any).quotation_contact_persons ??
+              (detail as any).contact_persons,
+          )}
+          title={t("detail.panelContactRoles")}
+          emptyLabel={t("detail.contactRolesEmpty")}
+        />
+
+        <DetailSystemMetadataSection
+          createdAt={detail.created_at}
+          modifiedAt={modifiedAt}
+          dateFmt={dateFmt}
+          createdBy={detail.created_by}
+          modifiedBy={detail.modified_by}
+          labels={{
+            sectionTitle: tMeta("systemMetadata"),
+            createdAt: t("fields.createdAt"),
+            updatedAt: t("fields.updatedAt"),
+            createdBy: t("fields.createdBy"),
+            modifiedBy: tMeta("modifiedBy"),
+            notModifiedYet: tMeta("notModifiedYet"),
+          }}
+        />
+      </DetailPageMapLayout>
     </DetailPagePadding>
   );
 }

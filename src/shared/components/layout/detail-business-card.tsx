@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/core/utils/http.util";
@@ -11,19 +12,30 @@ import {
 
 export type DetailBusinessCardField = {
   key: string;
-  label: ReactNode;
-  value: ReactNode;
+  label?: ReactNode;
+  value?: ReactNode;
+  /**
+   * Full field control (e.g. `DetailEditableField`). When set, renders as-is
+   * inside the metrics grid instead of a read-only metric card.
+   */
+  node?: ReactNode;
 };
 
 /** Collapse when there is enough glanceable data to justify a section toggle. */
 const COLLAPSIBLE_MIN_FIELDS = 4;
 
 type Props = {
-  /** Optional leading mark (initials, logo, icon). */
+  /**
+   * @deprecated Ignored — Business Card header is title-only.
+   */
   avatar?: ReactNode;
-  /** Entity name shown in the section header (right side). */
+  /**
+   * @deprecated Ignored — Business Card header is title-only.
+   */
   title?: ReactNode;
-  /** Optional status / badge on the right of the header. */
+  /**
+   * @deprecated Ignored — Business Card header is title-only.
+   */
   badge?: ReactNode;
   /** Section heading; defaults to “Business Card”. */
   sectionTitle?: ReactNode;
@@ -41,50 +53,36 @@ type Props = {
  * as detail “Details” sections (not a horizontal strip of cells).
  */
 export function DetailBusinessCard({
-  avatar,
-  title,
-  badge,
   sectionTitle,
   fields,
   collapsible,
   className,
 }: Props) {
   const t = useTranslations("Dashboard.common.detail");
-  const visible = fields.filter((f) => f != null);
-  if (visible.length === 0 && !title && !avatar) return null;
+  const visible = fields.filter((f) => f != null && (f.node != null || f.label != null));
+  if (visible.length === 0) return null;
 
   const canCollapse = collapsible ?? visible.length >= COLLAPSIBLE_MIN_FIELDS;
   const heading = sectionTitle ?? t("businessCard");
 
-  const headerRight =
-    avatar || title || badge ? (
-      <div className="flex min-w-0 items-center gap-2">
-        {avatar ? <div className="shrink-0">{avatar}</div> : null}
-        {title ? (
-          <span className="min-w-0 max-w-[10rem] truncate text-sm font-medium text-slate-700 sm:max-w-[16rem] dark:text-slate-200">
-            {title}
-          </span>
-        ) : null}
-        {badge ? <div className="shrink-0">{badge}</div> : null}
-      </div>
-    ) : undefined;
-
   return (
     <DetailPanelCard
       title={heading}
-      headerRight={headerRight}
       collapsible={canCollapse}
-      variant="card"
+      variant="flat"
       className={cn(className)}
-      bodyClassName="pt-1"
       toggleAriaLabel={t("toggleBusinessCard")}
     >
       <DetailMetricsGrid>
-        {visible.map((field) => (
-          <DetailMetricCard key={field.key} label={field.label}>
-            {field.value ?? "—"}
-          </DetailMetricCard>
-        ))}
+        {visible.map((field) =>
+          field.node != null ? (
+            <React.Fragment key={field.key}>{field.node}</React.Fragment>
+          ) : (
+            <DetailMetricCard key={field.key} label={field.label}>
+              {field.value ?? "—"}
+            </DetailMetricCard>
+          ),
+        )}
       </DetailMetricsGrid>
     </DetailPanelCard>
   );

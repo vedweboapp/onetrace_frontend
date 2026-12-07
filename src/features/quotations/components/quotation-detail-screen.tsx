@@ -82,6 +82,7 @@ import { cn } from "@/core/utils/http.util";
 
 type QuotationDetailTabId =
   | "details"
+  | "pricing"
   | "vendors"
   | "jobs"
   | "jobsheets"
@@ -93,7 +94,11 @@ type QuotationDetailTabId =
   | "approvals"
   | "timeline";
 
-function parseQuotationDetailTab(raw: string | null): QuotationDetailTabId {
+function parseQuotationDetailTab(
+  raw: string | null,
+  section: string | null = null,
+): QuotationDetailTabId {
+  if (raw === "pricing" || raw === "scope" || section === "pricing") return "pricing";
   if (raw === "vendors" || raw === "vendor-quotations" || raw === "vendor_quotations") return "vendors";
   if (raw === "jobs") return "jobs";
   if (raw === "jobsheets" || raw === "job-sheets") return "jobsheets";
@@ -139,8 +144,11 @@ export function QuotationDetailScreen({ quotationId }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const requestedTab = parseQuotationDetailTab(searchParams.get("tab"));
-   
+  const requestedTab = parseQuotationDetailTab(
+    searchParams.get("tab"),
+    searchParams.get("section"),
+  );
+
   const [relatedJobs, setRelatedJobs] = React.useState<Job[]>([]);
   const [jobsLoading, setJobsLoading] = React.useState(false);
   const [jobsLoadError, setJobsLoadError] = React.useState<string | null>(null);
@@ -166,9 +174,10 @@ export function QuotationDetailScreen({ quotationId }: Props) {
   const showJobTabs = hasJobs || (wantsJobRelatedTab && !jobsResolved);
 
   const detailTabs = React.useMemo<AppTabItem[]>(() => {
-    // Default service order: Details → Attachments → Vendor quotations → Job → Schedule → Forms → Timeline
+    // Details → Scope & pricing → Attachments → Notes → Vendor quotations → Job tabs → Timeline
     const tabs: AppTabItem[] = [
       { id: "details", label: t("relatedTabs.details") },
+      { id: "pricing", label: t("formTabs.pricing") },
       { id: "attachments", label: t("relatedTabs.attachments") },
       { id: "notes", label: tCommon("notesTab.title") },
       { id: "vendors", label: t("formTabs.vendorQuotations") },
@@ -199,10 +208,21 @@ export function QuotationDetailScreen({ quotationId }: Props) {
     const params = new URLSearchParams(searchParams.toString());
     if (next === "details") params.delete("tab");
     else params.set("tab", next);
-    if (next !== "details") params.delete("section");
+    // Legacy nested subtab used ?section=pricing — always clear it.
+    params.delete("section");
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
+
+  /** Normalize legacy `?section=pricing` onto top-level `?tab=pricing`. */
+  React.useEffect(() => {
+    if (searchParams.get("section") !== "pricing") return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", "pricing");
+    params.delete("section");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
 
   React.useEffect(() => {
     if (requestedTab === activeTab) return;
@@ -492,6 +512,7 @@ export function QuotationDetailScreen({ quotationId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      showSummary={activeTab === "details"}
       summary={(detail) => (
         <DetailBusinessCard
           avatar={
@@ -585,13 +606,7 @@ export function QuotationDetailScreen({ quotationId }: Props) {
                 quotationId={detail.id}
                 quoteName={detail.quote_name}
                 detail={detail}
-                onGoToPricingTab={() => {
-                  const params = new URLSearchParams(searchParams.toString());
-                  params.delete("tab");
-                  params.set("section", "pricing");
-                  const qs = params.toString();
-                  router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-                }}
+                onGoToPricingTab={() => handleTabChange("pricing")}
                 onSent={retry}
               />
             </div>
@@ -755,14 +770,16 @@ export function QuotationDetailScreen({ quotationId }: Props) {
           value: id,
           label: name,
         }));
+        const bodyPanel = activeTab === "pricing" ? "pricing" : "details";
         return (
           <div
             role="tabpanel"
-            id="quotation-detail-tab-details"
-            aria-labelledby="quotation-detail-tab-trigger-details"
+            id={`quotation-detail-tab-${bodyPanel === "pricing" ? "pricing" : "details"}`}
+            aria-labelledby={`quotation-detail-tab-trigger-${bodyPanel === "pricing" ? "pricing" : "details"}`}
             className={entityDetailTabPanelClassName}
           >
             <QuotationDetailBody
+              panel={bodyPanel}
               detail={detail}
               customerName={customerIdForLookup != null ? clientNames[customerIdForLookup] : undefined}
               projectName={projectIdForLookup != null ? projectNames[projectIdForLookup] : undefined}

@@ -120,6 +120,7 @@ export function MaterialRequestDetailScreen({ materialRequestId }: Props) {
           ]}
         />
       )}
+      showSummary={activeTab === "overview"}
       summary={(detail) => {
         const workerId = nestedId(detail.worker_name);
         return (

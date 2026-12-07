@@ -447,17 +447,30 @@ export function JobsPanel() {
         { narrow: true },
       ),
       c.custom("title", t("table.title"), (row) => {
-        const serial = row.job_serial_number?.trim() || null;
-        return (
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className={`truncate font-semibold ${entityNameLinkClassName}`}>{row.title}</span>
-            {serial ? (
-              <span className="truncate text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
-                {serial}
-              </span>
-            ) : null}
-          </span>
-        );
+        const rawTitle = row.title?.trim() || "";
+        const title =
+          rawTitle && rawTitle !== "-" && rawTitle !== "—" && rawTitle !== "–" ? rawTitle : "";
+        const serial = row.job_serial_number?.trim() || "";
+        if (title) {
+          return (
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className={`truncate font-semibold ${entityNameLinkClassName}`}>{title}</span>
+              {serial ? (
+                <span className="truncate text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                  {serial}
+                </span>
+              ) : null}
+            </span>
+          );
+        }
+        if (serial) {
+          return (
+            <span className={`truncate font-semibold tabular-nums ${entityNameLinkClassName}`}>
+              {serial}
+            </span>
+          );
+        }
+        return <span className="text-slate-400 dark:text-slate-500">—</span>;
       }),
       c.custom("worker", t("table.assignedWorker"), (r) => {
         const workers = getJobAssignedWorkerRows(r, workerLabelById);
