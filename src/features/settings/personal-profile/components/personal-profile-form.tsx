@@ -230,12 +230,15 @@ const PersonalProfileForm = forwardRef<
                               is_primary: true,
                           },
                       ],
-                emergency_contacts: Array.isArray(initialData?.emergency_contacts) &&
-                initialData.emergency_contacts.length > 0
-                    ? initialData.emergency_contacts.map((contact: any) =>
-                          mapUserEmergencyContactApiToFormRow(contact),
-                      )
-                    : [emptyUserEmergencyContactFormRow()],
+                emergency_contacts:
+                    Array.isArray(initialData?.emergency_contacts) &&
+                    initialData.emergency_contacts.length > 0
+                        ? [
+                              mapUserEmergencyContactApiToFormRow(
+                                  initialData.emergency_contacts[0],
+                              ),
+                          ]
+                        : [emptyUserEmergencyContactFormRow()],
             });
         }
     }, [initialData, reset]);
@@ -267,15 +270,6 @@ const PersonalProfileForm = forwardRef<
         name: "addresses",
     });
 
-    const {
-        fields: emergencyContactFields,
-        append: appendEmergencyContact,
-        remove: removeEmergencyContact,
-    } = useFieldArray({
-        control,
-        name: "emergency_contacts",
-    });
-
     // Helper function to convert image to base64
     const imageToBase64 = async (file: File | Blob): Promise<string> => {
         return new Promise((resolve, reject) => {
@@ -305,7 +299,7 @@ const PersonalProfileForm = forwardRef<
                     bank_account_number: data.bank_account_number?.trim() || null,
                 },
                 emergency_contacts: mapUserEmergencyContactsFormToPayload(
-                    (data.emergency_contacts ?? []).map((row) => ({
+                    (data.emergency_contacts ?? []).slice(0, 1).map((row) => ({
                         ...(typeof row.id === "number" && row.id > 0 ? { id: row.id } : {}),
                         emergency_contact_name: row.emergency_contact_name ?? "",
                         emergency_contact_relationship: row.emergency_contact_relationship ?? "",
@@ -447,17 +441,12 @@ const PersonalProfileForm = forwardRef<
         if (phoneFields.length === 0) {
             appendPhone({ phone: "", is_primary: true });
         }
-        if (emergencyContactFields.length === 0) {
-            appendEmergencyContact(emptyUserEmergencyContactFormRow());
-        }
     }, [
         isEditing,
         emailFields.length,
         phoneFields.length,
-        emergencyContactFields.length,
         appendEmail,
         appendPhone,
-        appendEmergencyContact,
     ]);
 
     useImperativeHandle(ref, () => ({
@@ -598,105 +587,67 @@ const PersonalProfileForm = forwardRef<
             ) : null}
 
             {showEmergencyContacts ? (
-            <FormSectionCard title={t("EmergencyContacts")} icon={<ShieldAlert size={20} />}>
-                <div className="space-y-4">
-                    {emergencyContactFields.map((contactField, index) => (
-                        <div
-                            key={contactField.id}
-                            className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
-                        >
-                            <div className="flex items-center justify-between gap-3">
-                                <h3 className="text-[length:var(--dash-body-size,0.875rem)] font-semibold text-slate-900 dark:text-slate-100">
-                                    {t("EmergencyContactN", { n: index + 1 })}
-                                </h3>
-                                {isEditing && emergencyContactFields.length > 1 ? (
-                                    <AppButton
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className="gap-1.5 text-slate-500 hover:text-red-600"
-                                        onClick={() => removeEmergencyContact(index)}
-                                    >
-                                        <Trash2 size={14} /> {t("RemoveEmergencyContact")}
-                                    </AppButton>
-                                ) : null}
-                            </div>
-                            <FormFieldRow cols="2">
-                                <Input
-                                    label={t("EmergencyContactName")}
-                                    register={register(
-                                        `emergency_contacts.${index}.emergency_contact_name` as const,
-                                    )}
-                                    readOnly={!isEditing}
-                                />
-                                <Input
-                                    label={t("EmergencyContactRelationship")}
-                                    register={register(
-                                        `emergency_contacts.${index}.emergency_contact_relationship` as const,
-                                    )}
-                                    readOnly={!isEditing}
-                                />
-                                <FieldGroup
-                                    label={t("EmergencyContactMobilePhone")}
-                                    htmlFor={`profile-emergency-mobile-${index}`}
-                                >
-                                    <SurfacePhoneField
-                                        control={control}
-                                        name={`emergency_contacts.${index}.emergency_contact_mobile_phone` as const}
-                                        id={`profile-emergency-mobile-${index}`}
-                                        label=""
-                                        disabled={!isEditing}
-                                        countryIso={phoneCountry}
-                                    />
-                                </FieldGroup>
-                                <FieldGroup
-                                    label={t("EmergencyContactWorkPhone")}
-                                    htmlFor={`profile-emergency-work-${index}`}
-                                >
-                                    <SurfacePhoneField
-                                        control={control}
-                                        name={`emergency_contacts.${index}.emergency_contact_work_phone` as const}
-                                        id={`profile-emergency-work-${index}`}
-                                        label=""
-                                        disabled={!isEditing}
-                                        countryIso={phoneCountry}
-                                    />
-                                </FieldGroup>
-                                <FieldGroup
-                                    label={t("EmergencyContactAltPhone")}
-                                    htmlFor={`profile-emergency-alt-${index}`}
-                                >
-                                    <SurfacePhoneField
-                                        control={control}
-                                        name={`emergency_contacts.${index}.emergency_contact_alt_phone` as const}
-                                        id={`profile-emergency-alt-${index}`}
-                                        label=""
-                                        disabled={!isEditing}
-                                        countryIso={phoneCountry}
-                                    />
-                                </FieldGroup>
-                                <Input
-                                    label={t("EmergencyContactAddress")}
-                                    register={register(
-                                        `emergency_contacts.${index}.emergency_contact_address` as const,
-                                    )}
-                                    readOnly={!isEditing}
-                                />
-                            </FormFieldRow>
-                        </div>
-                    ))}
-                    {isEditing ? (
-                        <AppButton
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => appendEmergencyContact(emptyUserEmergencyContactFormRow())}
-                            className="gap-2"
-                        >
-                            <Plus size={14} /> {t("AddEmergencyContact")}
-                        </AppButton>
-                    ) : null}
-                </div>
+            <FormSectionCard title={t("EmergencyContact")} icon={<ShieldAlert size={20} />}>
+                <FormFieldRow cols="2">
+                    <Input
+                        label={t("EmergencyContactName")}
+                        register={register("emergency_contacts.0.emergency_contact_name")}
+                        readOnly={!isEditing}
+                    />
+                    <Input
+                        label={t("EmergencyContactRelationship")}
+                        register={register("emergency_contacts.0.emergency_contact_relationship")}
+                        readOnly={!isEditing}
+                    />
+                </FormFieldRow>
+                <FormFieldRow cols="2">
+                    <FieldGroup
+                        label={t("EmergencyContactMobilePhone")}
+                        htmlFor="profile-emergency-mobile"
+                    >
+                        <SurfacePhoneField
+                            control={control}
+                            name="emergency_contacts.0.emergency_contact_mobile_phone"
+                            id="profile-emergency-mobile"
+                            label=""
+                            disabled={!isEditing}
+                            countryIso={phoneCountry}
+                        />
+                    </FieldGroup>
+                    <FieldGroup
+                        label={t("EmergencyContactWorkPhone")}
+                        htmlFor="profile-emergency-work"
+                    >
+                        <SurfacePhoneField
+                            control={control}
+                            name="emergency_contacts.0.emergency_contact_work_phone"
+                            id="profile-emergency-work"
+                            label=""
+                            disabled={!isEditing}
+                            countryIso={phoneCountry}
+                        />
+                    </FieldGroup>
+                </FormFieldRow>
+                <FormFieldRow cols="2">
+                    <FieldGroup
+                        label={t("EmergencyContactAltPhone")}
+                        htmlFor="profile-emergency-alt"
+                    >
+                        <SurfacePhoneField
+                            control={control}
+                            name="emergency_contacts.0.emergency_contact_alt_phone"
+                            id="profile-emergency-alt"
+                            label=""
+                            disabled={!isEditing}
+                            countryIso={phoneCountry}
+                        />
+                    </FieldGroup>
+                    <Input
+                        label={t("EmergencyContactAddress")}
+                        register={register("emergency_contacts.0.emergency_contact_address")}
+                        readOnly={!isEditing}
+                    />
+                </FormFieldRow>
             </FormSectionCard>
             ) : null}
 

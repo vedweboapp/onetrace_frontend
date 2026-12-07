@@ -19,7 +19,7 @@ type Props = {
   open: boolean;
   parentId: number;
   onClose: () => void;
-  onSaved: (createdId: number) => void;
+  onSaved: (createdId: number, name: string) => void;
 };
 
 export function GroupAddSubgroupModal({ open, parentId, onClose, onSaved }: Props) {
@@ -46,7 +46,7 @@ export function GroupAddSubgroupModal({ open, parentId, onClose, onSaved }: Prop
     try {
       const created = await createGroup({ name: nextName, parent: parentId });
       toastSuccess(t("createdToast"));
-      onSaved(created.id);
+      onSaved(created.id, nextName);
       onClose();
     } catch (error) {
       toastApiError(error, t("nameError"));

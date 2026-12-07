@@ -738,11 +738,11 @@ html[data-font-size] .text-\[12px\],
   order: 1 !important;
 }
 
-/* Flush single-line *display* value text under the label (forms have no inset mismatch).
- * Bordered inline editors + description textareas keep their own padding. */
+/* Keep a small inset on display values (esp. hover-to-edit) so text is not flush
+ * against the hover/input edge. Inline editors keep their own padding below. */
 .dash-appearance-scope[data-form-label="top"] .detail-field .detail-value-surface:not(textarea):not(.detail-textarea-box):not(.detail-inline-editor) {
-  padding-left: 0;
-  padding-right: 0;
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
 }
 
 /* Inline edit inputs always keep breathing room inside the border. */

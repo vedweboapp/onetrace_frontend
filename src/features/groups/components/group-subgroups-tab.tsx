@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { DetailEntityLink } from "@/shared/components/entity";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
 import type { Group, GroupItemRef, GroupSubgroup } from "@/features/groups/types/group.types";
+import { pushGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
 import { useRouter } from "@/i18n/navigation";
 import { routes } from "@/shared/config/routes";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
@@ -152,8 +153,9 @@ export function GroupSubgroupsTab({
       open={addSubgroupOpen}
       parentId={detail.id}
       onClose={() => setAddSubgroupOpen(false)}
-      onSaved={(createdId) => {
+      onSaved={(createdId, createdName) => {
         onSaved?.();
+        pushGroupNavTrail({ id: createdId, name: createdName });
         router.push(`${routes.dashboard.groups}/${createdId}`);
       }}
     />
@@ -224,7 +226,10 @@ export function GroupSubgroupsTab({
                     <DetailEntityLink
                       href={`${routes.dashboard.groups}/${subgroup.id}`}
                       className="shrink-0 text-xs font-medium text-blue-600 hover:underline"
-                      onClick={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        pushGroupNavTrail({ id: subgroup.id, name: subgroup.name });
+                      }}
                     >
                       {t("detail.openSubgroup")}
                     </DetailEntityLink>

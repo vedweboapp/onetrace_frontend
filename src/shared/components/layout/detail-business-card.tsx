@@ -1,7 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/core/utils/http.util";
+import {
+  DetailMetricCard,
+  DetailMetricsGrid,
+  DetailPanelCard,
+} from "./detail-metric-card";
 
 export type DetailBusinessCardField = {
   key: string;
@@ -9,81 +15,78 @@ export type DetailBusinessCardField = {
   value: ReactNode;
 };
 
+/** Collapse when there is enough glanceable data to justify a section toggle. */
+const COLLAPSIBLE_MIN_FIELDS = 4;
+
 type Props = {
   /** Optional leading mark (initials, logo, icon). */
   avatar?: ReactNode;
-  /** Primary title shown beside the avatar. */
+  /** Entity name shown in the section header (right side). */
   title?: ReactNode;
   /** Optional status / badge on the right of the header. */
   badge?: ReactNode;
-  /** Up to 5 glanceable fields. */
+  /** Section heading; defaults to “Business Card”. */
+  sectionTitle?: ReactNode;
   fields: DetailBusinessCardField[];
+  /**
+   * When omitted, collapses only if there are enough fields.
+   * Pass `false` for sparse summaries that should stay as a simple open panel.
+   */
+  collapsible?: boolean;
   className?: string;
 };
 
 /**
- * SaaS-style summary strip for entity detail pages.
- * Sits under tabs / above tab content so key facts stay visible on every tab.
+ * Entity glance panel — same flat/collapsible chrome and 2-column field grid
+ * as detail “Details” sections (not a horizontal strip of cells).
  */
-export function DetailBusinessCard({ avatar, title, badge, fields, className }: Props) {
-  const visible = fields.filter((f) => f != null).slice(0, 5);
+export function DetailBusinessCard({
+  avatar,
+  title,
+  badge,
+  sectionTitle,
+  fields,
+  collapsible,
+  className,
+}: Props) {
+  const t = useTranslations("Dashboard.common.detail");
+  const visible = fields.filter((f) => f != null);
   if (visible.length === 0 && !title && !avatar) return null;
 
+  const canCollapse = collapsible ?? visible.length >= COLLAPSIBLE_MIN_FIELDS;
+  const heading = sectionTitle ?? t("businessCard");
+
+  const headerRight =
+    avatar || title || badge ? (
+      <div className="flex min-w-0 items-center gap-2">
+        {avatar ? <div className="shrink-0">{avatar}</div> : null}
+        {title ? (
+          <span className="min-w-0 max-w-[10rem] truncate text-sm font-medium text-slate-700 sm:max-w-[16rem] dark:text-slate-200">
+            {title}
+          </span>
+        ) : null}
+        {badge ? <div className="shrink-0">{badge}</div> : null}
+      </div>
+    ) : undefined;
+
   return (
-    <section
-      className={cn(
-        "relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white via-slate-50/80 to-sky-50/40",
-        "shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)]",
-        "dark:border-slate-800 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900/80 dark:shadow-none",
-        className,
-      )}
+    <DetailPanelCard
+      title={heading}
+      headerRight={headerRight}
+      collapsible={canCollapse}
+      variant="card"
+      className={cn(className)}
+      bodyClassName="pt-1"
+      toggleAriaLabel={t("toggleBusinessCard")}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 right-0 w-1/3 bg-[radial-gradient(circle_at_top_right,rgba(14,165,233,0.12),transparent_60%)] dark:bg-[radial-gradient(circle_at_top_right,rgba(56,189,248,0.08),transparent_60%)]"
-      />
-
-      {(avatar || title || badge) && (
-        <div className="relative flex items-center gap-3 border-b border-slate-200/70 px-4 py-3 sm:px-5 dark:border-slate-800">
-          {avatar ? <div className="shrink-0">{avatar}</div> : null}
-          <div className="min-w-0 flex-1">
-            {title ? (
-              <h2 className="truncate text-base font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-                {title}
-              </h2>
-            ) : null}
-          </div>
-          {badge ? <div className="shrink-0">{badge}</div> : null}
-        </div>
-      )}
-
-      {visible.length > 0 ? (
-        <div
-          className={cn(
-            "relative grid gap-px bg-slate-200/60 dark:bg-slate-800",
-            visible.length === 1 && "grid-cols-1",
-            visible.length === 2 && "grid-cols-1 sm:grid-cols-2",
-            visible.length === 3 && "grid-cols-1 sm:grid-cols-3",
-            visible.length === 4 && "grid-cols-2 lg:grid-cols-4",
-            visible.length >= 5 && "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
-          )}
-        >
-          {visible.map((field) => (
-            <div
-              key={field.key}
-              className="bg-white/90 px-4 py-3 sm:px-5 dark:bg-slate-950/90"
-            >
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                {field.label}
-              </p>
-              <div className="mt-1 min-w-0 text-sm font-medium text-slate-900 dark:text-slate-100">
-                {field.value ?? "—"}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </section>
+      <DetailMetricsGrid>
+        {visible.map((field) => (
+          <DetailMetricCard key={field.key} label={field.label}>
+            {field.value ?? "—"}
+          </DetailMetricCard>
+        ))}
+      </DetailMetricsGrid>
+    </DetailPanelCard>
   );
 }
 
@@ -94,18 +97,19 @@ export function DetailBusinessCardAvatar({
   label: string;
   className?: string;
 }) {
-  const initials = label
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("") || "?";
+  const initials =
+    label
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "?";
 
   return (
     <span
       aria-hidden
       className={cn(
-        "inline-flex size-10 items-center justify-center rounded-xl bg-slate-900 text-sm font-semibold tracking-wide text-white",
+        "inline-flex size-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-semibold tracking-wide text-white",
         "dark:bg-sky-500 dark:text-slate-950",
         className,
       )}
