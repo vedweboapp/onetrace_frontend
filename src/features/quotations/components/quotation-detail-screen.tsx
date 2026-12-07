@@ -43,7 +43,10 @@ import {
   mergeQuotationSiteOptionRows,
   quotationSiteOptionRowsToRecord,
 } from "@/features/quotations/utils/quotation-site-options.util";
-import { normalizeQuotationStatusValue } from "@/features/quotations/utils/quotation-status.util";
+import {
+  normalizeQuotationStatusValue,
+  quotationStatusLabel,
+} from "@/features/quotations/utils/quotation-status.util";
 import { quotationHasLinkedJob, markServiceQuoteJobCreated, getQuotationLinkedJobId } from "@/features/quotations/utils/quotation-job.util";
 import { fetchJobsForQuotation } from "@/features/quotations/utils/quotation-related-jobs.util";
 import { fetchProjectsPage } from "@/features/projects/api/project.api";
@@ -56,6 +59,14 @@ import {
 } from "@/features/users/utils/load-users-by-role.util";
 import { useDropdownCatalogEpoch } from "@/shared/catalog/use-dropdown-catalog-epoch";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import {
+  detailCardRefName,
+  detailCardText,
+} from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import {
   detailTabStandaloneFillClassName,
@@ -481,6 +492,43 @@ export function QuotationDetailScreen({ quotationId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      summary={(detail) => (
+        <DetailBusinessCard
+          avatar={
+            <DetailBusinessCardAvatar
+              label={detail.quote_name || detail.quotation_serial_number || "Quote"}
+            />
+          }
+          title={detail.quote_name || detail.quotation_serial_number || `#${detail.id}`}
+          fields={[
+            {
+              key: "quote",
+              label: t("fields.quoteName"),
+              value: detailCardText(detail.quote_name || detail.quotation_serial_number),
+            },
+            {
+              key: "customer",
+              label: t("fields.customer"),
+              value: detailCardRefName(detail.customer),
+            },
+            {
+              key: "site",
+              label: t("fields.site"),
+              value: detailCardRefName(detail.site, ["site_name", "name"]),
+            },
+            {
+              key: "project",
+              label: t("fields.project"),
+              value: detailCardRefName(detail.project),
+            },
+            {
+              key: "status",
+              label: t("table.status"),
+              value: quotationStatusLabel(detail.status, t),
+            },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

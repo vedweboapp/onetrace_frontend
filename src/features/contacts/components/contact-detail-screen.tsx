@@ -26,13 +26,18 @@ import {
   EntityDetailScreen,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { buildCurrentPageBackHref, mergeUrlQueryParam } from "@/shared/utils/detail-from-list.util";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { AppButton, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { ActiveStatusBadge, AppButton, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
 
 type Props = {
   contactId: number;
@@ -161,6 +166,41 @@ export function ContactDetailScreen({ contactId }: Props) {
         metaTitle: t("detailMetaTitle"),
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
+      }}
+      summary={(detail) => {
+        const { clientName, vendorName, contactType } = resolveParentNames(detail);
+        const displayName = formatContactName(detail) || `#${detail.id}`;
+        return (
+          <DetailBusinessCard
+            avatar={<DetailBusinessCardAvatar label={displayName} />}
+            title={displayName}
+            badge={
+              <ActiveStatusBadge
+                active={detail.is_active}
+                label={detail.is_active ? t("status.active") : t("status.inactive")}
+              />
+            }
+            fields={[
+              {
+                key: "type",
+                label: t("fields.contactType"),
+                value: contactType === "vendor" ? t("tabs.vendor") : t("tabs.client"),
+              },
+              {
+                key: "parent",
+                label: contactType === "vendor" ? t("fields.vendor") : t("fields.client"),
+                value: detailCardText(contactType === "vendor" ? vendorName : clientName),
+              },
+              { key: "email", label: t("fields.email"), value: detailCardText(detail.email) },
+              { key: "phone", label: t("fields.phone"), value: detailCardText(detail.phone) },
+              {
+                key: "status",
+                label: t("fields.status"),
+                value: detail.is_active ? t("status.active") : t("status.inactive"),
+              },
+            ]}
+          />
+        );
       }}
       headerExtension={
         <CustomizableAppTabs

@@ -10,6 +10,11 @@ import { MATERIAL_REQUEST_PATHS } from "@/features/material-requests/api/materia
 import { MaterialRequestDetailBody } from "@/features/material-requests/components/material-request-detail-body";
 import { MaterialRequestDispatchesTab } from "@/features/material-requests/components/material-request-dispatches-tab";
 import type { MaterialRequestDetail } from "@/features/material-requests/types/material-request.types";
+import {
+  materialRequestJobLabel,
+  materialRequestWorkerLabel,
+  nestedId,
+} from "@/features/material-requests/utils/material-request-nested-fields.util";
 import { loadTechnicianOptions } from "@/features/jobs/utils/load-technician-options.util";
 import { MaterialRequestAttachmentsTab } from "./material-request-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
@@ -20,12 +25,18 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
 } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { buildPathWithStoredBack } from "@/shared/utils/detail-from-list.util";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { AppButton, CustomizableAppTabs } from "@/shared/ui";
+import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 import { cn } from "@/core/utils/http.util";
 
 type Props = {
@@ -109,6 +120,45 @@ export function MaterialRequestDetailScreen({ materialRequestId }: Props) {
           ]}
         />
       )}
+      summary={(detail) => {
+        const workerId = nestedId(detail.worker_name);
+        return (
+          <DetailBusinessCard
+            avatar={<DetailBusinessCardAvatar label={detail.request_number || "Request"} />}
+            title={detail.request_number}
+            fields={[
+              {
+                key: "number",
+                label: t("table.requestNumber"),
+                value: detailCardText(detail.request_number),
+              },
+              {
+                key: "job",
+                label: t("table.jobName"),
+                value: materialRequestJobLabel(detail),
+              },
+              {
+                key: "worker",
+                label: t("fields.workerName"),
+                value: materialRequestWorkerLabel(
+                  detail.worker_name,
+                  workerId != null ? workerNames[workerId] : undefined,
+                ),
+              },
+              {
+                key: "requestedDate",
+                label: t("fields.requestedDate"),
+                value: formatFlexibleApiDate(detail.requested_date, dueFmt) || "—",
+              },
+              {
+                key: "status",
+                label: t("fields.status"),
+                value: detailCardText(statusLabel(detail.status)),
+              },
+            ]}
+          />
+        );
+      }}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

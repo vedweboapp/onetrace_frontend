@@ -12,15 +12,28 @@ import { INVOICE_PATHS } from "@/features/invoices/api/invoice.paths";
 import { InvoiceDetailBody } from "@/features/invoices/components/invoice-detail-body";
 import { InvoiceExportDropdown } from "@/features/invoices/components/invoice-export-dropdown";
 import type { InvoiceContactRef, InvoiceDetail } from "@/features/invoices/types/invoice.types";
-import { nestedId, normalizeInvoiceStatus } from "@/features/invoices/utils/invoice-nested-fields.util";
+import {
+  invoiceClientLabel,
+  invoiceJobOrProjectLabel,
+  invoiceListAmount,
+  nestedId,
+  normalizeInvoiceStatus,
+} from "@/features/invoices/utils/invoice-nested-fields.util";
+import { formatMoneyDisplay } from "@/features/invoices/utils/invoice-money.util";
 import { InvoiceAttachmentsTab } from "./invoice-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
+import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { AppButton, CustomizableAppTabs } from "@/shared/ui";
 
 type Props = {
@@ -33,6 +46,7 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tCommon = useTranslations("Dashboard.common");
   const tabsStorageKey = useTabOrderStorageKey("invoiceDetail");
+  useOrgCurrency();
   const dueFmt = React.useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
@@ -134,6 +148,45 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
           ]}
         />
       )}
+      summary={(detail) => {
+        const clientId = nestedId(detail.client);
+        return (
+          <DetailBusinessCard
+            avatar={<DetailBusinessCardAvatar label={detail.invoice_number || "Invoice"} />}
+            title={detail.invoice_number}
+            fields={[
+              {
+                key: "number",
+                label: t("fields.invoiceNumber"),
+                value: detailCardText(detail.invoice_number),
+              },
+              {
+                key: "client",
+                label: t("fields.clientName"),
+                value: invoiceClientLabel(
+                  detail.client,
+                  clientId != null ? clientNames[clientId] : undefined,
+                ),
+              },
+              {
+                key: "project",
+                label: t("fields.projectName"),
+                value: invoiceJobOrProjectLabel(detail),
+              },
+              {
+                key: "status",
+                label: t("fields.status"),
+                value: statusLabel(detail.status),
+              },
+              {
+                key: "amount",
+                label: t("table.amount"),
+                value: formatMoneyDisplay(invoiceListAmount(detail)),
+              },
+            ]}
+          />
+        );
+      }}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

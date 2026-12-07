@@ -19,6 +19,11 @@ import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 
 type Props = {
@@ -81,6 +86,31 @@ export function ItemDetailScreen({ itemId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      summary={(detail) => (
+        <DetailBusinessCard
+          avatar={<DetailBusinessCardAvatar label={detail.name} />}
+          title={detail.name}
+          fields={[
+            { key: "name", label: t("table.name"), value: detailCardText(detail.name) },
+            { key: "sku", label: t("table.sku"), value: detailCardText(detail.sku) },
+            {
+              key: "type",
+              label: t("table.itemType"),
+              value: detailCardText(detail.item_type),
+            },
+            {
+              key: "qty",
+              label: t("table.quantity"),
+              value: detailCardText(detail.quantity),
+            },
+            {
+              key: "price",
+              label: t("table.prices"),
+              value: detailCardText(detail.selling_price),
+            },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

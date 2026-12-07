@@ -10,15 +10,28 @@ import { fetchPurchaseOrder, updatePurchaseOrderAttachments } from "@/features/p
 import { PURCHASE_ORDER_PATHS } from "@/features/purchase-orders/api/purchase-order.paths";
 import { PurchaseOrderDetailBody } from "@/features/purchase-orders/components/purchase-order-detail-body";
 import type { PurchaseOrderContactRef, PurchaseOrderDetail } from "@/features/purchase-orders/types/purchase-order.types";
-import { nestedId, normalizePurchaseOrderStatus } from "@/features/purchase-orders/utils/purchase-order-nested-fields.util";
+import {
+  nestedId,
+  normalizePurchaseOrderStatus,
+  purchaseOrderListAmount,
+  purchaseOrderProjectLabel,
+  purchaseOrderVendorLabel,
+} from "@/features/purchase-orders/utils/purchase-order-nested-fields.util";
+import { formatMoneyDisplay } from "@/features/invoices/utils/invoice-money.util";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 import { PurchaseOrderAttachmentsTab } from "./purchase-order-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
+import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { CustomizableAppTabs } from "@/shared/ui";
 
 type Props = {
@@ -31,6 +44,7 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
   const tAudit = useTranslations("Dashboard.auditTrails");
   const tCommon = useTranslations("Dashboard.common");
   const tabsStorageKey = useTabOrderStorageKey("purchaseOrderDetail");
+  useOrgCurrency();
   const dueFmt = React.useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
@@ -130,6 +144,47 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
           ]}
         />
       )}
+      summary={(detail) => {
+        const vendorId = nestedId(detail.vendor);
+        return (
+          <DetailBusinessCard
+            avatar={
+              <DetailBusinessCardAvatar label={detail.purchase_order_number || "PO"} />
+            }
+            title={detail.purchase_order_number}
+            fields={[
+              {
+                key: "number",
+                label: t("fields.purchaseOrderNumber"),
+                value: detailCardText(detail.purchase_order_number),
+              },
+              {
+                key: "vendor",
+                label: t("fields.vendorName"),
+                value: purchaseOrderVendorLabel(
+                  detail.vendor,
+                  vendorId != null ? vendorNames[vendorId] : undefined,
+                ),
+              },
+              {
+                key: "project",
+                label: t("fields.projectName"),
+                value: purchaseOrderProjectLabel(detail),
+              },
+              {
+                key: "status",
+                label: t("fields.status"),
+                value: statusLabel(detail.status),
+              },
+              {
+                key: "amount",
+                label: t("table.amount"),
+                value: formatMoneyDisplay(purchaseOrderListAmount(detail)),
+              },
+            ]}
+          />
+        );
+      }}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}

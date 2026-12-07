@@ -104,7 +104,7 @@ export function DispatchLineDetailContent({
 
       {showActions && returnable > 0 ? (
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/40">
-          <p className="mb-3 text-xs text-slate-600 dark:text-slate-400">{t("restock.hint")}</p>
+          <p className="mb-3 text-xs text-slate-600  dark:text-slate-400">{t("restock.hint")}</p>
           <label className="mb-4 flex items-center justify-between gap-3">
             <span className="text-sm font-medium">{t("restock.returnQty")}</span>
             <input

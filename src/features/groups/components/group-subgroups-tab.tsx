@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { DetailEntityLink } from "@/shared/components/entity";
+import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
 import type { Group, GroupItemRef, GroupSubgroup } from "@/features/groups/types/group.types";
+import { useRouter } from "@/i18n/navigation";
 import { routes } from "@/shared/config/routes";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import {
@@ -18,6 +20,8 @@ import {
   DetailPanelCard,
   detailPageStackClassName,
 } from "@/shared/components/layout/detail-metric-card";
+import { detailTabStandaloneFillClassName } from "@/shared/components/layout/detail-tab-layout";
+import { AppButton, DashboardEmptyState } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 
 function formatItemLabel(name: string, abbreviation?: string | null) {
@@ -41,7 +45,14 @@ function ItemsTable({
   moneyDisplay: (value: string | number | null | undefined) => string;
 }) {
   if (items.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">{t("detail.noItems")}</p>;
+    return (
+      <DashboardEmptyState
+        compact
+        iconName="compositeItems"
+        title={t("detail.itemsEmptyTitle")}
+        description={t("detail.itemsEmptyDescription")}
+      />
+    );
   }
 
   return (
@@ -105,28 +116,84 @@ function ItemsTable({
   );
 }
 
-export function GroupSubgroupsTab({ detail }: { detail: Group }) {
+export function GroupSubgroupsTab({
+  detail,
+  onSaved,
+}: {
+  detail: Group;
+  onSaved?: () => void;
+}) {
   const t = useTranslations("Dashboard.groups");
+  const router = useRouter();
   const { formatMoneyValue: moneyDisplay } = useOrgCurrency();
   const subgroups = detail.subgroups ?? [];
   const [openId, setOpenId] = React.useState<number | null>(subgroups[0]?.id ?? null);
+  const [addSubgroupOpen, setAddSubgroupOpen] = React.useState(false);
 
   React.useEffect(() => {
     setOpenId(detail.subgroups?.[0]?.id ?? null);
   }, [detail.id, detail.subgroups]);
 
+  const addSubgroupButton = (
+    <AppButton
+      type="button"
+      variant="primary"
+      size="sm"
+      className="gap-1.5"
+      onClick={() => setAddSubgroupOpen(true)}
+    >
+      <Plus className="size-3.5" aria-hidden />
+      {t("detail.addSubgroup")}
+    </AppButton>
+  );
+
+  const addSubgroupModal = (
+    <GroupAddSubgroupModal
+      open={addSubgroupOpen}
+      parentId={detail.id}
+      onClose={() => setAddSubgroupOpen(false)}
+      onSaved={(createdId) => {
+        onSaved?.();
+        router.push(`${routes.dashboard.groups}/${createdId}`);
+      }}
+    />
+  );
+
   if (subgroups.length === 0) {
     return (
-      <DetailPagePadding>
-        <p className="py-6 text-sm text-slate-500 dark:text-slate-400">{t("detail.noSubgroups")}</p>
-      </DetailPagePadding>
+      <>
+        <div className={detailTabStandaloneFillClassName}>
+          <DashboardEmptyState
+            fill
+            iconName="groups"
+            title={t("detail.subgroupsEmptyTitle")}
+            description={t("detail.subgroupsEmptyDescription")}
+            action={addSubgroupButton}
+          />
+        </div>
+        {addSubgroupModal}
+      </>
     );
   }
 
   return (
     <DetailPagePadding>
       <div className={detailPageStackClassName}>
-        <DetailPanelCard title={t("detail.sectionSubgroups")}>
+        <DetailPanelCard
+          title={t("detail.sectionSubgroups")}
+          headerRight={
+            <AppButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setAddSubgroupOpen(true)}
+            >
+              <Plus className="size-3.5" aria-hidden />
+              {t("detail.addSubgroup")}
+            </AppButton>
+          }
+        >
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
             {subgroups.map((subgroup: GroupSubgroup) => {
               const open = openId === subgroup.id;
@@ -173,6 +240,8 @@ export function GroupSubgroupsTab({ detail }: { detail: Group }) {
           </ul>
         </DetailPanelCard>
       </div>
+
+      {addSubgroupModal}
     </DetailPagePadding>
   );
 }

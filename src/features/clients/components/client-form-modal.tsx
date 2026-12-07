@@ -165,7 +165,7 @@ export function ClientFormModal({ open, onClose, mode, client, onSaved, onCreate
                 register={register}
                 name="email"
                 id="client-email"
-                label={t("fields.email")}
+                label={t("fields.email ")}
                 kind="email"
                 required
                 autoComplete="email"

@@ -18,10 +18,18 @@ import {
   EntityDetailScreen,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import {
+  detailCardRefName,
+  detailCardText,
+} from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { ActiveStatusBadge, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
 
 function siteClientId(site: Site): number | null {
   if (typeof site.client === "number" && Number.isFinite(site.client) && site.client > 0) return site.client;
@@ -109,6 +117,33 @@ export function SiteDetailScreen({ siteId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      summary={(detail) => (
+        <DetailBusinessCard
+          avatar={<DetailBusinessCardAvatar label={detail.site_name} />}
+          title={detail.site_name}
+          badge={
+            <ActiveStatusBadge
+              active={detail.is_active}
+              label={detail.is_active ? t("status.active") : t("status.inactive")}
+            />
+          }
+          fields={[
+            { key: "name", label: t("fields.siteName"), value: detailCardText(detail.site_name) },
+            {
+              key: "client",
+              label: t("fields.client"),
+              value: detailCardText(siteClientName(detail, clientNameById) || detailCardRefName(detail.client)),
+            },
+            { key: "city", label: t("fields.city"), value: detailCardText(detail.city) },
+            { key: "country", label: t("fields.country"), value: detailCardText(detail.country) },
+            {
+              key: "status",
+              label: t("fields.status"),
+              value: detail.is_active ? t("status.active") : t("status.inactive"),
+            },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}
