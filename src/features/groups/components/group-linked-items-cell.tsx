@@ -6,6 +6,7 @@ import {
   groupLinkedItemDisplayName,
   groupLinkedItemStatsLine,
 } from "@/features/groups/utils/group-linked-item-display.util";
+import { nestedId } from "@/features/invoices/utils/invoice-nested-fields.util";
 
 type Props = {
   items: GroupItemRef[] | undefined;
@@ -40,7 +41,7 @@ export function GroupLinkedItemsCell({ items, compositeById, maxItems, moreLabel
         );
       })}
       {remaining > 0 ? (
-        <li className="text-xs text-slate-500 dark:text-slate-400">
+        <li className="text-xs text-slate-500  dark:text-slate-400">
           {moreLabel ? moreLabel(remaining) : `+${remaining} more`}
         </li>
       ) : null}

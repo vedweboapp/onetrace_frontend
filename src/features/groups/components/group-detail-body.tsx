@@ -6,15 +6,13 @@ import { useTranslations } from "next-intl";
 import { DetailEntityLink, DetailSystemMetadataSection } from "@/shared/components/entity";
 import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
-import { updateGroup } from "@/features/groups/api/group.api";
 import { GroupAddItemsModal } from "@/features/groups/components/group-add-items-modal";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
 import type { Group } from "@/features/groups/types/group.types";
+import { pushGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
 import { useRouter } from "@/i18n/navigation";
 import { routes } from "@/shared/config/routes";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
-import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
-import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
 import {
   DetailLinkedTable,
   DetailLinkedTableRow,
@@ -22,8 +20,6 @@ import {
   detailLinkedTableCellClassName,
 } from "@/shared/components/layout/detail-linked-table";
 import {
-  DetailMetricCard,
-  DetailMetricsGrid,
   DetailPagePadding,
   DetailPanelCard,
   detailPageStackClassName,
@@ -53,7 +49,6 @@ export function GroupDetailBody({
 }) {
   const t = useTranslations("Dashboard.groups");
   const tMeta = useTranslations("Dashboard.common.detail");
-  const tActions = useTranslations("Dashboard.common.actions");
   const router = useRouter();
   const { formatMoneyValue: moneyDisplay } = useOrgCurrency();
   const linkedItems = detail.items ?? [];
@@ -61,12 +56,6 @@ export function GroupDetailBody({
   const [compositeById, setCompositeById] = React.useState<Map<number, CompositeItem>>(new Map());
   const [addSubgroupOpen, setAddSubgroupOpen] = React.useState(false);
   const [addItemsOpen, setAddItemsOpen] = React.useState(false);
-
-  const patchField = useDetailPatch(
-    (body: Parameters<typeof updateGroup>[1]) => updateGroup(detail.id, body),
-    { success: t("modal.updatedToast"), error: t("detailLoadError") },
-    onSaved,
-  );
 
   React.useEffect(() => {
     if (linkedItems.length === 0) {
@@ -88,6 +77,11 @@ export function GroupDetailBody({
     };
   }, [detail.id, linkedItems.length]);
 
+  function openSubgroup(id: number, name: string) {
+    pushGroupNavTrail({ id, name });
+    router.push(`${routes.dashboard.groups}/${id}`);
+  }
+
   const addSubgroupButton = (
     <AppButton
       type="button"
@@ -95,8 +89,7 @@ export function GroupDetailBody({
       size="sm"
       className="gap-1.5"
       onClick={() => setAddSubgroupOpen(true)}
-    > 
-
+    >
       <Plus className="size-3.5" aria-hidden />
       {t("detail.addSubgroup")}
     </AppButton>
@@ -118,53 +111,72 @@ export function GroupDetailBody({
   return (
     <DetailPagePadding>
       <div className={detailPageStackClassName}>
-        <DetailPanelCard title={t("detail.sectionOverview")}>
-          <DetailMetricsGrid>
-            <DetailEditableField
-              label={t("table.name")}
-              value={detail.name}
-              kind="text"
-              required
-              requiredMessage={t("modal.nameError")}
-              editAriaLabel={tActions("edit")}
-              onSave={(next) => patchField({ name: next.trim() })}
-            >
-              <span className="break-words">{detail.name}</span>
-            </DetailEditableField>
-            <DetailMetricCard label={t("table.itemCount")}>
-              <span className="tabular-nums">{linkedItems.length}</span>
-            </DetailMetricCard>
-            <DetailMetricCard label={t("detail.subgroupCount")}>
-              <span className="tabular-nums">{subgroups.length}</span>
-            </DetailMetricCard>
-          </DetailMetricsGrid>
-        </DetailPanelCard>
-
         <DetailPanelCard title={t("detail.sectionSubgroups")} headerRight={addSubgroupButton}>
           {subgroups.length > 0 ? (
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
-              {subgroups.map((subgroup) => (
-                <li key={subgroup.id}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50 sm:px-4 dark:hover:bg-slate-900/50"
-                    onClick={() => router.push(`${routes.dashboard.groups}/${subgroup.id}`)}
+            <DetailLinkedTable
+              rowNumberHeader={t("detail.colNo")}
+              columns={[
+                { id: "name", header: t("table.name"), widthClass: "w-[55%]" },
+                {
+                  id: "items",
+                  header: t("table.itemCount"),
+                  narrow: true,
+                  align: "right",
+                  widthClass: "w-[20%]",
+                },
+                {
+                  id: "open",
+                  header: t("detail.openSubgroup"),
+                  narrow: true,
+                  align: "right",
+                  widthClass: "w-[25%]",
+                },
+              ]}
+            >
+              {subgroups.map((subgroup, index) => (
+                <DetailLinkedTableRow key={subgroup.id} index={index}>
+                  <DetailLinkedTableTd
+                    className={detailLinkedTableCellClassName({
+                      align: "left",
+                      cellClassName: "font-medium text-slate-900 dark:text-slate-100",
+                    })}
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
-                        {subgroup.name}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {t("detail.subgroupItemCount", { count: subgroup.items?.length ?? 0 })}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-xs font-medium text-blue-600">
+                    <button
+                      type="button"
+                      className="block max-w-full truncate text-left text-blue-600 underline-offset-2 hover:underline"
+                      onClick={() => openSubgroup(subgroup.id, subgroup.name)}
+                    >
+                      {subgroup.name}
+                    </button>
+                  </DetailLinkedTableTd>
+                  <DetailLinkedTableTd
+                    narrow
+                    className={detailLinkedTableCellClassName({
+                      align: "right",
+                      narrow: true,
+                      cellClassName: "tabular-nums",
+                    })}
+                  >
+                    {subgroup.items?.length ?? 0}
+                  </DetailLinkedTableTd>
+                  <DetailLinkedTableTd
+                    narrow
+                    className={detailLinkedTableCellClassName({
+                      align: "right",
+                      narrow: true,
+                    })}
+                  >
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-blue-600 hover:underline"
+                      onClick={() => openSubgroup(subgroup.id, subgroup.name)}
+                    >
                       {t("detail.openSubgroup")}
-                    </span>
-                  </button>
-                </li>
+                    </button>
+                  </DetailLinkedTableTd>
+                </DetailLinkedTableRow>
               ))}
-            </ul>
+            </DetailLinkedTable>
           ) : (
             <DashboardEmptyState
               compact
@@ -308,8 +320,9 @@ export function GroupDetailBody({
         open={addSubgroupOpen}
         parentId={detail.id}
         onClose={() => setAddSubgroupOpen(false)}
-        onSaved={(createdId) => {
+        onSaved={(createdId, createdName) => {
           onSaved?.();
+          pushGroupNavTrail({ id: createdId, name: createdName });
           router.push(`${routes.dashboard.groups}/${createdId}`);
         }}
       />

@@ -7,24 +7,23 @@ import { deleteGroup, fetchGroup } from "@/features/groups/api/group.api";
 import { GROUP_PATHS } from "@/features/groups/api/group.paths";
 import { GroupDetailBody } from "@/features/groups/components/group-detail-body";
 import type { Group } from "@/features/groups/types/group.types";
-import { buildGroupBreadcrumbSegments } from "@/features/groups/utils/group-breadcrumb.util";
+import {
+  buildGroupNavBreadcrumbSegments,
+  syncGroupNavTrailForDetail,
+  type GroupNavTrailEntry,
+} from "@/features/groups/utils/group-breadcrumb.util";
 import { GroupAttachmentsTab } from "./group-attachments-tab";
 import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
 import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailDeleteEditActions,
-  EntityDetailErrorState,
-  EntityDetailLoadingSkeleton,
   EntityDetailScreen,
 } from "@/shared/components/entity";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
-import { DetailBusinessCard } from "@/shared/components/layout/detail-business-card";
-import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
-import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import {
   EntityPathBreadcrumb,
   type EntityPathSegment,
@@ -48,7 +47,23 @@ export function GroupDetailScreen({ groupId }: Props) {
   const [pathSegments, setPathSegments] = React.useState<EntityPathSegment[]>([
     { label: tMaterials("tabs.groups"), href: routes.dashboard.groups },
   ]);
-  const [loadedDetail, setLoadedDetail] = React.useState<Group | null>(null);
+
+  const catalogueLabel = tMaterials("tabs.groups");
+
+  const applyTrail = React.useCallback(
+    (trail: GroupNavTrailEntry[]) => {
+      setPathSegments(buildGroupNavBreadcrumbSegments(catalogueLabel, trail));
+    },
+    [catalogueLabel],
+  );
+
+  const handleDetailChange = React.useCallback(
+    (detail: Group | null) => {
+      if (!detail) return;
+      applyTrail(syncGroupNavTrailForDetail(detail));
+    },
+    [applyTrail],
+  );
 
   async function confirmDelete() {
     if (!detailForDelete) return;
@@ -56,8 +71,7 @@ export function GroupDetailScreen({ groupId }: Props) {
     try {
       await deleteGroup(detailForDelete.id);
       toastSuccess(t("deletedToast"));
-      const parentHref = pathSegments.length > 2 ? pathSegments[pathSegments.length - 2]?.href : null;
-      router.push(parentHref || routes.dashboard.groups);
+      router.push(routes.dashboard.groups);
     } catch (error) {
       toastApiError(error, t("loadError"));
     } finally {
@@ -74,26 +88,6 @@ export function GroupDetailScreen({ groupId }: Props) {
     ],
     [tAudit, tCommon],
   );
-  const allowedTabIds = React.useMemo(() => new Set(detailTabs.map((tab) => tab.id)), [detailTabs]);
-
-  React.useEffect(() => {
-    if (!allowedTabIds.has(activeTab)) setActiveTab("details");
-  }, [activeTab, allowedTabIds]);
-
-  React.useEffect(() => {
-    if (!loadedDetail) return;
-    let cancelled = false;
-    void (async () => {
-      const segments = await buildGroupBreadcrumbSegments(
-        loadedDetail,
-        tMaterials("tabs.groups"),
-      );
-      if (!cancelled) setPathSegments(segments);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [loadedDetail, tMaterials]);
 
   return (
     <EntityDetailScreen
@@ -102,7 +96,7 @@ export function GroupDetailScreen({ groupId }: Props) {
       listRoute={routes.dashboard.groups}
       loadError={t("detailLoadError")}
       fetch={fetchGroup}
-      onDetailChange={setLoadedDetail}
+      onDetailChange={handleDetailChange}
       getTitle={() => <EntityPathBreadcrumb segments={pathSegments} />}
       labels={{
         metaTitle: t("detailMetaTitle"),
@@ -145,58 +139,22 @@ export function GroupDetailScreen({ groupId }: Props) {
           isBusy={deleting}
         />
       }
-      renderSurface={({ detail, loading, error, retry, dateFmt }) => (
-        <div
-          role="tabpanel"
-          id={`group-detail-tab-${activeTab}`}
-          aria-labelledby={`group-detail-tab-trigger-${activeTab}`}
-          className={entityDetailTabPanelClassName}
-        >
-          {loading ? (
-            <EntityDetailLoadingSkeleton />
-          ) : error ? (
-            <EntityDetailErrorState message={error} retryLabel={t("detail.retry")} onRetry={retry} />
-          ) : detail && activeTab === "details" ? (
-            <div>
-              <div className="px-0 pb-3 pt-1 sm:pb-4">
-                <DetailBusinessCard
-                  title={detail.name}
-                  fields={[
-                    { key: "name", label: t("table.name"), value: detailCardText(detail.name) },
-                    {
-                      key: "items",
-                      label: t("table.itemCount"),
-                      value: detailCardText(detail.items?.length ?? 0),
-                    },
-                    {
-                      key: "subgroups",
-                      label: t("detail.subgroupCount"),
-                      value: detailCardText(detail.subgroups?.length ?? 0),
-                    },
-                    {
-                      key: "status",
-                      label: t("table.status"),
-                      value: detail.is_active ? t("statusActive") : t("statusInactive"),
-                    },
-                    { key: "id", label: t("detail.metaGroupId"), value: `#${detail.id}` },
-                  ]}
-                />
-              </div>
-              <GroupDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
-            </div>
-          ) : detail && activeTab === "attachments" ? (
-            <GroupAttachmentsTab detail={detail} onSaved={retry} />
-          ) : detail && activeTab === "notes" ? (
-            <EntityNotesTab detailPath={GROUP_PATHS.detail(detail.id)} />
-          ) : detail && activeTab === "timeline" ? (
-            <EntityAuditTimeline
-              module={AUDIT_TRAIL_MODULES.group}
-              objectId={detail.id}
-              dateFmt={dateFmt}
-            />
-          ) : null}
-        </div>
-      )}
-    />
+    >
+      {({ detail, dateFmt, retry }) =>
+        activeTab === "attachments" ? (
+          <GroupAttachmentsTab detail={detail} onSaved={retry} />
+        ) : activeTab === "notes" ? (
+          <EntityNotesTab detailPath={GROUP_PATHS.detail(detail.id)} />
+        ) : activeTab === "timeline" ? (
+          <EntityAuditTimeline
+            module={AUDIT_TRAIL_MODULES.group}
+            objectId={detail.id}
+            dateFmt={dateFmt}
+          />
+        ) : (
+          <GroupDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
+        )
+      }
+    </EntityDetailScreen>
   );
 }

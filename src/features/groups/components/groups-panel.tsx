@@ -46,6 +46,7 @@ import {
   useEntityListMassActions,
 } from "@/shared/mass-actions";
 import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
+import { startGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
 
 const EMPTY_COMPOSITE_BY_ID = new Map<number, never>();
 
@@ -66,7 +67,8 @@ export function GroupsPanel() {
   }, [pathname, searchParams]);
 
   const openGroupDetail = React.useCallback(
-    (id: number) => {
+    (id: number, name?: string) => {
+      startGroupNavTrail({ id, name: name?.trim() || `#${id}` });
       router.push(buildDetailHrefWithListReturn(`${pathname}/${id}`, listHref, id));
     },
     [listHref, pathname, router],
@@ -352,7 +354,7 @@ export function GroupsPanel() {
                       </span>
                     </div>
                   }
-                  onCardClick={() => openGroupDetail(row.id)}
+                  onCardClick={() => openGroupDetail(row.id, row.name)}
                   menu={
                     <DataTableRowActionsMenu
                       menuAriaLabel={tList("openRowActions")}
@@ -384,7 +386,7 @@ export function GroupsPanel() {
           <EntityDataTable
             columns={tableColumns}
             rows={items}
-            onRowClick={(row) => openGroupDetail(row.id)}
+            onRowClick={(row) => openGroupDetail(row.id, row.name)}
             getRowClassName={(row) => highlightClassName(row.id)}
           />
         )}

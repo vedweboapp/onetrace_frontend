@@ -431,6 +431,8 @@
       },
       "detail": {
         "systemMetadata": "Metadatos del sistema",
+        "businessCard": "Tarjeta de negocio",
+        "toggleBusinessCard": "Mostrar u ocultar la tarjeta de negocio",
         "createdAt": "Creado el",
         "updatedAt": "Actualizado el",
         "createdBy": "Creado por",
@@ -1155,6 +1157,7 @@
       "BasicInfo": "Información básica",
       "BankDetails": "Datos bancarios",
       "EmergencyContacts": "Contactos de emergencia",
+      "EmergencyContact": "Contacto de emergencia",
       "FirstName": "Nombre",
       "LastName": "Apellido",
       "ContactDetails": "Detalles de contacto",

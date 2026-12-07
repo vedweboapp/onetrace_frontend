@@ -437,6 +437,8 @@
       },
       "detail": {
         "systemMetadata": "System Metadata",
+        "businessCard": "Business Card",
+        "toggleBusinessCard": "Toggle business card",
         "createdAt": "Created At",
         "updatedAt": "Updated At",
         "createdBy": "Created By",
@@ -1170,6 +1172,7 @@
       "BasicInfo": "Basic Info",
       "BankDetails": "Bank Details",
       "EmergencyContacts": "Emergency Contacts",
+      "EmergencyContact": "Emergency Contact",
       "ContactDetails": "Contact Details",
       "FirstName": "First Name",
       "LastName": "Last Name",
