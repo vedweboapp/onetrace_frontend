@@ -383,6 +383,34 @@ const HTML_ELEMENTS = new Set([
   "track","u","ul","var","video","wbr",
 ]);
 
+function parseSerializedTableAttribute(attrs: string): Record<string, unknown> | null {
+  const match = attrs.match(/\battribute="([^"]*)"|\battribute='([^']*)'/i);
+  if (!match) return null;
+
+  const value = (match[1] ?? match[2])
+    .replace(/&quot;|&#34;/gi, '"')
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&amp;/gi, "&");
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    const attributes: Record<string, unknown> = {};
+    for (const key of ["type", "tax"] as const) {
+      const property = value.match(
+        new RegExp(`\\b${key}\\s*:\\s*'((?:\\\\.|[^'\\\\])*)'`, "i"),
+      );
+      if (property) attributes[key] = property[1].replace(/\\(.)/g, "$1");
+    }
+    return Object.keys(attributes).length > 0 ? attributes : null;
+  }
+
+  return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+    ? parsed as Record<string, unknown>
+    : null;
+}
+
 /**
  * Parses the TipTap HTML content and extracts all unique variable tags,
  * as well as items/pins table blocks with their configured columns.
@@ -390,7 +418,7 @@ const HTML_ELEMENTS = new Set([
  * Handles:
  *  - Raw tag inserted into text:  &lt;comment&gt;  (HTML-encoded in saved HTML)
  *  - Unencoded (edge cases):      <comment>
- *  - Items / Pins Table blocks:   <div data-pins-table="true" ...> → Key: "items_table", Type: "table", Module: "pins", Columns: [...]
+ *  - Items / Pins Table blocks with type/tax in the `attribute` value
  *
  * Returns an array matching the required request shape:
  * { Keys: [{ Key, Type, Module, Columns }] }
@@ -452,12 +480,23 @@ export function extractTemplateKeys(
   let tableMatch: RegExpExecArray | null;
   while ((tableMatch = PINS_TABLE_REGEX.exec(htmlContent)) !== null) {
     const attrsStr = tableMatch[1];
+    const tableAttrs = htmlContent
+      .slice(tableMatch.index + tableMatch[0].length)
+      .match(/^\s*<table\b([^>]*)>/i)?.[1];
+    const serializedAttributes =
+      parseSerializedTableAttribute(attrsStr) ||
+      (tableAttrs ? parseSerializedTableAttribute(tableAttrs) : null);
 
     const keyMatch = attrsStr.match(/\bdata-key=["']([^"']*)["']/i);
     const tableKey = keyMatch?.[1] || "items_table";
 
-    const typeMatch = attrsStr.match(/\bdata-type=["']([^"']*)["']/i);
-    const rawType = typeMatch?.[1];
+    const typeMatch =
+      attrsStr.match(/\stype=["']([^"']*)["']/i) ||
+      attrsStr.match(/\bdata-type=["']([^"']*)["']/i);
+    const rawType =
+      typeof serializedAttributes?.type === "string"
+        ? serializedAttributes.type
+        : typeMatch?.[1];
     const isSubform =
       rawType === "subformtable" ||
       rawType === "subform_table" ||
@@ -508,9 +547,16 @@ export function extractTemplateKeys(
     }
 
     // Extract tax_id from data-tax-id attribute
-    const taxIdMatch = attrsStr.match(/\bdata-tax-id=["']([^"']*)['"]/i);
-    const taxId = taxIdMatch?.[1]
-      ? (isNaN(Number(taxIdMatch[1])) ? taxIdMatch[1] : Number(taxIdMatch[1]))
+    const taxIdMatch =
+      attrsStr.match(/\stax=["']([^"']*)['"]/i) ||
+      attrsStr.match(/\bdata-tax-id=["']([^"']*)['"]/i);
+    const serializedTaxId = serializedAttributes?.tax;
+    const rawTaxId =
+      typeof serializedTaxId === "string" || typeof serializedTaxId === "number"
+        ? String(serializedTaxId)
+        : taxIdMatch?.[1];
+    const taxId = rawTaxId
+      ? (isNaN(Number(rawTaxId)) ? rawTaxId : Number(rawTaxId))
       : null;
 
     keys.push({
@@ -747,9 +793,11 @@ export function hydrateTablesFromKeys(
     ? keys.filter(
         (k) =>
           k.Type === "item_table" ||
+        k.Type === "item-table" ||
           k.Key === "items_table" ||
           k.Key === "pins_table" ||
-          (k as any).type === "item_table",
+        (k as any).type === "item_table" ||
+        (k as any).type === "item-table",
       )
     : [];
 
@@ -772,13 +820,16 @@ export function hydrateTablesFromKeys(
     const cols = Array.from(new Set(rawCols));
 
     const key = matchedKeyItem?.Key || sigKey || "items_table";
-    const type = matchedKeyItem?.Type || "item_table";
+    const type = matchedKeyItem?.Type || "item-table";
     const module = matchedKeyItem?.Module || "pins";
 
     const taxId = (matchedKeyItem as any)?.tax_id ?? (matchedKeyItem as any)?.tax;
-    const taxAttr = taxId != null ? ` data-tax-id="${taxId}"` : "";
+    const escapeValue = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const attribute = `{type: '${escapeValue(type)}'${
+      taxId != null ? `, tax: '${escapeValue(String(taxId))}'` : ""
+    }}`;
 
-    return `<div data-pins-table="true" data-key="${key}" data-type="${type}" data-module="${module}" data-columns="${cols.join(",")}" data-title="Pins List" data-include-total="true"${taxAttr}></div>`;
+    return `<div data-pins-table="true" data-key="${key}" data-module="${module}" data-columns="${cols.join(",")}" data-title="Pins List" data-include-total="true"><table attribute="${attribute}"></table></div>`;
   };
 
   // If already contains <div data-pins-table="true", synchronize columns from keys if present
@@ -974,9 +1025,8 @@ export function extractBinaryFilesFromHtml(html: string): {
       const file = dataUrlToFile(fullDataUrl, fileName);
       if (file) {
         files.push(file);
-        return `<img ${preAttrs}src="${fileName}" data-filename="${fileName}"${postAttrs}>`;
       }
-      return fullMatch;
+      return `<img ${preAttrs}src="${fileName}" data-filename="${fileName}"${postAttrs}>`;
     }
   );
 

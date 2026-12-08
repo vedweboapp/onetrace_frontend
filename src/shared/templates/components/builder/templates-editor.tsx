@@ -1,5 +1,4 @@
-  "use client";
-
+"use client";
 import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
@@ -31,7 +30,9 @@ interface TemplatesEditorProps {
 }
 
 function formatHtml(raw: string): string {
-  const trimmed = raw.trim();
+  const trimmed = raw
+    .trim()
+    .replace(/src=["']data:image\/([^;]+);base64,[^"']+["']/gi, 'src="image.$1"');
   if (!trimmed) return "";
   const voidTags = new Set([
     "area", "base", "br", "col", "embed", "hr", "img", "input",
@@ -232,13 +233,25 @@ export default function TemplatesEditor({
 
   /** Builds the shared save payload (FormData + raw object). */
   const buildPayload = () => {
+    const formRuleMatch = contentRef.current.match(
+      /\bdata-rule-id=["'](\d+)["']/i,
+    );
+    const formRuleId = formRuleMatch ? Number(formRuleMatch[1]) : null;
+
     // Detect whether the document has a global header.
     // A header is "global" when either:
     //   • data-is-global-header="true"  (new format set by this editor)
     //   • data-copy-to-whole="true"     (the copyToWhole toggle — old & new docs)
     const isGlobalHeader =
       /data-is-global-header=["']true["']/i.test(contentRef.current) ||
-      /data-copy-to-whole=["']true["']/i.test(contentRef.current);
+      /<(?:header|div)\b(?=[^>]*\bdata-document-header(?:=["'][^"']*["'])?)(?=[^>]*\bdata-copy-to-whole=["']true["'])[^>]*>/i.test(
+        contentRef.current,
+      );
+    const isGlobalFooter =
+      /data-is-global-footer=["']true["']/i.test(contentRef.current) ||
+      /<footer\b(?=[^>]*\bdata-document-footer(?:=["'][^"']*["'])?)(?=[^>]*\bdata-copy-to-whole=["']true["'])[^>]*>/i.test(
+        contentRef.current,
+      );
 
     const isProjectForms = resolvedModuleName.toLowerCase().trim() === "project_forms";
 
@@ -248,7 +261,9 @@ export default function TemplatesEditor({
       moduleName: resolvedModuleName,
       files: filesRef.current,
       is_global_header: isGlobalHeader,
+      is_global_footer: isGlobalFooter,
       withLabelKeys: withLabelKeysRef.current,
+      ...(formRuleId !== null ? { form_rule: formRuleId } : {}),
       ...(template?.category ? { category: template.category } : {}),
       ...(template?.description ? { description: template.description } : {}),
       ...(template?.id ? { id: template.id } : {}),
@@ -256,7 +271,11 @@ export default function TemplatesEditor({
     };
 
     const payload = buildTemplateSavePayload(templateData);
-    const rawObject = buildTemplateSaveObject(templateData);
+    payload.delete("keys");
+    const rawObject = {
+      ...buildTemplateSaveObject(templateData),
+      content: contentRef.current,
+    };
 
     // Only detect removed attachments if they were genuinely in the initial content and removed by the user
     const deletedAttachmentIds = findDeletedAttachmentIds(

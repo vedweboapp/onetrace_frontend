@@ -68,6 +68,7 @@ export function RuleBlockCard({
   total,
   sections,
   usedSectionCodes,
+  includeUsedSections = false,
   onChange,
   onRemove,
 }: {
@@ -76,13 +77,16 @@ export function RuleBlockCard({
   total: number;
   sections: FormMetadataSection[];
   usedSectionCodes: Set<string>;
+  includeUsedSections?: boolean;
   onChange: (patch: Partial<RuleBlock>) => void;
   onRemove: () => void;
 }) {
   const availableSections = React.useMemo(() => {
-    const filtered = sections.filter(
-      (s) => s.code === block.selectedSectionCode || !usedSectionCodes.has(s.code),
-    );
+    const filtered = includeUsedSections
+      ? sections
+      : sections.filter(
+          (s) => s.code === block.selectedSectionCode || !usedSectionCodes.has(s.code),
+        );
     if (
       block.selectedSectionCode &&
       !filtered.some((s) => s.code === block.selectedSectionCode)
@@ -98,7 +102,13 @@ export function RuleBlockCard({
       ];
     }
     return filtered;
-  }, [sections, block.selectedSectionCode, block.sectionLabelFallback, usedSectionCodes]);
+  }, [
+    sections,
+    block.selectedSectionCode,
+    block.sectionLabelFallback,
+    usedSectionCodes,
+    includeUsedSections,
+  ]);
 
   const currentSection = sections.find((s) => s.code === block.selectedSectionCode);
   const allFields = React.useMemo(() => sections.flatMap((s) => s.fields), [sections]);
@@ -143,8 +153,11 @@ export function RuleBlockCard({
     [loadItemOptions, itemMode],
   );
   const triggerableFields = React.useMemo(
-    () => allFields.filter((f) => !EXCLUDED_TRIGGER_FIELD_TYPES.has(f.field_type)),
-    [allFields],
+    () =>
+      (currentSection?.fields || []).filter(
+        (f) => !EXCLUDED_TRIGGER_FIELD_TYPES.has(f.field_type),
+      ),
+    [currentSection],
   );
   const selectedTriggerField = triggerableFields.find(
     (f) => f.api_name === block.triggerField,
@@ -179,7 +192,12 @@ export function RuleBlockCard({
   };
 
   const handleSectionChange = (code: string) => {
-    onChange({ selectedSectionCode: code, actionApiNames: [] });
+    onChange({
+      selectedSectionCode: code,
+      actionApiNames: [],
+      triggerField: "",
+      triggerValue: "",
+    });
   };
 
   return (
@@ -230,7 +248,26 @@ export function RuleBlockCard({
           Add Trigger Condition (optional)
         </label>
         {block.hasTrigger && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <FieldLabel>Section</FieldLabel>
+              {availableSections.length > 0 ? (
+                <select
+                  value={block.selectedSectionCode}
+                  onChange={(e) => handleSectionChange(e.target.value)}
+                  className={surfaceSelectClassName}
+                >
+                  <option value="">-- Select a section --</option>
+                  {availableSections.map((sec, idx) => (
+                    <option key={`${sec.code}-${idx}`} value={sec.code}>
+                      {sec.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-xs text-slate-500 italic">No sections available.</p>
+              )}
+            </div>
             <div>
               <FieldLabel>Trigger Field</FieldLabel>
               {triggerableFields.length > 0 ? (
@@ -247,13 +284,11 @@ export function RuleBlockCard({
                   ))}
                 </select>
               ) : (
-                <input
-                  type="text"
-                  value={block.triggerField}
-                  onChange={(e) => onChange({ triggerField: e.target.value })}
-                  placeholder="field_api_name"
-                  className={surfaceInputClassName}
-                />
+                <select value="" disabled className={surfaceSelectClassName}>
+                  <option>
+                    {currentSection ? "No triggerable fields in this section" : "Select a section first"}
+                  </option>
+                </select>
               )}
             </div>
             <div>
@@ -331,45 +366,21 @@ export function RuleBlockCard({
         )}
       </div>
 
-      {/* Rest of fields — only shown when trigger is selected */}
+      {/* Rule fields are only editable when this block has a trigger condition. */}
       {block.hasTrigger && (
         <>
-          {/* Section + Action Fields — side by side on desktop */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* Section picker */}
-            <div>
-              <FieldLabel>Section</FieldLabel>
-              {availableSections.length > 0 ? (
-                <select
-                  value={block.selectedSectionCode}
-                  onChange={(e) => handleSectionChange(e.target.value)}
-                  className={surfaceSelectClassName}
-                >
-                  <option value="">-- Select a section --</option>
-                  {availableSections.map((sec, idx) => (
-                    <option key={`${sec.code}-${idx}`} value={sec.code}>
-                      {sec.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <p className="text-xs text-slate-500 italic">No unused sections available.</p>
-              )}
-            </div>
-
-            {/* Action Fields */}
-            <div>
-              <FieldLabel>Action Fields</FieldLabel>
-              <MultiCheckSelect
-                options={actionOptions}
-                values={block.actionApiNames}
-                onChange={(vals) => onChange({ actionApiNames: vals })}
-                listLabel="Section Fields"
-                placeholder="Select action fields..."
-                searchPlaceholder="Search fields..."
-                disabled={actionOptions.length === 0}
-              />
-            </div>
+          {/* Action Fields */}
+          <div>
+            <FieldLabel>Action Fields</FieldLabel>
+            <MultiCheckSelect
+              options={actionOptions}
+              values={block.actionApiNames}
+              onChange={(vals) => onChange({ actionApiNames: vals })}
+              listLabel="Section Fields"
+              placeholder="Select action fields..."
+              searchPlaceholder="Search fields..."
+              disabled={actionOptions.length === 0}
+            />
           </div>
 
           {/* Attachment (file upload) + Item — side by side on desktop */}

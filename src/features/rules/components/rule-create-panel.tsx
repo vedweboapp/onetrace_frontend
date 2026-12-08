@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
 import {
-  createFormRenderRule,
+  createFormRenderRuleGroup,
   fetchProjectFormMetadata,
   fetchProjectFormOptions,
   type FormMetadataSection,
@@ -19,7 +19,13 @@ import {
 import { routes } from "@/shared/config/routes";
 import { AppButton } from "@/shared/ui";
 
-export function RuleCreatePanel({ projectFormId }: { projectFormId: string }) {
+export function RuleCreatePanel({
+  projectFormId,
+  ruleName,
+}: {
+  projectFormId: string;
+  ruleName?: string;
+}) {
   const router = useRouter();
 
   const [projectForms, setProjectForms] = React.useState<ProjectFormOption[]>([]);
@@ -101,13 +107,12 @@ export function RuleCreatePanel({ projectFormId }: { projectFormId: string }) {
       setError(null);
 
       // Find section info from metadata
-      await Promise.all(
+      const rulePayloads =
         blocks.map((block, index) => {
           const sec = sections.find((s) => s.code === block.selectedSectionCode);
-          return createFormRenderRule({
-            project_form: Number(projectFormId),
+          return {
             dynamic_form: null,
-            section_code: `c${index + 1}`,
+            section_code: block.selectedSectionCode,
             section_label: sec?.label ?? block.selectedSectionCode,
             display_order: index + 1,
             action_api_names: block.actionApiNames,
@@ -121,12 +126,23 @@ export function RuleCreatePanel({ projectFormId }: { projectFormId: string }) {
             ignore_values: block.ignoreValuesText.split(",").map((v) => v.trim()),
             items: block.itemId ?? null,
             is_composite: Boolean(block.isComposite),
-            file: block.attachmentFile ?? null,
-          });
-        }),
+          };
+        });
+
+      const createdRuleId = await createFormRenderRuleGroup(
+        {
+          rule_name: ruleName ?? "",
+          project_form: Number(projectFormId),
+          rule_bloks: rulePayloads,
+        },
+        blocks.map((block) => block.attachmentFile ?? null),
       );
 
-      router.push(routes.dashboard.settingsRulesDetail(projectFormId));
+      router.push(
+        createdRuleId != null
+          ? routes.dashboard.settingsRulesDetail(createdRuleId)
+          : routes.dashboard.settingsRules,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create rules.");
     } finally {
@@ -137,7 +153,7 @@ export function RuleCreatePanel({ projectFormId }: { projectFormId: string }) {
   return (
     <div className="p-6 space-y-6">
       <DetailPageHeader
-        title="Create Render Rules"
+        title={ruleName || "Create Render Rules"}
         subtitle={
           <>
             Form: {selectedFormName ?? `#${projectFormId}`}

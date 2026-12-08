@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { mergeAttributes, Extension, Node as TiptapNode } from "@tiptap/core";
+import type { Selection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import TextAlign from "@tiptap/extension-text-align";
@@ -21,6 +22,7 @@ import { TemplateVariablePillExtension } from "./template-variable-pill-extensio
 import { ImageVariableExtension } from "./image-variable-extension";
 import { ContainerBoxExtension } from "./container-box-extension";
 import { DocumentHeaderExtension } from "./document-header-extension";
+import { DocumentFooterExtension } from "./document-footer-extension";
 import { ImageLayoutExtension } from "./image-layout-extension";
 import { SubformTableExtension } from "./subform-table-extension";
 import { RulesBlockExtension } from "./rules-block-extension";
@@ -28,7 +30,11 @@ import { PaginationPlus, PAGE_SIZES } from "tiptap-pagination-plus";
 import { ImageUploaderModal } from "./image-uploader-modal";
 import { PinsListModal } from "./pins-list-modal";
 import { HeaderModal } from "./header-modal";
-import { TemplateVariablesSidebar } from "./variables-sidebar";
+import { FooterModal } from "./footer-modal";
+import {
+  TEMPLATE_BUTTON_STYLE,
+  TemplateVariablesSidebar,
+} from "./variables-sidebar";
 import {
   fetchModuleVariables,
   type VariableItem,
@@ -73,12 +79,33 @@ import {
   Search,
   SquareDashed,
   PanelTop,
+  PanelBottom,
   Printer,
 } from "lucide-react";
 
 // ── Table Grid Picker ──────────────────────────────────────────────────────────
 const TABLE_ROWS = 6;
 const TABLE_COLS = 6;
+
+const TemplateButtonLink = Link.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      isTemplateButton: {
+        default: false,
+        parseHTML: (element) =>
+          element.getAttribute("data-template-button") === "true",
+        renderHTML: (attributes) =>
+          attributes.isTemplateButton
+            ? {
+                "data-template-button": "true",
+                style: TEMPLATE_BUTTON_STYLE,
+              }
+            : {},
+      },
+    };
+  },
+});
 
 function TableGridPicker({ onSelect }: { onSelect: (rows: number, cols: number) => void }) {
   const [hovered, setHovered] = useState<{ r: number; c: number } | null>(null);
@@ -960,7 +987,13 @@ const HEADING_OPTIONS = [
 ];
 
 const TableFloatingActions = React.memo(function TableFloatingActions({ editor }: { editor: Editor | null }) {
-  const [coords, setCoords] = useState<{ top: number; left: number; isColumns: boolean } | null>(null);
+  const [coords, setCoords] = useState<{
+    top: number;
+    left: number;
+    isColumns: boolean;
+    isBorderless: boolean;
+    tablePosition: number;
+  } | null>(null);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -985,6 +1018,19 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
       try {
         const { state, view } = editor;
         const { from } = state.selection;
+        let tablePosition: number | null = null;
+        for (let depth = state.selection.$from.depth; depth > 0; depth -= 1) {
+          if (state.selection.$from.node(depth).type.name === "table") {
+            tablePosition = state.selection.$from.before(depth);
+            break;
+          }
+        }
+        if (tablePosition === null) {
+          setCoords(null);
+          setIsOpen(false);
+          return;
+        }
+
         const resolved = view.domAtPos(from);
         const node = resolved.node instanceof HTMLElement ? resolved.node : resolved.node.parentElement;
 
@@ -1025,6 +1071,11 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
           table.getAttribute("data-borderless") === "true" ||
           editor.getAttributes("table").borderless
         );
+        const isBorderless = Boolean(
+          table.classList.contains("borderless-table") ||
+          table.getAttribute("data-borderless") === "true" ||
+          editor.getAttributes("table").borderless
+        );
 
         // Determine the actual visual top/left of the table.
         // PaginationPlus injects display: contents on tables, causing table.getBoundingClientRect()
@@ -1056,11 +1107,19 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
             prev &&
             Math.abs(prev.top - nextTop) < 1 &&
             Math.abs(prev.left - nextLeft) < 1 &&
-            prev.isColumns === isColumns
+            prev.isColumns === isColumns &&
+            prev.isBorderless === isBorderless &&
+            prev.tablePosition === tablePosition
           ) {
             return prev;
           }
-          return { top: nextTop, left: nextLeft, isColumns };
+          return {
+            top: nextTop,
+            left: nextLeft,
+            isColumns,
+            isBorderless,
+            tablePosition,
+          };
         });
       } catch {
         setCoords(null);
@@ -1085,6 +1144,7 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
     // Only update on selection changes or focus; DO NOT listen to raw "transaction" on every keypress
     editor.on("selectionUpdate", scheduleUpdate);
     editor.on("focus", scheduleUpdate);
+    editor.on("update", scheduleUpdate);
 
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
@@ -1095,6 +1155,7 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
       window.removeEventListener("resize", scheduleUpdate);
       editor.off("selectionUpdate", scheduleUpdate);
       editor.off("focus", scheduleUpdate);
+      editor.off("update", scheduleUpdate);
     };
   }, [editor]);
 
@@ -1110,8 +1171,6 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
       }}
       className="flex items-center gap-1.5 select-none pointer-events-auto text-xs"
       onMouseDown={(e) => {
-        // Prevent clicking inside toolbar from unfocusing editor
-        e.preventDefault();
         e.stopPropagation();
       }}
     >
@@ -1195,22 +1254,70 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
 
           <div className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5" />
 
-          <button
-            type="button"
-            onClick={() => {
-              const isBorderless = Boolean(editor.getAttributes("table").borderless);
-              editor.chain().focus().updateAttributes("table", { borderless: !isBorderless }).run();
-            }}
-            className={cn(
-              "px-2 py-1 rounded text-[11px] font-medium transition cursor-pointer",
-              editor.getAttributes("table").borderless
-                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 font-semibold"
-                : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
-            )}
-            title="Toggle Borders (Clean / Bordered)"
-          >
-            {editor.getAttributes("table").borderless ? "Borders: Off (Clean)" : "Borders: On"}
-          </button>
+          <div className="flex items-center gap-2 px-1.5">
+            <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+              Borders
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-label="Show table borders"
+              aria-checked={!coords.isBorderless}
+              onClick={(event) => {
+                event.stopPropagation();
+                const { state, view } = editor;
+                let targetTablePosition: number | null = null;
+                for (let depth = state.selection.$from.depth; depth > 0; depth -= 1) {
+                  if (state.selection.$from.node(depth).type.name === "table") {
+                    targetTablePosition = state.selection.$from.before(depth);
+                    break;
+                  }
+                }
+                if (targetTablePosition === null) {
+                  const cachedPosition = coords.tablePosition;
+                  if (cachedPosition >= 0 && cachedPosition < state.doc.content.size) {
+                    const cachedNode = state.doc.nodeAt(cachedPosition);
+                    if (cachedNode?.type.name === "table") {
+                      targetTablePosition = cachedPosition;
+                    }
+                  }
+                }
+                if (targetTablePosition === null) return;
+                const targetTableNode = state.doc.nodeAt(targetTablePosition);
+                if (!targetTableNode || targetTableNode.type.name !== "table") return;
+                const borderless = !coords.isBorderless;
+                let transaction = state.tr.setNodeMarkup(targetTablePosition, undefined, {
+                  ...targetTableNode.attrs,
+                  borderless,
+                });
+                targetTableNode.descendants((node, position) => {
+                  if (node.type.name === "tableCell") {
+                    transaction = transaction.setNodeMarkup(
+                      targetTablePosition + 1 + position,
+                      undefined,
+                      { ...node.attrs, borderless },
+                    );
+                  }
+                });
+                view.dispatch(transaction);
+                view.focus();
+              }}
+              className={cn(
+                "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
+                coords.isBorderless
+                  ? "bg-slate-300 dark:bg-slate-600"
+                  : "bg-blue-600",
+              )}
+              title={coords.isBorderless ? "Show table borders" : "Hide table borders"}
+            >
+              <span
+                className={cn(
+                  "absolute left-0.5 size-4 rounded-full bg-white shadow transition-transform",
+                  !coords.isBorderless && "translate-x-4",
+                )}
+              />
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -1262,6 +1369,10 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         font-weight: 500;
         letter-spacing: 0.02em;
         user-select: none;
+      }
+      .template-doc-editor .document-footer-block {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
       }
       @media print {
         @page {
@@ -1422,9 +1533,33 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
       }
       .template-doc-editor .ProseMirror ul { list-style-type: disc; padding-left: 1.5rem; }
       .template-doc-editor .ProseMirror ol { list-style-type: decimal; padding-left: 1.5rem; }
-      .template-doc-editor .ProseMirror h1 { font-size: 1.875rem; font-weight: 700; margin: 1rem 0 0.5rem; }
-      .template-doc-editor .ProseMirror h2 { font-size: 1.5rem; font-weight: 600; margin: 0.875rem 0 0.4rem; }
-      .template-doc-editor .ProseMirror h3 { font-size: 1.25rem; font-weight: 600; margin: 0.75rem 0 0.3rem; }
+      .template-doc-editor .ProseMirror h1 {
+        color: #0f172a;
+        font-size: 1.875rem;
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -0.025em;
+        margin: 1.25rem 0 0.75rem;
+      }
+      .template-doc-editor .ProseMirror h2 {
+        color: #1e3a8a;
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.3;
+        margin: 1rem 0 0.5rem;
+      }
+      .template-doc-editor .ProseMirror h3 {
+        color: #334155;
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.4;
+        margin: 0.75rem 0 0.35rem;
+      }
+      .dark .template-doc-editor .ProseMirror h1 {
+        color: #f1f5f9;
+      }
+      .dark .template-doc-editor .ProseMirror h2 { color: #93c5fd; }
+      .dark .template-doc-editor .ProseMirror h3 { color: #cbd5e1; }
       .template-doc-editor .ProseMirror p { margin: 0.375rem 0; }
       .template-doc-editor .ProseMirror blockquote {
         border-left: 3px solid #3b82f6;
@@ -1447,6 +1582,7 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
       .dark .template-doc-editor .ProseMirror blockquote { color: #94a3b8; background: rgba(59,130,246,0.08); }
       .template-doc-editor .ProseMirror img {
         max-width: 100%;
+        max-height: calc(var(--rm-page-height, 1123px) - var(--rm-margin-top, 48px) - var(--rm-margin-bottom, 48px) - 160px);
         height: auto;
         border-radius: 4px;
         display: inline-block;
@@ -1612,6 +1748,15 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         border-right: 1px dashed #475569 !important;
       }
 
+      .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table):not(.borderless-table):not([data-borderless="true"]):not(:has(td.borderless-cell)) td,
+      .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table):not(.borderless-table):not([data-borderless="true"]):not(:has(td.borderless-cell)) th {
+        border: 1px solid #cbd5e1 !important;
+      }
+      .dark .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table):not(.borderless-table):not([data-borderless="true"]):not(:has(td.borderless-cell)) td,
+      .dark .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table):not(.borderless-table):not([data-borderless="true"]):not(:has(td.borderless-cell)) th {
+        border-color: #334155 !important;
+      }
+
       /* ── Subform Table Node View & Preview Table Styles ── */
       .template-doc-editor .subform-table-node-view {
         break-inside: avoid !important;
@@ -1691,6 +1836,8 @@ interface TemplateEditorRibbonProps {
   /** Only shown when the doc does NOT yet have a global header */
   onOpenHeaderModal?: () => void;
   hasGlobalHeader?: boolean;
+  onOpenFooterModal?: () => void;
+  hasGlobalFooter?: boolean;
 }
 
 const TemplateEditorRibbon = React.memo(function TemplateEditorRibbon({
@@ -1701,6 +1848,8 @@ const TemplateEditorRibbon = React.memo(function TemplateEditorRibbon({
   onOpenPinsListModal,
   onOpenHeaderModal,
   hasGlobalHeader = false,
+  onOpenFooterModal,
+  hasGlobalFooter = false,
 }: TemplateEditorRibbonProps) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [tablePickerOpen, setTablePickerOpen] = useState(false);
@@ -2129,6 +2278,14 @@ const TemplateEditorRibbon = React.memo(function TemplateEditorRibbon({
           <PanelTop size={14} className="text-blue-600 dark:text-blue-400" />
         </ToolbarButton>
       )}
+      {onOpenFooterModal && !hasGlobalFooter && (
+        <ToolbarButton
+          onClick={onOpenFooterModal}
+          title="Create Document Footer"
+        >
+          <PanelBottom size={14} className="text-blue-600 dark:text-blue-400" />
+        </ToolbarButton>
+      )}
 
       <Divider />
 
@@ -2448,6 +2605,7 @@ export default function TemplateDocEditor({
   onSectionWithLabelChange,
 }: TemplateEditorProps) {
   const uploadedFilesRef = useRef<Map<string, File>>(new Map());
+  const imageSelectionRef = useRef<Selection | null>(null);
   const updateTimerRef = useRef<NodeJS.Timeout | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -2455,10 +2613,17 @@ export default function TemplateDocEditor({
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [pinsModalOpen, setPinsModalOpen] = useState(false);
   const [headerModalOpen, setHeaderModalOpen] = useState(false);
+  const [footerModalOpen, setFooterModalOpen] = useState(false);
   const [variablesSidebarCollapsed, setVariablesSidebarCollapsed] = useState(false);
   const [templateVariables, setTemplateVariables] = useState<VariableItem[]>([]);
+  const [buttonDropRequest, setButtonDropRequest] = useState<{
+    id: number;
+    position: number;
+  } | null>(null);
+  const buttonDropRequestIdRef = useRef(0);
   /** True when the document already contains a global (copy-to-whole) header node. */
   const [hasGlobalHeader, setHasGlobalHeader] = useState(false);
+  const [hasGlobalFooter, setHasGlobalFooter] = useState(false);
 
   /** Re-checks whether a global header exists in the current doc. */
   const syncGlobalHeaderState = useCallback((ed: Editor) => {
@@ -2469,6 +2634,15 @@ export default function TemplateDocEditor({
       }
     });
     setHasGlobalHeader(found);
+  }, []);
+  const syncGlobalFooterState = useCallback((ed: Editor) => {
+    let found = false;
+    ed.state.doc.forEach((node) => {
+      if (node.type.name === "documentFooter" && (node.attrs.isGlobalFooter || node.attrs.copyToWhole)) {
+        found = true;
+      }
+    });
+    setHasGlobalFooter(found);
   }, []);
 
   const flushChange = useCallback((ed?: Editor | null) => {
@@ -2495,7 +2669,7 @@ export default function TemplateDocEditor({
       BlockLineHeightExtension,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       Highlight.configure({ multicolor: true }),
-      Link.configure({
+      TemplateButtonLink.configure({
         openOnClick: false,
         autolink: false,
         linkOnPaste: true,
@@ -2510,6 +2684,7 @@ export default function TemplateDocEditor({
       SignatureExtension,
       ContainerBoxExtension,
       DocumentHeaderExtension,
+      DocumentFooterExtension,
       ImageVariableExtension,
       ImageLayoutExtension,
       SubformTableExtension,
@@ -2547,6 +2722,7 @@ export default function TemplateDocEditor({
         const html = preserveSpacesInHtml(ed.getHTML());
         onChangeRef.current?.(html, Array.from(uploadedFilesRef.current.values()));
         syncGlobalHeaderState(ed);
+        syncGlobalFooterState(ed);
       }, 250);
     },
     editorProps: {
@@ -2564,6 +2740,19 @@ export default function TemplateDocEditor({
         },
       },
       handleDrop: (view, event) => {
+        const isTemplateButton = event.dataTransfer?.getData("application/x-template-button");
+        if (isTemplateButton) {
+          event.preventDefault();
+          const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (coordinates) {
+            setButtonDropRequest({
+              id: ++buttonDropRequestIdRef.current,
+              position: coordinates.pos,
+            });
+          }
+          return true;
+        }
+
         const isSignature = event.dataTransfer?.getData("application/x-signature-block");
         if (isSignature) {
           event.preventDefault();
@@ -2637,6 +2826,24 @@ export default function TemplateDocEditor({
           }
         }
 
+        const isPinsTable = event.dataTransfer?.getData("application/x-pins-table");
+        if (isPinsTable) {
+          event.preventDefault();
+          const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (coordinates) {
+            const node = view.state.schema.nodes.pinsTable?.create({
+              key: "items_table",
+              type: "item-table",
+              module: "pins",
+              title: "Pins List",
+            });
+            if (node) {
+              view.dispatch(view.state.tr.insert(coordinates.pos, node).scrollIntoView());
+            }
+          }
+          return true;
+        }
+
         const subformData = event.dataTransfer?.getData("application/x-subform-table");
         if (subformData) {
           event.preventDefault();
@@ -2690,8 +2897,11 @@ export default function TemplateDocEditor({
 
   // Sync hasGlobalHeader on initial mount and after external content loads
   useEffect(() => {
-    if (editor) syncGlobalHeaderState(editor);
-  }, [editor, value, syncGlobalHeaderState]);
+    if (editor) {
+      syncGlobalHeaderState(editor);
+      syncGlobalFooterState(editor);
+    }
+  }, [editor, value, syncGlobalHeaderState, syncGlobalFooterState]);
 
   // Cleanup pending timer on unmount
   useEffect(() => {
@@ -2729,6 +2939,12 @@ export default function TemplateDocEditor({
     (url: string, alt?: string, file?: File) => {
       if (!editor) return;
 
+      const savedSelection = imageSelectionRef.current;
+      if (savedSelection && savedSelection.$from.doc === editor.state.doc) {
+        editor.view.dispatch(editor.state.tr.setSelection(savedSelection));
+      }
+      editor.view.focus();
+
       // Dynamic image variable marker: <!--Image key="key" --> or <!image key=...>
       const varMatch =
         url.match(/^<!--\s*Image\s+key=["']?([^"'>]+)["']?\s*(?:-->|--1>)?$/i) ||
@@ -2737,7 +2953,6 @@ export default function TemplateDocEditor({
         const key = varMatch[1].replace(/^[<]|>$|^&lt;|&gt;$/g, "").trim();
         editor
           .chain()
-          .focus()
           .insertContent({
             type: "imageVariable",
             attrs: {
@@ -2755,20 +2970,45 @@ export default function TemplateDocEditor({
       if (file) {
         uploadedFilesRef.current.set(url, file);
       }
-      editor
-        .chain()
-        .focus()
-        .setImage({ src: url, alt, filename: file?.name } as unknown as { src: string; alt?: string })
-        .run();
+      const { state, view } = editor;
+      const containerWidth = view.dom.clientWidth || 794;
+      const imageNode = state.schema.nodes.image.create({
+        src: url,
+        alt,
+        filename: file?.name,
+        width: `${Math.max(60, Math.round(containerWidth * 0.15))}px`,
+      });
+      const { $from } = state.selection;
+      const tr = state.tr;
+
+      if ($from.parent.type.name === "paragraph" && $from.parent.content.size === 0) {
+        const from = $from.before();
+        const to = $from.after();
+        const nextParagraph = state.schema.nodes.paragraph.create();
+        tr.replaceWith(from, to, [imageNode, nextParagraph]);
+      } else {
+        tr.replaceSelectionWith(imageNode);
+      }
+
+      view.dispatch(tr.scrollIntoView());
+      view.focus();
       flushChange(editor);
     },
     [editor, flushChange],
   );
 
   const handleToggleVariablesSidebar = useCallback(() => setVariablesSidebarCollapsed((v) => !v), []);
-  const handleOpenImageModal = useCallback(() => setImageModalOpen(true), []);
+  const handleOpenImageModal = useCallback(() => {
+    imageSelectionRef.current = editor?.state.selection ?? null;
+    setImageModalOpen(true);
+  }, [editor]);
+  const handleCloseImageModal = useCallback(() => {
+    imageSelectionRef.current = null;
+    setImageModalOpen(false);
+  }, []);
   const handleOpenPinsModal = useCallback(() => setPinsModalOpen(true), []);
   const handleOpenHeaderModal = useCallback(() => setHeaderModalOpen(true), []);
+  const handleOpenFooterModal = useCallback(() => setFooterModalOpen(true), []);
   const handleVariablesLoaded = useCallback((vars: VariableItem[]) => setTemplateVariables(vars), []);
 
   return (
@@ -2785,6 +3025,8 @@ export default function TemplateDocEditor({
           onOpenPinsListModal={handleOpenPinsModal}
           onOpenHeaderModal={handleOpenHeaderModal}
           hasGlobalHeader={hasGlobalHeader}
+          onOpenFooterModal={handleOpenFooterModal}
+          hasGlobalFooter={hasGlobalFooter}
         />
       )}
 
@@ -2797,6 +3039,7 @@ export default function TemplateDocEditor({
             onToggleCollapse={handleToggleVariablesSidebar}
             onOpenPinsListModal={handleOpenPinsModal}
             onOpenHeaderModal={handleOpenHeaderModal}
+            buttonDropRequest={buttonDropRequest}
             moduleName={moduleName}
             formId={formId}
             onVariablesLoaded={handleVariablesLoaded}
@@ -2818,7 +3061,7 @@ export default function TemplateDocEditor({
       {/* Image Uploader Modal (File Upload + URL Link) */}
       <ImageUploaderModal
         open={imageModalOpen}
-        onClose={() => setImageModalOpen(false)}
+        onClose={handleCloseImageModal}
         onInsert={handleInsertImage}
         variables={templateVariables}
       />
@@ -2866,6 +3109,44 @@ export default function TemplateDocEditor({
           flushChange(editor);
           // Update the global header indicator immediately after insert
           syncGlobalHeaderState(editor);
+        }}
+      />
+      <FooterModal
+        open={footerModalOpen}
+        onClose={() => setFooterModalOpen(false)}
+        onInsertFooter={(attrs, atBottom) => {
+          if (!editor) return;
+          const resolvedAttrs = {
+            ...attrs,
+            isGlobalFooter: attrs.copyToWhole ?? false,
+          };
+          const content = {
+            type: "documentFooter",
+            attrs: resolvedAttrs,
+            content: [{ type: "paragraph" }],
+          };
+          if (atBottom) {
+            const endPosition = editor.state.doc.content.size;
+            const footerNode = editor.schema.nodes.documentFooter.create(
+              resolvedAttrs,
+              editor.schema.nodes.paragraph.create(),
+            );
+            editor.view.dispatch(
+              editor.state.tr.insert(endPosition, footerNode).scrollIntoView(),
+            );
+            editor.commands.setTextSelection(endPosition + 2);
+            editor.view.focus();
+          } else {
+            const currentPos = editor.state.selection.from;
+            editor
+              .chain()
+              .focus()
+              .insertContent(content)
+              .setTextSelection(currentPos + 1)
+              .run();
+          }
+          flushChange(editor);
+          syncGlobalFooterState(editor);
         }}
       />
     </div>

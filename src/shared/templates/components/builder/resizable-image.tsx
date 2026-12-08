@@ -91,6 +91,7 @@ export function ResizableImageView({
   const imgRef = useRef<HTMLImageElement>(null);
   // anchor = the inner image wrapper div, used for toolbar positioning
   const imageWrapperRef = useRef<HTMLDivElement>(null);
+  const autoSizedSourceRef = useRef<string | null>(null);
 
   // null = not yet measured (new image); "auto" = measured but no width set (shouldn't happen after fix)
   const [width, setWidth] = useState<string | number | null>(initialWidth || null);
@@ -105,10 +106,10 @@ export function ResizableImageView({
   // When the image loads for the first time (no saved width), cap it to 15% of container
   const handleImageLoad = useCallback(() => {
     // If a width was already explicitly saved on the node, do nothing
-    if (initialWidth) return;
+    if (initialWidth || autoSizedSourceRef.current === src) return;
 
     const img = imgRef.current;
-    if (!img) return;
+    if (!img || !img.naturalWidth) return;
 
     const naturalW = img.naturalWidth;
     const containerW =
@@ -120,9 +121,9 @@ export function ResizableImageView({
     const target = Math.round(Math.min(naturalW, containerW * 0.15));
     const finalW = `${Math.max(60, target)}px`;
 
+    autoSizedSourceRef.current = src;
     setWidth(finalW);
-    updateAttributes({ width: finalW });
-  }, [initialWidth, updateAttributes]);
+  }, [initialWidth, src, updateAttributes]);
 
   // Handle Resize Drag
   const startResize = useCallback(
@@ -206,16 +207,16 @@ export function ResizableImageView({
   const getAlignmentWrapperClasses = () => {
     switch (alignment) {
       case "left":
-        return "flex justify-start my-3 clear-both";
+        return "block text-left my-2";
       case "right":
-        return "flex justify-end my-3 clear-both";
+        return "block text-right my-2";
       case "float-left":
         return "float-left mr-4 mb-3 my-1";
       case "float-right":
         return "float-right ml-4 mb-3 my-1";
       case "center":
       default:
-        return "flex justify-center my-3 clear-both";
+        return "block text-center my-2";
     }
   };
 
@@ -225,6 +226,7 @@ export function ResizableImageView({
     <NodeViewWrapper
       ref={containerRef}
       className={cn("relative transition-all select-none group", getAlignmentWrapperClasses())}
+      style={{ maxHeight: "900px", overflow: "hidden" }}
       data-drag-handle
     >
       <div

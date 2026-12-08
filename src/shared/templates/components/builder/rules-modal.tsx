@@ -37,21 +37,17 @@ export function RulesModal({
       try {
         if (formId) {
           const res = await fetchFormRenderRulesByProjectForm(formId);
-          const list = (res.groups ?? []).flatMap((g) =>
-            g.rules.map((r) => ({
-              id: r.id,
-              label: `${r.section_code} — ${r.section_label || "Rule"}`,
-            })),
-          );
+          const list = (res.groups ?? []).map((group) => ({
+            id: group.id,
+            label: group.rule_name || `Unnamed Rule #${group.id}`,
+          }));
           if (!cancelled) setRules(list);
         } else {
           const summaries = await fetchFormRenderRules();
-          const list = summaries
-            .filter((s) => s.project_form != null)
-            .map((s) => ({
-              id: s.project_form as number,
-              label: `Form #${s.project_form}`,
-            }));
+          const list = summaries.map((rule) => ({
+            id: rule.id,
+            label: rule.rule_name || `Unnamed Rule #${rule.id}`,
+          }));
           if (!cancelled) setRules(list);
         }
       } catch {

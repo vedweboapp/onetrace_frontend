@@ -466,9 +466,7 @@ const FormField: React.FC<{
   const Component = FIELD_COMPONENTS[normType] || Input;
   const runtimeOptions = field.is_composite
     ? resolveCompositeFieldOptions(field, compositeCatalog || [])
-    : field.options && field.options.length > 0
-      ? field.options
-      : field.associated_options || [];
+    : field.options || [];
 
   let extraProps: any = {};
   if (normType === "state") {
@@ -732,9 +730,7 @@ const FormField: React.FC<{
     );
   }
 
-  // Use Controller for picklist / select so the native <select> is fully
-  // controlled (value prop). Color-fill picklists (associated_value_type==="color")
-  // also render as a normal dropdown - color overlay only appears in the Image Overlap Preview.
+  // Use Controller for picklist / select so the native <select> is fully controlled.
   if (["picklist", "select"].includes(normType)) {
     return (
       <div className={fieldShellClass} data-field-name={fieldName ?? field.api_name}>

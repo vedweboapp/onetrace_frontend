@@ -3,11 +3,9 @@
 import * as React from "react";
 import { Pencil, Plus } from "lucide-react";
 import {
-  createFormRenderRule,
-  deleteFormRenderRule,
-  fetchFormRenderRulesByProjectForm,
+  fetchFormRenderRuleById,
   fetchProjectFormMetadata,
-  updateFormRenderRule,
+  updateFormRenderRuleGroup,
   type FormMetadataSection,
   type FormRenderRuleGroup,
   type FormRenderRuleItem,
@@ -257,9 +255,9 @@ const PAGE_SIZE_OPTIONS = [
 ];
 
 export function RuleDetailPanel({
-  projectFormId,
+  ruleId,
 }: {
-  projectFormId: string | number;
+  ruleId: string | number;
   formName?: string;
 }) {
   const [groups, setGroups] = React.useState<FormRenderRuleGroup[]>([]);
@@ -273,11 +271,12 @@ export function RuleDetailPanel({
   const [editBlocks, setEditBlocks] = React.useState<RuleBlock[]>([]);
   const [saving, setSaving] = React.useState(false);
   const [editError, setEditError] = React.useState<string | null>(null);
+  const [loadingMetadata, setLoadingMetadata] = React.useState(false);
 
   const loadRules = React.useCallback(async () => {
-    const res = await fetchFormRenderRulesByProjectForm(projectFormId);
-    setGroups(Array.isArray(res.groups) ? res.groups : []);
-  }, [projectFormId]);
+    const group = await fetchFormRenderRuleById(ruleId);
+    setGroups([group]);
+  }, [ruleId]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -285,13 +284,9 @@ export function RuleDetailPanel({
       try {
         setLoading(true);
         setError(null);
-        const [res, meta] = await Promise.all([
-          fetchFormRenderRulesByProjectForm(projectFormId),
-          fetchProjectFormMetadata(projectFormId).catch(() => []),
-        ]);
+        const group = await fetchFormRenderRuleById(ruleId);
         if (!cancelled) {
-          setGroups(Array.isArray(res.groups) ? res.groups : []);
-          setSections(Array.isArray(meta) ? meta : []);
+          setGroups([group]);
           setPage(1);
         }
       } catch (err) {
@@ -304,12 +299,13 @@ export function RuleDetailPanel({
     return () => {
       cancelled = true;
     };
-  }, [projectFormId]);
+  }, [ruleId]);
 
   const resolvedFormName =
+    groups[0]?.rule_name ??
     groups[0]?.project_form_info?.name ??
     groups[0]?.dynamic_form_info?.name ??
-    `Form #${projectFormId}`;
+    `Rule #${ruleId}`;
 
   const allRules = React.useMemo(
     () => groups.flatMap((g) => g.rules ?? []),
@@ -329,35 +325,52 @@ export function RuleDetailPanel({
     total_records: totalRecords,
   });
 
-  const enterEditMode = React.useCallback(() => {
-    const mapped: RuleBlock[] = allRules.map((r) => {
-      const matchedSection = sections.find(
-        (s) => s.code === r.section_code || s.label === r.section_label,
-      );
-      return makeBlock({
-        ruleId: r.id,
-        selectedSectionCode: matchedSection?.code ?? r.section_code,
-        sectionLabelFallback: r.section_label,
-        actionApiNames: toStringArray(r.action_api_names),
-        defaultCategory: r.default_category ?? "",
-        defaultTimescale: r.default_timescale || "3 MONTHS",
-        defaultSeverity: r.default_severity || "SERIOUS BREACH",
-        missingDataBehavior: "skip",
-        ignoreValuesText: toStringArray(r.ignore_values).join(", "),
-        hasTrigger: parseTriggerCondition(r.trigger_condition) !== null,
-        triggerField: parseTriggerCondition(r.trigger_condition)?.field ?? "",
-        triggerOperator: parseTriggerCondition(r.trigger_condition)?.operator ?? "equals",
-        triggerValue: parseTriggerCondition(r.trigger_condition)?.value ?? "",
-        attachmentUrl: r.attachment ?? r.file ?? null,
-        itemId: parseRuleItem(r.items)?.id ?? null,
-        itemLabel: parseRuleItem(r.items)?.label,
-        isComposite: Boolean(r.is_composite),
+  const enterEditMode = React.useCallback(async () => {
+    try {
+      setLoadingMetadata(true);
+      setEditError(null);
+      const projectFormId = groups[0]?.project_form;
+      if (projectFormId == null) {
+        throw new Error("Project form metadata is unavailable for this rule.");
+      }
+      const metadata = await fetchProjectFormMetadata(projectFormId);
+      if (metadata.length === 0) {
+        throw new Error("No form sections were found.");
+      }
+
+      setSections(metadata);
+      const mapped: RuleBlock[] = allRules.map((r) => {
+        const matchedSection = metadata.find(
+          (s) => s.code === r.section_code || s.label === r.section_label,
+        );
+        return makeBlock({
+          ruleId: r.id,
+          selectedSectionCode: matchedSection?.code ?? r.section_code,
+          sectionLabelFallback: r.section_label,
+          actionApiNames: toStringArray(r.action_api_names),
+          defaultCategory: r.default_category ?? "",
+          defaultTimescale: r.default_timescale || "3 MONTHS",
+          defaultSeverity: r.default_severity || "SERIOUS BREACH",
+          missingDataBehavior: "skip",
+          ignoreValuesText: toStringArray(r.ignore_values).join(", "),
+          hasTrigger: parseTriggerCondition(r.trigger_condition) !== null,
+          triggerField: parseTriggerCondition(r.trigger_condition)?.field ?? "",
+          triggerOperator: parseTriggerCondition(r.trigger_condition)?.operator ?? "equals",
+          triggerValue: parseTriggerCondition(r.trigger_condition)?.value ?? "",
+          attachmentUrl: r.attachment ?? r.file ?? null,
+          itemId: parseRuleItem(r.items)?.id ?? null,
+          itemLabel: parseRuleItem(r.items)?.label,
+          isComposite: Boolean(r.is_composite),
+        });
       });
-    });
-    setEditBlocks(mapped.length > 0 ? mapped : [makeBlock()]);
-    setEditError(null);
-    setIsEditing(true);
-  }, [allRules, sections]);
+      setEditBlocks(mapped.length > 0 ? mapped : [makeBlock()]);
+      setIsEditing(true);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Failed to load form metadata.");
+    } finally {
+      setLoadingMetadata(false);
+    }
+  }, [allRules, groups]);
 
   const cancelEditMode = () => {
     setIsEditing(false);
@@ -404,21 +417,29 @@ export function RuleDetailPanel({
       setSaving(true);
       setEditError(null);
 
-      const keptRuleIds = new Set(
+      const keptBlockIds = new Set(
         editBlocks.map((b) => b.ruleId).filter((id): id is number => id != null),
       );
-      const removedIds = allRules
-        .map((r) => r.id)
-        .filter((id) => !keptRuleIds.has(id));
+      const updates = groups.map((group) => {
+        const groupBlocks = editBlocks.flatMap((block, index) => {
+          const original = block.ruleId == null
+            ? undefined
+            : allRules.find((rule) => rule.id === block.ruleId);
+          const blockGroupId =
+            original?.rule ??
+            groups.find((candidate) =>
+              candidate.rules.some((rule) => rule.id === block.ruleId),
+            )?.id ??
+            groups[0]?.id;
+          if (blockGroupId !== group.id) return [];
 
-      await Promise.all([
-        ...editBlocks.map((block, index) => {
-          const sec = sections.find((s) => s.code === block.selectedSectionCode);
+          const section = sections.find((s) => s.code === block.selectedSectionCode);
           const payload = {
-            project_form: Number(projectFormId),
+            id: block.ruleId,
             dynamic_form: null,
-            section_code: `c${index + 1}`,
-            section_label: sec?.label ?? block.sectionLabelFallback ?? block.selectedSectionCode,
+            section_code: block.selectedSectionCode,
+            section_label:
+              section?.label ?? block.sectionLabelFallback ?? block.selectedSectionCode,
             display_order: index + 1,
             action_api_names: block.actionApiNames,
             trigger_condition:
@@ -432,67 +453,79 @@ export function RuleDetailPanel({
             default_category: block.defaultCategory.trim(),
             default_timescale: block.defaultTimescale,
             default_severity: block.defaultSeverity,
-            ignore_values: block.ignoreValuesText.split(",").map((v) => v.trim()),
+            ignore_values: block.ignoreValuesText.split(",").map((value) => value.trim()),
             items: block.itemId ?? null,
             is_composite: Boolean(block.isComposite),
             file: block.attachmentFile ?? null,
           };
-          if (block.ruleId == null) {
-            return createFormRenderRule(payload);
-          }
-          const orig = groups.flatMap((g) => g.rules).find((r) => r.id === block.ruleId);
-          if (!orig) return updateFormRenderRule(block.ruleId, payload);
 
-          const dirtyPayload: Record<string, unknown> = {};
-          if (payload.section_label !== orig.section_label) {
+          if (block.ruleId == null || !original) return [payload];
+
+          const dirtyPayload: Record<string, unknown> = { id: block.ruleId };
+          if (payload.section_code !== original.section_code) {
+            dirtyPayload.section_code = payload.section_code;
+          }
+          if (payload.section_label !== original.section_label) {
             dirtyPayload.section_label = payload.section_label;
           }
-          if (payload.display_order !== orig.display_order) {
+          if (payload.display_order !== original.display_order) {
             dirtyPayload.display_order = payload.display_order;
           }
           if (
             JSON.stringify(payload.action_api_names) !==
-            JSON.stringify(toStringArray(orig.action_api_names))
+            JSON.stringify(toStringArray(original.action_api_names))
           ) {
             dirtyPayload.action_api_names = payload.action_api_names;
           }
           if (
             JSON.stringify(payload.trigger_condition) !==
-            JSON.stringify(parseTriggerCondition(orig.trigger_condition))
+            JSON.stringify(parseTriggerCondition(original.trigger_condition))
           ) {
             dirtyPayload.trigger_condition = payload.trigger_condition;
           }
-          if (payload.default_category !== (orig.default_category ?? "")) {
+          if (payload.default_category !== (original.default_category ?? "")) {
             dirtyPayload.default_category = payload.default_category;
           }
-          if (payload.default_timescale !== orig.default_timescale) {
+          if (payload.default_timescale !== original.default_timescale) {
             dirtyPayload.default_timescale = payload.default_timescale;
           }
-          if (payload.default_severity !== orig.default_severity) {
+          if (payload.default_severity !== original.default_severity) {
             dirtyPayload.default_severity = payload.default_severity;
           }
           if (
             JSON.stringify(payload.ignore_values) !==
-            JSON.stringify(toStringArray(orig.ignore_values))
+            JSON.stringify(toStringArray(original.ignore_values))
           ) {
             dirtyPayload.ignore_values = payload.ignore_values;
           }
-          if (payload.items !== (parseRuleItem(orig.items)?.id ?? null)) {
+          if (payload.items !== (parseRuleItem(original.items)?.id ?? null)) {
             dirtyPayload.items = payload.items;
           }
-          if (Boolean(block.isComposite) !== Boolean(orig.is_composite)) {
+          if (Boolean(block.isComposite) !== Boolean(original.is_composite)) {
             dirtyPayload.is_composite = Boolean(block.isComposite);
           }
           if (block.attachmentFile) {
             dirtyPayload.file = block.attachmentFile;
-          } else if (block.attachmentUrl === null && (orig.attachment ?? orig.file)) {
+          } else if (block.attachmentUrl === null && (original.attachment ?? original.file)) {
             dirtyPayload.file = null;
           }
-          if (Object.keys(dirtyPayload).length === 0) return Promise.resolve(orig);
-          return updateFormRenderRule(block.ruleId, dirtyPayload);
-        }),
-        ...removedIds.map((id) => deleteFormRenderRule(id)),
-      ]);
+
+          return Object.keys(dirtyPayload).length > 1 ? [dirtyPayload] : [];
+        });
+        const removedBlockIds = group.rules
+          .filter((rule) => !keptBlockIds.has(rule.id))
+          .map((rule) => rule.id);
+        if (groupBlocks.length === 0 && removedBlockIds.length === 0) return null;
+
+        return updateFormRenderRuleGroup(group.id, {
+          rule_name: group.rule_name,
+          project_form: Number(group.project_form ?? ruleId),
+          rule_bloks: groupBlocks,
+          deleted_rule_block_ids: removedBlockIds,
+        });
+      });
+
+      await Promise.all(updates.filter((update) => update !== null));
 
       await loadRules();
       setIsEditing(false);
@@ -510,13 +543,13 @@ export function RuleDetailPanel({
         type="button"
         variant="secondary"
         onClick={enterEditMode}
+        disabled={loadingMetadata}
         className="gap-1.5"
       >
-        <Pencil className="h-3.5 w-3.5" />
-        Edit
+        {loadingMetadata ? "Loading sections..." : <><Pencil className="h-3.5 w-3.5" /> Edit</>}
       </AppButton>
     );
-  }, [loading, error, allRules.length, isEditing, enterEditMode]);
+  }, [loading, error, allRules.length, isEditing, enterEditMode, loadingMetadata]);
 
   return (
     <div className="space-y-5">
@@ -528,6 +561,12 @@ export function RuleDetailPanel({
         backAriaLabel="Back to rules"
         actions={headerActions}
       />
+
+      {!isEditing && editError && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+          {editError}
+        </div>
+      )}
 
       {/* Content */}
       {error ? (
@@ -566,6 +605,7 @@ export function RuleDetailPanel({
                 total={editBlocks.length}
                 sections={sections}
                 usedSectionCodes={usedByOthers}
+                includeUsedSections
                 onChange={(patch) => updateBlock(index, patch)}
                 onRemove={() => removeBlock(index)}
               />

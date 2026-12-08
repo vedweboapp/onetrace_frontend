@@ -48,8 +48,8 @@ export default function EditTemplatePage({
             currentUrl.searchParams.set("module", mod);
             changed = true;
           }
-          if (fId && !currentUrl.searchParams.has("form_id") && !currentUrl.searchParams.has("id")) {
-            currentUrl.searchParams.set("form_id", String(fId));
+          if (fId && !currentUrl.searchParams.has("dynamic_form") && !currentUrl.searchParams.has("form_id") && !currentUrl.searchParams.has("id")) {
+            currentUrl.searchParams.set("dynamic_form", String(fId));
             changed = true;
           }
           if (changed) {
@@ -75,8 +75,9 @@ export default function EditTemplatePage({
           payload.delete("form_id");
         }
         const saved = await updateTemplate(id, payload);
-        setTemplate(saved);
-        toastSuccess(`Template "${saved.name}" saved successfully!`);
+        const latest = await getTemplateById(id).catch(() => null);
+        setTemplate(latest ?? saved);
+        toastSuccess(`Template "${(latest ?? saved).name}" saved successfully!`);
       } else {
         const fd = new FormData();
         fd.append("template_name", name);

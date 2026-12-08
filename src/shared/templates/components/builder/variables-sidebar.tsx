@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import type { Editor } from "@tiptap/react";
 import {
@@ -17,6 +18,11 @@ import {
   AlertCircle,
   FolderTree,
   Table2,
+  Heading1,
+  Heading2,
+  Heading3,
+  MousePointerClick,
+  Type,
   SlidersHorizontal,
   PenLine,
   GripVertical,
@@ -45,6 +51,9 @@ import { setWithLabelVariableKeys } from "./template-variable-pill-extension";
 
 type SidebarTab = "variables" | "components";
 
+export const TEMPLATE_BUTTON_STYLE =
+  "display:inline-block;padding:10px 20px;background-color:#2563eb;color:#ffffff;border:1px solid #1d4ed8;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;line-height:1.4;letter-spacing:0.01em;";
+
 interface TemplateVariablesSidebarProps {
   editor: Editor | null;
   collapsed: boolean;
@@ -53,6 +62,7 @@ interface TemplateVariablesSidebarProps {
   formId?: string | number | null;
   onOpenPinsListModal?: () => void;
   onOpenHeaderModal?: () => void;
+  buttonDropRequest?: { id: number; position: number } | null;
   /** Called whenever the variable list for the active module is loaded/reloaded */
   onVariablesLoaded?: (variables: VariableItem[]) => void;
   /** Called whenever form_template section "With Label" checkboxes change */
@@ -67,6 +77,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   formId,
   onOpenPinsListModal,
   onOpenHeaderModal,
+  buttonDropRequest,
   onVariablesLoaded,
   onSectionWithLabelChange,
 }: TemplateVariablesSidebarProps) {
@@ -98,9 +109,40 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   const [pinsModalOpen, setPinsModalOpen] = useState(false);
   const [subformModalOpen, setSubformModalOpen] = useState(false);
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [textGroupOpen, setTextGroupOpen] = useState(false);
+  const [buttonModalOpen, setButtonModalOpen] = useState(false);
+  const [buttonLabel, setButtonLabel] = useState("Click Here");
+  const [buttonUrl, setButtonUrl] = useState("");
+  const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
+  const buttonInsertPositionRef = React.useRef<number | null>(null);
+  const lastButtonDropRequestIdRef = React.useRef(buttonDropRequest?.id ?? 0);
+  const isValidButtonUrl = useMemo(() => {
+    try {
+      const url = new URL(buttonUrl.trim());
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, [buttonUrl]);
   const [expandedFields, setExpandedFields] = useState<Record<string, boolean>>({});
   const [sectionWithLabel, setSectionWithLabel] = useState<Record<string, boolean>>({});
   const [insertedWithLabelKeys, setInsertedWithLabelKeys] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setPortalRoot(document.body);
+  }, []);
+
+  useEffect(() => {
+    if (!buttonDropRequest || buttonDropRequest.id === lastButtonDropRequestIdRef.current) {
+      return;
+    }
+
+    lastButtonDropRequestIdRef.current = buttonDropRequest.id;
+    buttonInsertPositionRef.current = buttonDropRequest.position;
+    setButtonLabel("Click Here");
+    setButtonUrl("");
+    setButtonModalOpen(true);
+  }, [buttonDropRequest]);
 
   useEffect(() => {
     setWithLabelVariableKeys(insertedWithLabelKeys);
@@ -697,8 +739,17 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                 </div>
                 <button
                   type="button"
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("application/x-pins-table", "true");
+                    e.dataTransfer.setData(
+                      "text/html",
+                      '<div data-pins-table="true" data-key="items_table" data-module="pins" data-columns="pin_number,snapshot,location,item_name,quantity,status" data-title="Pins List"><table attribute="{type: \'item-table\'}"></table></div>',
+                    );
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
                   onClick={() => (onOpenPinsListModal ? onOpenPinsListModal() : setPinsModalOpen(true))}
-                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-pointer select-none"
+                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
@@ -712,7 +763,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                         </span>
                       </div>
                       <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
-                        Choose columns &amp; insert into editor
+                        Drag into document or click to configure
                       </div>
                     </div>
                   </div>
@@ -730,9 +781,6 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
                 Subform Table
               </p>
-              <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-2.5 text-[10.5px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                Create a dynamic table from any related module (e.g. sections, sites). Select variables to generate custom columns.
-              </div>
               <div
                 draggable
                 onDragStart={(e) => {
@@ -810,9 +858,6 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
                 Signature
               </p>
-              <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-2.5 text-[10.5px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                Drag into the document to place a signature block. Configure the signature image key directly on the placed block.
-              </div>
 
               {/* Draggable Component Card */}
               <div
@@ -848,6 +893,135 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                   <GripVertical className="size-4" />
                 </div>
               </div>
+            </div>
+
+            {/* Divider */}
+            <div className="border-t border-slate-100 dark:border-slate-800" />
+
+            {/* ─── Text & Headings (collapsible) ─── */}
+            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 overflow-hidden shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setTextGroupOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between px-3 py-2.5 bg-slate-100/70 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-left transition cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="size-8 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Type className="size-4" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate block leading-tight">
+                      Text
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block leading-tight mt-0.5">
+                      Headings &amp; paragraph
+                    </span>
+                  </div>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    "size-4 text-slate-400 transition-transform",
+                    textGroupOpen && "rotate-180",
+                  )}
+                />
+              </button>
+              {textGroupOpen ? (
+                <div className="space-y-1.5 p-2.5">
+                  {[
+                    {
+                      title: "Heading 1",
+                      description: "Large section heading",
+                      html: "<h1>Heading 1</h1>",
+                      icon: <Heading1 className="size-4" />,
+                    },
+                    {
+                      title: "Heading 2",
+                      description: "Section heading",
+                      html: "<h2>Heading 2</h2>",
+                      icon: <Heading2 className="size-4" />,
+                    },
+                    {
+                      title: "Heading 3",
+                      description: "Subsection heading",
+                      html: "<h3>Heading 3</h3>",
+                      icon: <Heading3 className="size-4" />,
+                    },
+                    {
+                      title: "Text",
+                      description: "Paragraph text",
+                      html: "<p>Text</p>",
+                      icon: <Type className="size-4" />,
+                    },
+                  ].map((item) => (
+                    <button
+                      key={item.title}
+                      type="button"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/html", item.html);
+                        e.dataTransfer.effectAllowed = "copy";
+                      }}
+                      onClick={() =>
+                        editor?.chain().focus().insertContent(item.html).run()
+                      }
+                      title={item.title}
+                      className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                          {item.icon}
+                        </span>
+                        <span className="min-w-0 text-left">
+                          <span className="block text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                            {item.title}
+                          </span>
+                          <span className="block text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                            {item.description}
+                          </span>
+                        </span>
+                      </span>
+                      <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            {/* ─── Button Component ─── */}
+            <div className="space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                Button
+              </p>
+              <button
+                type="button"
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData("application/x-template-button", "true");
+                  event.dataTransfer.effectAllowed = "copy";
+                }}
+                onClick={() => {
+                  buttonInsertPositionRef.current = null;
+                  setButtonLabel("Click Here");
+                  setButtonUrl("");
+                  setButtonModalOpen(true);
+                }}
+                className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="size-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <MousePointerClick className="size-4" />
+                  </div>
+                  <div className="min-w-0 text-left">
+                    <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                      Button
+                    </div>
+                    <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                      Insert a button with URL
+                    </div>
+                  </div>
+                </div>
+                <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
+              </button>
             </div>
 
             {/* Divider */}
@@ -1014,6 +1188,81 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
         editor={editor}
         formId={formId}
       />
+
+      {/* ── Button URL Modal ── */}
+      {buttonModalOpen && portalRoot &&
+        createPortal(
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Insert Button
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Label
+                </label>
+                <input
+                  type="text"
+                  value={buttonLabel}
+                  onChange={(e) => setButtonLabel(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  URL
+                </label>
+                <input
+                  type="url"
+                  value={buttonUrl}
+                  onChange={(e) => setButtonUrl(e.target.value)}
+                  placeholder="https://example.com"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+                {buttonUrl.trim() && !isValidButtonUrl && (
+                  <p className="mt-1 text-[10px] text-red-600 dark:text-red-400">
+                    Enter a valid http:// or https:// URL.
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setButtonModalOpen(false)}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!buttonLabel.trim() || !isValidButtonUrl}
+                onClick={() => {
+                  const safeLabel = buttonLabel.trim().replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                  const safeUrl = new URL(buttonUrl.trim()).href.replace(/"/g, "&quot;");
+                  const content = `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" data-template-button="true" style="${TEMPLATE_BUTTON_STYLE}">${safeLabel}</a>`;
+                  const insertPosition = buttonInsertPositionRef.current;
+                  if (editor) {
+                    const chain = editor.chain().focus();
+                    if (insertPosition === null) {
+                      chain.insertContent(content).run();
+                    } else {
+                      chain.insertContentAt(insertPosition, content).run();
+                    }
+                  }
+                  buttonInsertPositionRef.current = null;
+                  setButtonModalOpen(false);
+                }}
+                className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                Insert
+              </button>
+            </div>
+          </div>
+        </div>,
+        portalRoot,
+      )}
     </aside>
   );
 });

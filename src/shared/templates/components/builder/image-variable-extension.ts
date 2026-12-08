@@ -22,6 +22,7 @@ export const ImageVariableExtension = Node.create({
   group: "block",
   atom: true,
   draggable: true,
+  priority: 1000,
   selectable: true,
   inline: false,
 
@@ -95,9 +96,8 @@ export const ImageVariableExtension = Node.create({
 
   parseHTML() {
     return [
-      {
-        tag: "div[data-image-variable]",
-      },
+      { tag: "img[data-image-variable]" },
+      { tag: "div[data-image-variable]" },
     ];
   },
 
@@ -119,36 +119,24 @@ export const ImageVariableExtension = Node.create({
           ? "margin: 16px 0 16px auto;"
           : "margin: 16px 0;";
 
+    const cleanKey = String(key).replace(/^[<]|>$|^&lt;|&gt;$/g, "").trim();
+
     return [
-      "div",
+      "img",
       mergeAttributes(HTMLAttributes, {
         "data-image-variable": "true",
-        "data-key": key,
+        "data-key": cleanKey,
         "data-width": width,
         "data-height": height,
         "data-scale": String(scale),
         "data-alignment": alignment,
         "data-rotate": String(rotate),
         "data-flip-h": String(flipH),
+        src: `\${${cleanKey}}`,
+        alt: cleanKey || "Image variable",
         class: "image-variable-block",
-        style: `width: ${width}; height: ${height}; max-width: 100%; ${alignMargin} box-sizing: border-box; page-break-inside: avoid;`,
+        style: `width: ${width}; height: ${height}; max-width: 100%; display: block; ${alignMargin} box-sizing: border-box; page-break-inside: avoid;`,
       }),
-      [
-        "div",
-        {
-          class: "image-variable-preview",
-          style:
-            "border: 2px dashed #94a3b8; border-radius: 8px; background-color: #f8fafc; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;",
-        },
-        [
-          "span",
-          {
-            style:
-              "font-family: monospace; font-size: 13px; font-weight: 600; color: #2563eb; background: #dbeafe; padding: 4px 10px; border-radius: 9999px;",
-          },
-          `<!--Image key="${key}" width="${width}" height="${height}" scale="${scale}" alignment="${alignment}" rotate="${rotate}" flipH="${flipH}" -->`,
-        ],
-      ],
     ];
   },
 

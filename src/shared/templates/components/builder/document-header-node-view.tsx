@@ -41,7 +41,12 @@ export function DocumentHeaderNodeView({
         {/* Copy to whole doc toggle */}
         <button
           type="button"
-          onClick={() => updateAttributes({ copyToWhole: !copyToWhole })}
+          onClick={() =>
+            updateAttributes({
+              copyToWhole: !copyToWhole,
+              isGlobalHeader: !copyToWhole,
+            })
+          }
           title={copyToWhole ? "Remove from whole document" : "Copy to whole document"}
           className={cn(
             "flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold transition cursor-pointer",
