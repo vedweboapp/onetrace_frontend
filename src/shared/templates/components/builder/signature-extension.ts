@@ -127,7 +127,7 @@ export const SignatureExtension = Node.create({
         [
           "img",
           {
-            src: `<${cleanKey}>`,
+            src: `\${${cleanKey}}`,
             alt: "Signature",
             class: "signature-image",
             style: `max-width: 100%; height: auto; max-height: 120px; object-fit: contain; display: block; margin: 0 auto; ${transformStyle}`,

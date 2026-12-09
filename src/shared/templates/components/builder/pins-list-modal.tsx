@@ -376,6 +376,7 @@ export function PinsListModal({
         columns: cols,
         title: title || "Pins List",
         includeTotal: total,
+        type: "item-table",
         aggregateColumns,
         taxId: selectedTaxId,
       });
@@ -389,6 +390,7 @@ export function PinsListModal({
             columns: cols,
             title: title || "Pins List",
             includeTotal: total,
+            type: "item-table",
             aggregateColumns,
             taxId: selectedTaxId,
           },

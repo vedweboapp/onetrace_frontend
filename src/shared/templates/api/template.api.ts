@@ -26,10 +26,12 @@ function normalizeTemplate(raw: unknown): Template {
     (item.category as string) ||
     "";
   const form_id =
+    item.dynamic_form ??
     item.form_id ??
     (item as any).formId ??
     (item as any).form ??
     null;
+  const dynamic_form = item.dynamic_form ?? form_id;
   return {
     ...item,
     name,
@@ -38,6 +40,7 @@ function normalizeTemplate(raw: unknown): Template {
     module_name: (item.module_name as string) || module,
     category: (item.category as string) || module,
     form_id,
+    dynamic_form,
   } as Template;
 }
 

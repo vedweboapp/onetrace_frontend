@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import type { Editor } from "@tiptap/react";
 import {
@@ -17,6 +18,11 @@ import {
   AlertCircle,
   FolderTree,
   Table2,
+  Heading1,
+  Heading2,
+  Heading3,
+  MousePointerClick,
+  Type,
   SlidersHorizontal,
   PenLine,
   GripVertical,
@@ -39,10 +45,14 @@ import {
 } from "../../api/template-variables.api";
 import { PinsListModal } from "./pins-list-modal";
 import { SubformModal } from "./subform-modal";
+import { RulesModal } from "./rules-modal";
 import { setWithLabelVariableKeys } from "./template-variable-pill-extension";
 
 
 type SidebarTab = "variables" | "components";
+
+export const TEMPLATE_BUTTON_STYLE =
+  "display:inline-block;padding:10px 20px;background-color:#2563eb;color:#ffffff;border:1px solid #1d4ed8;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;line-height:1.4;letter-spacing:0.01em;";
 
 interface TemplateVariablesSidebarProps {
   editor: Editor | null;
@@ -52,6 +62,7 @@ interface TemplateVariablesSidebarProps {
   formId?: string | number | null;
   onOpenPinsListModal?: () => void;
   onOpenHeaderModal?: () => void;
+  buttonDropRequest?: { id: number; position: number } | null;
   /** Called whenever the variable list for the active module is loaded/reloaded */
   onVariablesLoaded?: (variables: VariableItem[]) => void;
   /** Called whenever form_template section "With Label" checkboxes change */
@@ -66,6 +77,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   formId,
   onOpenPinsListModal,
   onOpenHeaderModal,
+  buttonDropRequest,
   onVariablesLoaded,
   onSectionWithLabelChange,
 }: TemplateVariablesSidebarProps) {
@@ -96,9 +108,41 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   const [imagesGroupOpen, setImagesGroupOpen] = useState(false);
   const [pinsModalOpen, setPinsModalOpen] = useState(false);
   const [subformModalOpen, setSubformModalOpen] = useState(false);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [textGroupOpen, setTextGroupOpen] = useState(false);
+  const [buttonModalOpen, setButtonModalOpen] = useState(false);
+  const [buttonLabel, setButtonLabel] = useState("Click Here");
+  const [buttonUrl, setButtonUrl] = useState("");
+  const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
+  const buttonInsertPositionRef = React.useRef<number | null>(null);
+  const lastButtonDropRequestIdRef = React.useRef(buttonDropRequest?.id ?? 0);
+  const isValidButtonUrl = useMemo(() => {
+    try {
+      const url = new URL(buttonUrl.trim());
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, [buttonUrl]);
   const [expandedFields, setExpandedFields] = useState<Record<string, boolean>>({});
   const [sectionWithLabel, setSectionWithLabel] = useState<Record<string, boolean>>({});
   const [insertedWithLabelKeys, setInsertedWithLabelKeys] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setPortalRoot(document.body);
+  }, []);
+
+  useEffect(() => {
+    if (!buttonDropRequest || buttonDropRequest.id === lastButtonDropRequestIdRef.current) {
+      return;
+    }
+
+    lastButtonDropRequestIdRef.current = buttonDropRequest.id;
+    buttonInsertPositionRef.current = buttonDropRequest.position;
+    setButtonLabel("Click Here");
+    setButtonUrl("");
+    setButtonModalOpen(true);
+  }, [buttonDropRequest]);
 
   useEffect(() => {
     setWithLabelVariableKeys(insertedWithLabelKeys);
@@ -246,14 +290,16 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
     return groupedSections.reduce((acc, sec) => acc + sec.items.length, 0);
   }, [groupedSections]);
 
-  const insertVariable = (tag: string, key?: string, withLabel?: boolean) => {
+  const insertVariable = (tag: string, key?: string, withLabel?: boolean, fieldType = "text") => {
     if (!editor) return;
+    const varKey = key || tag.replace(/^<|>$/g, "");
+    const formatted = `\${key:"${varKey}",type:"${fieldType}"${withLabel ? ",with_label:true" : ""}}`;
     editor
       .chain()
       .focus()
       .insertContent({
         type: "text",
-        text: `${tag} `,
+        text: `${formatted} `,
       })
       .run();
 
@@ -570,37 +616,41 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                               // Expandable parent field (single relation)
                               return (
                                 <div key={item.key} className="space-y-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => setExpandedFields((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
-                                    title={`Expand ${item.label} fields`}
-                                    className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-left transition-all duration-150 cursor-pointer group border-blue-200/70 bg-blue-50/40 hover:border-blue-400 hover:bg-blue-50/70 dark:border-blue-900/50 dark:bg-blue-950/20 dark:hover:border-blue-700"
-                                  >
-                                    <span className="shrink-0 text-[11.5px] font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap flex items-center gap-1">
-                                      <FolderTree size={11} className="text-blue-500" />
-                                      {item.label}
-                                    </span>
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <span className="text-[9px] font-mono text-blue-500 dark:text-blue-400 truncate">{item.tag}</span>
-                                      <ChevronDown size={12} className={cn("text-blue-400 transition-transform shrink-0", isExpanded && "rotate-180")} />
-                                    </div>
-                                  </button>
-                                  {section.key === "form_template" && (
-                                    <label className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                                      <input
-                                        type="checkbox"
-                                        checked={Boolean(sectionWithLabel[item.key])}
-                                        onChange={(e) =>
-                                          setSectionWithLabel((prev) => ({
-                                            ...prev,
-                                            [item.key]: e.target.checked,
-                                          }))
-                                        }
-                                        className="size-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
-                                      />
-                                      <span>With Label</span>
-                                    </label>
-                                  )}
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setExpandedFields((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
+                                      title={`Expand ${item.label} fields`}
+                                      className="min-w-0 flex-1 flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-left transition-all duration-150 cursor-pointer group border-blue-200/70 bg-blue-50/40 hover:border-blue-400 hover:bg-blue-50/70 dark:border-blue-900/50 dark:bg-blue-950/20 dark:hover:border-blue-700"
+                                    >
+                                      <span className="shrink-0 text-[11.5px] font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap flex items-center gap-1">
+                                        <FolderTree size={11} className="text-blue-500" />
+                                        {item.label}
+                                      </span>
+                                      <div className="flex items-center gap-1.5 min-w-0">
+                                        <span className="text-[9px] font-mono text-blue-500 dark:text-blue-400 truncate">{item.tag}</span>
+                                        <ChevronDown size={12} className={cn("text-blue-400 transition-transform shrink-0", isExpanded && "rotate-180")} />
+                                      </div>
+                                    </button>
+                                    {section.key === "form_template" && (
+                                      <label className="flex shrink-0 items-center gap-1 text-[10px] text-slate-600 dark:text-slate-300">
+                                        <input
+                                          type="checkbox"
+                                          name="with_label"
+                                          aria-label={`with_label for ${item.label}`}
+                                          checked={Boolean(sectionWithLabel[item.key])}
+                                          onChange={(event) =>
+                                            setSectionWithLabel((prev) => ({
+                                              ...prev,
+                                              [item.key]: event.target.checked,
+                                            }))
+                                          }
+                                          className="size-3.5 accent-blue-600"
+                                        />
+                                        with_label
+                                      </label>
+                                    )}
+                                  </div>
                                   {isExpanded && (
                                     <div className="ml-3 space-y-0.5 border-l-2 border-blue-200 dark:border-blue-800 pl-2">
                                       {item.children.map((child) => {
@@ -617,7 +667,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                                                 section.key === "form_template" && Boolean(sectionWithLabel[item.key]),
                                               )
                                             }
-                                            title={`Click to insert ${child.tag}`}
+                                            title={`Click to insert \${${child.key}}`}
                                             className={cn(
                                               "w-full flex items-center justify-between gap-2 px-2 py-1 rounded-md border text-left transition-all duration-150 cursor-pointer group text-[11px]",
                                               childInserted
@@ -650,7 +700,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                                 key={item.key}
                                 type="button"
                                 onClick={() => insertVariable(item.tag)}
-                                title={`Click to insert ${item.tag}`}
+                                title={`Click to insert \${${item.key}}`}
                                 className={cn(
                                   "w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-left transition-all duration-150 cursor-pointer group",
                                   isInserted
@@ -709,8 +759,17 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                 </div>
                 <button
                   type="button"
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("application/x-pins-table", "true");
+                    e.dataTransfer.setData(
+                      "text/html",
+                      '<div data-pins-table="true" data-key="items_table" data-module="pins" data-columns="pin_number,snapshot,location,item_name,quantity,status" data-title="Pins List"><table attribute="{type: \'item-table\'}"></table></div>',
+                    );
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
                   onClick={() => (onOpenPinsListModal ? onOpenPinsListModal() : setPinsModalOpen(true))}
-                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-pointer select-none"
+                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
@@ -724,7 +783,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                         </span>
                       </div>
                       <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
-                        Choose columns &amp; insert into editor
+                        Drag into document or click to configure
                       </div>
                     </div>
                   </div>
@@ -742,9 +801,6 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
                 Subform Table
               </p>
-              <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-2.5 text-[10.5px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                Create a dynamic table from any related module (e.g. sections, sites). Select variables to generate custom columns.
-              </div>
               <div
                 draggable
                 onDragStart={(e) => {
@@ -789,6 +845,29 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                 </div>
                 <SlidersHorizontal className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 group-hover:scale-110 transition-transform" />
               </div>
+
+              {/* Rules Component (project_forms only) */}
+              {(moduleName === "project_forms" || moduleName === "project_form") && (
+                <div
+                  onClick={() => setRulesModalOpen(true)}
+                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-pointer select-none"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="size-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                      <SlidersHorizontal className="size-4" />
+                    </div>
+                    <div className="min-w-0 text-left">
+                      <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                        Rules
+                      </div>
+                      <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                        Select a rule to insert
+                      </div>
+                    </div>
+                  </div>
+                  <SlidersHorizontal className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 group-hover:scale-110 transition-transform" />
+                </div>
+              )}
             </div>
 
             {/* Divider */}
@@ -799,9 +878,6 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
                 Signature
               </p>
-              <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-2.5 text-[10.5px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                Drag into the document to place a signature block. Configure the signature image key directly on the placed block.
-              </div>
 
               {/* Draggable Component Card */}
               <div
@@ -837,6 +913,135 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                   <GripVertical className="size-4" />
                 </div>
               </div>
+            </div>
+
+            {/* Divider */}
+            <div className="border-t border-slate-100 dark:border-slate-800" />
+
+            {/* ─── Text & Headings (collapsible) ─── */}
+            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 overflow-hidden shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setTextGroupOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between px-3 py-2.5 bg-slate-100/70 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-left transition cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="size-8 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Type className="size-4" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate block leading-tight">
+                      Text
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block leading-tight mt-0.5">
+                      Headings &amp; paragraph
+                    </span>
+                  </div>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    "size-4 text-slate-400 transition-transform",
+                    textGroupOpen && "rotate-180",
+                  )}
+                />
+              </button>
+              {textGroupOpen ? (
+                <div className="space-y-1.5 p-2.5">
+                  {[
+                    {
+                      title: "Heading 1",
+                      description: "Large section heading",
+                      html: "<h1>Heading 1</h1>",
+                      icon: <Heading1 className="size-4" />,
+                    },
+                    {
+                      title: "Heading 2",
+                      description: "Section heading",
+                      html: "<h2>Heading 2</h2>",
+                      icon: <Heading2 className="size-4" />,
+                    },
+                    {
+                      title: "Heading 3",
+                      description: "Subsection heading",
+                      html: "<h3>Heading 3</h3>",
+                      icon: <Heading3 className="size-4" />,
+                    },
+                    {
+                      title: "Text",
+                      description: "Paragraph text",
+                      html: "<p>Text</p>",
+                      icon: <Type className="size-4" />,
+                    },
+                  ].map((item) => (
+                    <button
+                      key={item.title}
+                      type="button"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/html", item.html);
+                        e.dataTransfer.effectAllowed = "copy";
+                      }}
+                      onClick={() =>
+                        editor?.chain().focus().insertContent(item.html).run()
+                      }
+                      title={item.title}
+                      className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                          {item.icon}
+                        </span>
+                        <span className="min-w-0 text-left">
+                          <span className="block text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                            {item.title}
+                          </span>
+                          <span className="block text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                            {item.description}
+                          </span>
+                        </span>
+                      </span>
+                      <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            {/* ─── Button Component ─── */}
+            <div className="space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                Button
+              </p>
+              <button
+                type="button"
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData("application/x-template-button", "true");
+                  event.dataTransfer.effectAllowed = "copy";
+                }}
+                onClick={() => {
+                  buttonInsertPositionRef.current = null;
+                  setButtonLabel("Click Here");
+                  setButtonUrl("");
+                  setButtonModalOpen(true);
+                }}
+                className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="size-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <MousePointerClick className="size-4" />
+                  </div>
+                  <div className="min-w-0 text-left">
+                    <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                      Button
+                    </div>
+                    <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                      Insert a button with URL
+                    </div>
+                  </div>
+                </div>
+                <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
+              </button>
             </div>
 
             {/* Divider */}
@@ -975,108 +1180,6 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
               )}
             </div>
 
-            {/* Divider */}
-            <div className="border-t border-slate-100 dark:border-slate-800" />
-
-            {/* ─── Checkbox Fields Section ─── */}
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
-                Checkbox Fields
-              </p>
-              <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-2.5 text-[10.5px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                Add labelled checkbox fields to track checked / unchecked state.
-              </div>
-
-              {/* Add new checkbox row */}
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  value={checkboxDraft}
-                  onChange={(e) => setCheckboxDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addCheckboxItem();
-                    }
-                  }}
-                  placeholder="Label…"
-                  className="flex-1 min-w-0 text-xs py-1.5 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                />
-                <button
-                  type="button"
-                  onClick={addCheckboxItem}
-                  disabled={!checkboxDraft.trim()}
-                  title="Add checkbox field"
-                  className="shrink-0 flex items-center justify-center size-7 rounded-md bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 dark:disabled:bg-slate-700 text-white disabled:text-slate-400 transition cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <Plus className="size-3.5" />
-                </button>
-              </div>
-
-              {/* Checkbox items list */}
-              {checkboxItems.length > 0 && (
-                <div className="space-y-1.5">
-                  {checkboxItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-850 shadow-2xs group"
-                    >
-                      {/* Checkbox toggle */}
-                      <button
-                        type="button"
-                        onClick={() => toggleCheckboxItem(item.id)}
-                        title={item.checked ? "Uncheck" : "Check"}
-                        className="shrink-0 flex items-center justify-center size-4 rounded border-2 transition-colors cursor-pointer"
-                        style={{
-                          borderColor: item.checked ? "#2563eb" : "#cbd5e1",
-                          backgroundColor: item.checked ? "#2563eb" : "transparent",
-                        }}
-                      >
-                        {item.checked && <Check className="size-2.5 text-white" />}
-                      </button>
-
-                      {/* Label */}
-                      <span
-                        className={cn(
-                          "flex-1 min-w-0 text-xs truncate",
-                          item.checked
-                            ? "line-through text-slate-400 dark:text-slate-500"
-                            : "text-slate-800 dark:text-slate-100",
-                        )}
-                      >
-                        {item.label}
-                      </span>
-
-                      {/* Checked badge */}
-                      {item.checked && (
-                        <span className="shrink-0 text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                          Checked
-                        </span>
-                      )}
-
-                      {/* Remove */}
-                      <button
-                        type="button"
-                        onClick={() => removeCheckboxItem(item.id)}
-                        title="Remove"
-                        className="shrink-0 opacity-0 group-hover:opacity-100 flex items-center justify-center size-5 rounded text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
-                      >
-                        <Trash2 className="size-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {checkboxItems.length === 0 && (
-                <div className="flex flex-col items-center gap-1.5 py-4 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500">
-                  <SquareCheck className="size-5 opacity-40" />
-                  <span className="text-[10.5px]">No checkbox fields yet</span>
-                </div>
-              )}
-            </div>
-
-
           </div>
         )}
 
@@ -1097,6 +1200,89 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
         editor={editor}
         moduleData={moduleData}
       />
+
+      {/* ── Rules Configurator Modal ── */}
+      <RulesModal
+        open={rulesModalOpen}
+        onClose={() => setRulesModalOpen(false)}
+        editor={editor}
+        formId={formId}
+      />
+
+      {/* ── Button URL Modal ── */}
+      {buttonModalOpen && portalRoot &&
+        createPortal(
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Insert Button
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Label
+                </label>
+                <input
+                  type="text"
+                  value={buttonLabel}
+                  onChange={(e) => setButtonLabel(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  URL
+                </label>
+                <input
+                  type="url"
+                  value={buttonUrl}
+                  onChange={(e) => setButtonUrl(e.target.value)}
+                  placeholder="https://example.com"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+                {buttonUrl.trim() && !isValidButtonUrl && (
+                  <p className="mt-1 text-[10px] text-red-600 dark:text-red-400">
+                    Enter a valid http:// or https:// URL.
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setButtonModalOpen(false)}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!buttonLabel.trim() || !isValidButtonUrl}
+                onClick={() => {
+                  const safeLabel = buttonLabel.trim().replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                  const safeUrl = new URL(buttonUrl.trim()).href.replace(/"/g, "&quot;");
+                  const content = `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" data-template-button="true" style="${TEMPLATE_BUTTON_STYLE}">${safeLabel}</a>`;
+                  const insertPosition = buttonInsertPositionRef.current;
+                  if (editor) {
+                    const chain = editor.chain().focus();
+                    if (insertPosition === null) {
+                      chain.insertContent(content).run();
+                    } else {
+                      chain.insertContentAt(insertPosition, content).run();
+                    }
+                  }
+                  buttonInsertPositionRef.current = null;
+                  setButtonModalOpen(false);
+                }}
+                className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                Insert
+              </button>
+            </div>
+          </div>
+        </div>,
+        portalRoot,
+      )}
     </aside>
   );
 });

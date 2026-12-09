@@ -569,10 +569,10 @@ export default function TemplatesListing() {
 
   const handleEdit = (t: Template) => {
     const mod = (t.module || t.module_name || t.category || (activeCategory !== "all" ? activeCategory : "")).trim();
-    const formId = t.form_id;
+    const formId = t.dynamic_form ?? t.form_id;
     const queryParams: string[] = [];
     if (mod) queryParams.push(`module=${encodeURIComponent(mod)}`);
-    if (formId) queryParams.push(`form_id=${encodeURIComponent(String(formId))}`);
+    if (formId) queryParams.push(`dynamic_form=${encodeURIComponent(String(formId))}`);
     const queryStr = queryParams.length > 0 ? `?${queryParams.join("&")}` : "";
     router.push(`${routes.dashboard.settingsTemplates}/${t.id}/edit${queryStr}`);
   };
@@ -629,7 +629,7 @@ export default function TemplatesListing() {
   const handleFormSelect = (formId: number | string) => {
     setShowFormSelectModal(false);
     router.push(
-      `${routes.dashboard.settingsTemplates}/create?module=project_forms&form_id=${formId}`
+      `${routes.dashboard.settingsTemplates}/create?module=project_forms&dynamic_form=${formId}`
     );
   };
 

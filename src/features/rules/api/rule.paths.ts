@@ -1,5 +1,6 @@
 export const RULE_PATHS = {
-  list: "form-render-rules/?all=true",
+  list: (params?: { dropdown?: boolean }) =>
+    `form-render-rules/${params?.dropdown ? "?dropdown=true" : ""}`,
   byProjectForm: (
     projectFormId: number | string,
     params?: { page?: number; page_size?: number },
@@ -11,6 +12,7 @@ export const RULE_PATHS = {
     return `form-render-rules/?${sp.toString()}`;
   },
   create: "form-render-rules/",
+  detail: (ruleId: number | string) => `form-render-rules/${ruleId}/`,
   update: (ruleId: number | string) => `form-render-rules/${ruleId}/`,
   delete: (ruleId: number | string) => `form-render-rules/${ruleId}/`,
   projectForms: "forms/",

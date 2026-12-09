@@ -109,13 +109,50 @@ export const SubformTableExtension = Node.create({
     ];
   },
 
-  renderHTML({ HTMLAttributes }) {
+  renderHTML({ node, HTMLAttributes }) {
+    const columns = Array.isArray(node.attrs.columns)
+      ? (node.attrs.columns as string[])
+      : [];
+    const columnLabels =
+      (node.attrs.columnLabels as Record<string, string>) || {};
+    const moduleName = (node.attrs.module as string) || "sections";
+
+    if (columns.length === 0) {
+      return [
+        "div",
+        mergeAttributes(HTMLAttributes, {
+          "data-subform-table": "true",
+          class: "subform-table-placeholder",
+        }),
+      ];
+    }
+
+    const headerCells = columns.map((col) => [
+      "th",
+      {
+        style:
+          "border:1px solid #cbd5e1;padding:6px 8px;text-align:left;background:#f8fafc;",
+      },
+      columnLabels[col] || col,
+    ]);
+    const bodyCells = columns.map((col) => [
+      "td",
+      { style: "border:1px solid #cbd5e1;padding:6px 8px;" },
+      `\${${moduleName}.${col}}`,
+    ]);
+
     return [
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-subform-table": "true",
         class: "subform-table-placeholder",
       }),
+      [
+        "table",
+        { style: "width:100%;border-collapse:collapse;" },
+        ["thead", ["tr", ...headerCells]],
+        ["tbody", ["tr", ...bodyCells]],
+      ],
     ];
   },
 

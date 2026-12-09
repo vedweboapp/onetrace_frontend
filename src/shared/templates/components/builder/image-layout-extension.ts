@@ -131,7 +131,10 @@ export const ImageLayoutExtension = Node.create({
   },
 
   parseHTML() {
-    return [{ tag: "div[data-image-layout-block]" }];
+    return [
+      { tag: "img[data-image-layout-block]" },
+      { tag: "div[data-image-layout-block]" },
+    ];
   },
 
   renderHTML({ HTMLAttributes }) {
@@ -148,31 +151,45 @@ export const ImageLayoutExtension = Node.create({
     } catch {
       alts = [];
     }
+    if (layout === "single") {
+      const width = HTMLAttributes["data-width"] || "100%";
+      const height = HTMLAttributes["data-height"] || "200px";
+      const fit = HTMLAttributes["data-fit"] || "contain";
+      const rotate = Number(HTMLAttributes["data-rotate"] || 0);
+      const flipH = HTMLAttributes["data-flip-h"] === "true";
+      const transforms = [
+        rotate ? `rotate(${rotate}deg)` : "",
+        flipH ? "scaleX(-1)" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const style = [
+        `width: ${width}`,
+        `height: ${height}`,
+        `object-fit: ${fit}`,
+        "display: block",
+        transforms ? `transform: ${transforms}` : "",
+      ]
+        .filter(Boolean)
+        .join("; ");
+
+      return [
+        "img",
+        mergeAttributes(HTMLAttributes, {
+          "data-image-layout-block": "true",
+          src: srcs[0] || "",
+          alt: alts[0] || "",
+          style,
+        }),
+      ];
+    }
+
     const gap = HTMLAttributes["data-gap"] || "12px";
     const height = HTMLAttributes["data-height"] || "200px";
     const fit = HTMLAttributes["data-fit"] || "contain";
 
-    const count = layout === "single" ? 1 : layout === "two" ? 2 : 3;
+    const count = layout === "two" ? 2 : 3;
     const imgStyle = `width:100%;height:${height};object-fit:${fit};display:block;border-radius:6px;`;
-
-    if (count === 1) {
-      return [
-        "div",
-        mergeAttributes(HTMLAttributes, {
-          "data-image-layout-block": "true",
-          class: "image-layout-block",
-          style: "width:100%;margin:14px 0;box-sizing:border-box;page-break-inside:avoid;",
-        }),
-        [
-          "img",
-          {
-            src: srcs[0] || "",
-            alt: alts[0] || "",
-            style: imgStyle,
-          },
-        ],
-      ];
-    }
 
     const cols = count === 2 ? "1fr 1fr" : "1fr 1fr 1fr";
     const slotElements = Array.from({ length: count }, (_, i) => [
@@ -215,7 +232,7 @@ export const ImageLayoutExtension = Node.create({
           if (!nodeType) return false;
 
           const layout: ImageLayoutType = options.layout || "single";
-          const count = layout === "single" ? 1 : layout === "two" ? 2 : 3;
+          const count = layout === "two" ? 2 : 3;
 
           const node = nodeType.create({
             layout,

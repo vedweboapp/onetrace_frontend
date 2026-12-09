@@ -1,5 +1,4 @@
 "use client";
-
 import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
@@ -28,6 +27,43 @@ interface TemplatesEditorProps {
   backUrl?: string;
   moduleName?: string;
   formId?: string | number | null;
+}
+
+function formatHtml(raw: string): string {
+  const trimmed = raw
+    .trim()
+    .replace(/src=["']data:image\/([^;]+);base64,[^"']+["']/gi, 'src="image.$1"');
+  if (!trimmed) return "";
+  const voidTags = new Set([
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "param", "source", "track", "wbr",
+  ]);
+  const tokens = trimmed.replace(/>\s*</g, ">\n<").split("\n");
+  let indent = 0;
+  const lines: string[] = [];
+  for (const token of tokens) {
+    const line = token.trim();
+    if (!line) continue;
+    const isClosing = /^<\//.test(line);
+    const isSelfClosing = /\/>$/.test(line);
+    const openMatch = line.match(/^<([a-zA-Z0-9-]+)/);
+    const tagName = openMatch ? openMatch[1].toLowerCase() : "";
+    const isSingleLinePair =
+      openMatch && !isClosing && line.includes(`</${tagName}>`);
+
+    if (isClosing) indent = Math.max(0, indent - 1);
+    lines.push(`${"  ".repeat(indent)}${line}`);
+    if (
+      openMatch &&
+      !isClosing &&
+      !isSelfClosing &&
+      !isSingleLinePair &&
+      !voidTags.has(tagName)
+    ) {
+      indent += 1;
+    }
+  }
+  return lines.join("\n");
 }
 
 function hydrateContentWithAttachments(
@@ -109,9 +145,13 @@ export default function TemplatesEditor({
   const searchParams = useSearchParams();
   const isNew = !template;
 
-  const urlFormId = searchParams?.get("form_id") || searchParams?.get("id");
+  const urlFormId =
+    searchParams?.get("dynamic_form") ||
+    searchParams?.get("form_id") ||
+    searchParams?.get("id");
   const urlModule = searchParams?.get("module_name") || searchParams?.get("module");
-  const effectiveFormId = propFormId || urlFormId || template?.form_id || null;
+  const effectiveFormId =
+    propFormId || urlFormId || template?.dynamic_form || template?.form_id || null;
 
   const resolvedModuleName = (
     urlModule ||
@@ -140,6 +180,9 @@ export default function TemplatesEditor({
   const dirtyRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [viewMode, setViewMode] = useState<"compose" | "html">("compose");
+  const [htmlDraft, setHtmlDraft] = useState(hydratedInitialContent);
+  const htmlSnapshotRef = useRef(hydratedInitialContent);
   const [editingName, setEditingName] = useState(false);
 
   // Track which attachments were ACTUALLY present in the initial content when opened
@@ -190,13 +233,25 @@ export default function TemplatesEditor({
 
   /** Builds the shared save payload (FormData + raw object). */
   const buildPayload = () => {
+    const formRuleMatch = contentRef.current.match(
+      /\bdata-rule-id=["'](\d+)["']/i,
+    );
+    const formRuleId = formRuleMatch ? Number(formRuleMatch[1]) : null;
+
     // Detect whether the document has a global header.
     // A header is "global" when either:
     //   • data-is-global-header="true"  (new format set by this editor)
     //   • data-copy-to-whole="true"     (the copyToWhole toggle — old & new docs)
     const isGlobalHeader =
       /data-is-global-header=["']true["']/i.test(contentRef.current) ||
-      /data-copy-to-whole=["']true["']/i.test(contentRef.current);
+      /<(?:header|div)\b(?=[^>]*\bdata-document-header(?:=["'][^"']*["'])?)(?=[^>]*\bdata-copy-to-whole=["']true["'])[^>]*>/i.test(
+        contentRef.current,
+      );
+    const isGlobalFooter =
+      /data-is-global-footer=["']true["']/i.test(contentRef.current) ||
+      /<footer\b(?=[^>]*\bdata-document-footer(?:=["'][^"']*["'])?)(?=[^>]*\bdata-copy-to-whole=["']true["'])[^>]*>/i.test(
+        contentRef.current,
+      );
 
     const isProjectForms = resolvedModuleName.toLowerCase().trim() === "project_forms";
 
@@ -206,15 +261,21 @@ export default function TemplatesEditor({
       moduleName: resolvedModuleName,
       files: filesRef.current,
       is_global_header: isGlobalHeader,
+      is_global_footer: isGlobalFooter,
       withLabelKeys: withLabelKeysRef.current,
+      ...(formRuleId !== null ? { form_rule: formRuleId } : {}),
       ...(template?.category ? { category: template.category } : {}),
       ...(template?.description ? { description: template.description } : {}),
       ...(template?.id ? { id: template.id } : {}),
-      ...(isProjectForms && effectiveFormId ? { form_id: effectiveFormId } : {}),
+      ...(isProjectForms && effectiveFormId ? { dynamic_form: effectiveFormId } : {}),
     };
 
     const payload = buildTemplateSavePayload(templateData);
-    const rawObject = buildTemplateSaveObject(templateData);
+    payload.delete("keys");
+    const rawObject = {
+      ...buildTemplateSaveObject(templateData),
+      content: contentRef.current,
+    };
 
     // Only detect removed attachments if they were genuinely in the initial content and removed by the user
     const deletedAttachmentIds = findDeletedAttachmentIds(
@@ -287,6 +348,47 @@ export default function TemplatesEditor({
 
         <div className="flex-1" />
 
+        {/* Compose / HTML mode switcher */}
+        <div className="flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+          <button
+            type="button"
+            onClick={() => {
+              if (viewMode === "html") {
+                if (htmlDraft !== htmlSnapshotRef.current) {
+                  contentRef.current = htmlDraft.replace(/>\s+</g, "><");
+                  setDirty(true);
+                }
+                setViewMode("compose");
+              }
+            }}
+            className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+              viewMode === "compose"
+                ? "bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100"
+                : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+            }`}
+          >
+            Compose
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (viewMode === "compose") {
+                const formatted = formatHtml(contentRef.current);
+                htmlSnapshotRef.current = formatted;
+                setHtmlDraft(formatted);
+                setViewMode("html");
+              }
+            }}
+            className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+              viewMode === "html"
+                ? "bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100"
+                : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+            }`}
+          >
+            HTML
+          </button>
+        </div>
+
         {/* Save button */}
         <AppButton
           variant="primary"
@@ -303,16 +405,25 @@ export default function TemplatesEditor({
 
       {/* ── Editor ── */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        <TemplateDocEditor
-          value={hydratedInitialContent}
-          onChange={handleContentChange}
-          autoFocus={isNew}
-          moduleName={resolvedModuleName}
-          formId={effectiveFormId}
-          onSectionWithLabelChange={(keys) => {
-            withLabelKeysRef.current = keys;
-          }}
-        />
+        {viewMode === "html" ? (
+          <textarea
+            value={htmlDraft}
+            onChange={(e) => setHtmlDraft(e.target.value)}
+            className="h-full w-full resize-none bg-slate-950 p-6 font-mono text-xs text-slate-200 outline-none"
+            spellCheck={false}
+          />
+        ) : (
+          <TemplateDocEditor
+            value={contentRef.current || hydratedInitialContent}
+            onChange={handleContentChange}
+            autoFocus={isNew}
+            moduleName={resolvedModuleName}
+            formId={effectiveFormId}
+            onSectionWithLabelChange={(keys) => {
+              withLabelKeysRef.current = keys;
+            }}
+          />
+        )}
       </div>
     </div>
   );

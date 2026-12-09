@@ -7,6 +7,29 @@ export interface AggregateColumn {
   variable: string;
 }
 
+function readTableAttribute(element: HTMLElement, key: "type" | "tax"): string | null {
+  const raw =
+    element.getAttribute("attribute") ||
+    element.querySelector("table")?.getAttribute("attribute") ||
+    null;
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const value = (parsed as Record<string, unknown>)[key];
+      if (typeof value === "string" || typeof value === "number") return String(value);
+    }
+  } catch {
+    // Continue with the readable object-like attribute format.
+  }
+
+  const match = raw.match(
+    new RegExp(`\\b${key}\\s*:\\s*'((?:\\\\.|[^'\\\\])*)'`, "i"),
+  );
+  return match?.[1]?.replace(/\\(.)/g, "$1") || null;
+}
+
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     pinsTable: {
@@ -83,11 +106,13 @@ export const PinsTableExtension = Node.create({
         }),
       },
       type: {
-        default: "item_table",
-        parseHTML: (element) => element.getAttribute("data-type") || "item_table",
-        renderHTML: (attributes) => ({
-          "data-type": attributes.type || "item_table",
-        }),
+        default: "item-table",
+        parseHTML: (element) =>
+          readTableAttribute(element, "type") ||
+          element.getAttribute("type") ||
+          element.getAttribute("data-type") ||
+          "item-table",
+        renderHTML: () => ({}),
       },
       module: {
         default: "pins",
@@ -132,12 +157,14 @@ export const PinsTableExtension = Node.create({
       taxId: {
         default: null,
         parseHTML: (element) => {
-          const raw = element.getAttribute("data-tax-id") || element.getAttribute("data-tax");
+          const raw =
+            readTableAttribute(element, "tax") ||
+            element.getAttribute("tax") ||
+            element.getAttribute("data-tax-id") ||
+            element.getAttribute("data-tax");
           return raw ? (isNaN(Number(raw)) ? raw : Number(raw)) : null;
         },
-        renderHTML: (attributes) => ({
-          ...(attributes.taxId != null ? { "data-tax-id": String(attributes.taxId) } : {}),
-        }),
+        renderHTML: () => ({}),
       },
     };
   },
@@ -150,13 +177,62 @@ export const PinsTableExtension = Node.create({
     ];
   },
 
-  renderHTML({ HTMLAttributes }) {
+  renderHTML({ node, HTMLAttributes }) {
+    const columns = Array.isArray(node.attrs.columns)
+      ? (node.attrs.columns as string[])
+      : [];
+    const columnLabels =
+      (node.attrs.columnLabels as Record<string, string>) || {};
+    const moduleName = (node.attrs.module as string) || "pins";
+    const type = (node.attrs.type as string) || "item-table";
+    const taxId = node.attrs.taxId;
+    const escapeValue = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const tableAttribute = `{type: '${escapeValue(type)}'${
+      taxId != null ? `, tax: '${escapeValue(String(taxId))}'` : ""
+    }}`;
+
+    if (columns.length === 0) {
+      return [
+        "div",
+        mergeAttributes(HTMLAttributes, {
+          "data-pins-table": "true",
+          class: "pins-table-placeholder",
+        }),
+      ];
+    }
+
+    const headerCells = columns.map((col) => [
+      "th",
+      {
+        style:
+          "border:1px solid #cbd5e1;padding:6px 8px;text-align:left;background:#1e293b;color:#ffffff;font-size:12px;",
+      },
+      columnLabels[col] || col,
+    ]);
+    const bodyCells = columns.map((col) => [
+      "td",
+      {
+        style:
+          "border:1px solid #cbd5e1;padding:6px 8px;font-size:12px;color:#334155;",
+      },
+      `\${${moduleName}.${col}}`,
+    ]);
+
     return [
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-pins-table": "true",
         class: "pins-table-placeholder",
       }),
+      [
+        "table",
+        {
+          attribute: tableAttribute,
+          style: "width:100%;border-collapse:collapse;margin:8px 0;",
+        },
+        ["thead", ["tr", ...headerCells]],
+        ["tbody", ["tr", ...bodyCells]],
+      ],
     ];
   },
 
@@ -176,7 +252,7 @@ export const PinsTableExtension = Node.create({
           const title = options.title || "Pins List";
           const includeTotal = Boolean(options.includeTotal);
           const key = options.key || "items_table";
-          const type = options.type || "item_table";
+          const type = options.type || "item-table";
           const aggregateColumns: AggregateColumn[] = Array.isArray(options.aggregateColumns)
             ? options.aggregateColumns
             : [];
