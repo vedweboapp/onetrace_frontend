@@ -293,7 +293,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   const insertVariable = (tag: string, key?: string, withLabel?: boolean, fieldType = "text") => {
     if (!editor) return;
     const varKey = key || tag.replace(/^<|>$/g, "");
-    const formatted = `\${key:"${varKey}",type:"${fieldType}"}`;
+    const formatted = `\${key:"${varKey}",type:"${fieldType}"${withLabel ? ",with_label:true" : ""}}`;
     editor
       .chain()
       .focus()
@@ -616,21 +616,41 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                               // Expandable parent field (single relation)
                               return (
                                 <div key={item.key} className="space-y-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => setExpandedFields((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
-                                    title={`Expand ${item.label} fields`}
-                                    className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-left transition-all duration-150 cursor-pointer group border-blue-200/70 bg-blue-50/40 hover:border-blue-400 hover:bg-blue-50/70 dark:border-blue-900/50 dark:bg-blue-950/20 dark:hover:border-blue-700"
-                                  >
-                                    <span className="shrink-0 text-[11.5px] font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap flex items-center gap-1">
-                                      <FolderTree size={11} className="text-blue-500" />
-                                      {item.label}
-                                    </span>
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <span className="text-[9px] font-mono text-blue-500 dark:text-blue-400 truncate">{item.tag}</span>
-                                      <ChevronDown size={12} className={cn("text-blue-400 transition-transform shrink-0", isExpanded && "rotate-180")} />
-                                    </div>
-                                  </button>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setExpandedFields((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
+                                      title={`Expand ${item.label} fields`}
+                                      className="min-w-0 flex-1 flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-left transition-all duration-150 cursor-pointer group border-blue-200/70 bg-blue-50/40 hover:border-blue-400 hover:bg-blue-50/70 dark:border-blue-900/50 dark:bg-blue-950/20 dark:hover:border-blue-700"
+                                    >
+                                      <span className="shrink-0 text-[11.5px] font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap flex items-center gap-1">
+                                        <FolderTree size={11} className="text-blue-500" />
+                                        {item.label}
+                                      </span>
+                                      <div className="flex items-center gap-1.5 min-w-0">
+                                        <span className="text-[9px] font-mono text-blue-500 dark:text-blue-400 truncate">{item.tag}</span>
+                                        <ChevronDown size={12} className={cn("text-blue-400 transition-transform shrink-0", isExpanded && "rotate-180")} />
+                                      </div>
+                                    </button>
+                                    {section.key === "form_template" && (
+                                      <label className="flex shrink-0 items-center gap-1 text-[10px] text-slate-600 dark:text-slate-300">
+                                        <input
+                                          type="checkbox"
+                                          name="with_label"
+                                          aria-label={`with_label for ${item.label}`}
+                                          checked={Boolean(sectionWithLabel[item.key])}
+                                          onChange={(event) =>
+                                            setSectionWithLabel((prev) => ({
+                                              ...prev,
+                                              [item.key]: event.target.checked,
+                                            }))
+                                          }
+                                          className="size-3.5 accent-blue-600"
+                                        />
+                                        with_label
+                                      </label>
+                                    )}
+                                  </div>
                                   {isExpanded && (
                                     <div className="ml-3 space-y-0.5 border-l-2 border-blue-200 dark:border-blue-800 pl-2">
                                       {item.children.map((child) => {

@@ -432,6 +432,9 @@ export function extractTemplateKeys(
 
   const seen = new Set<string>();
   const keys: TemplateKeyItem[] = [];
+  const normalizedWithLabelKeys = new Set(
+    Array.from(withLabelKeys ?? [], (key) => key.toLowerCase()),
+  );
 
   // 1. Match signature blocks first:
   //    <div data-signature-block="true" data-image-key="..." data-label="...">
@@ -647,14 +650,59 @@ export function extractTemplateKeys(
       const dotIdx = lower.indexOf(".");
       const mod = lower.slice(0, dotIdx);
       const field = lower.slice(dotIdx + 1);
-      const item: TemplateKeyItem = { Key: field, Type: "text", Module: mod };
-      // with_label disabled
+      const item: TemplateKeyItem = {
+        Key: field,
+        Type: "text",
+        Module: mod,
+        ...(normalizedWithLabelKeys.has(lower) || normalizedWithLabelKeys.has(field)
+          ? { with_label: true }
+          : {}),
+      };
       keys.push(item);
     } else {
       // Primary field: <field>
-      keys.push({ Key: lower, Type: "text", Module: primaryModule });
+      keys.push({
+        Key: lower,
+        Type: "text",
+        Module: primaryModule,
+        ...(normalizedWithLabelKeys.has(lower) ? { with_label: true } : {}),
+      });
     }
   };
+
+  // Variables inserted from the editor use a serialized ${key:"...",type:"..."} token.
+  const SERIALIZED_VARIABLE_REGEX =
+    /\$\{key:"([^"]+)",type:"([^"]*)"(?:,with_label:(true|false))?\}/g;
+  let serializedMatch: RegExpExecArray | null;
+  while ((serializedMatch = SERIALIZED_VARIABLE_REGEX.exec(htmlContent)) !== null) {
+    const rawKey = serializedMatch[1];
+    const lowerKey = rawKey.toLowerCase();
+    const withLabel =
+      serializedMatch[3] === "true" ||
+      normalizedWithLabelKeys.has(lowerKey);
+    if (seen.has(lowerKey)) {
+      if (withLabel) {
+        const existing = keys.find(
+          (item) =>
+            `${item.Module ?? item.module ?? ""}.${item.Key}`.toLowerCase() === lowerKey ||
+            item.Key.toLowerCase() === lowerKey,
+        );
+        if (existing) existing.with_label = true;
+      }
+      continue;
+    }
+
+    seen.add(lowerKey);
+    const dotIndex = rawKey.indexOf(".");
+    const moduleName = dotIndex >= 0 ? rawKey.slice(0, dotIndex) : primaryModule;
+    const field = dotIndex >= 0 ? rawKey.slice(dotIndex + 1) : rawKey;
+    keys.push({
+      Key: field.toLowerCase(),
+      Type: serializedMatch[2] || "text",
+      Module: moduleName,
+      ...(withLabel ? { with_label: true } : {}),
+    });
+  }
 
   // 3. Match HTML-encoded tags: &lt;comment&gt; or &lt;sections.deleted_at&gt;
   const ENCODED_REGEX = /&lt;([a-z_][a-z0-9_.]*(?:\.[a-z_][a-z0-9_]*)?)&gt;/gi;

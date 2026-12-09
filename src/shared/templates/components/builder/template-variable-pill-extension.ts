@@ -39,7 +39,7 @@ export const TemplateVariablePillExtension = Extension.create({
           decorations(state) {
             const { doc } = state;
             const decorations: Decoration[] = [];
-            const jsonVarRegex = /\$\{key:"([^"]+)",type:"([^"]*)"\}/g;
+            const jsonVarRegex = /\$\{key:"([^"]+)",type:"([^"]*)"(?:,with_label:(true|false))?\}/g;
             const regex = /<([a-zA-Z_][a-zA-Z0-9_.]*)>/g;
 
             doc.descendants((node, pos) => {
@@ -52,9 +52,11 @@ export const TemplateVariablePillExtension = Extension.create({
                 const fullTag = jMatch[0];
                 const from = pos + jMatch.index;
                 const to = from + fullTag.length;
+                const hasWithLabel =
+                  jMatch[3] === "true" || withLabelTagKeys.has(varKey.toLowerCase());
                 decorations.push(
                   Decoration.inline(from, to, {
-                    class: "template-var-pill",
+                    class: `template-var-pill ${hasWithLabel ? "has-with-label" : ""}`.trim(),
                     "data-tag": fullTag,
                     "data-display": `\${${varKey}}`,
                     title: `\${${varKey}}`,

@@ -1473,7 +1473,7 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         background-color: #d1fae5;
         border-color: #34d399;
       }
-      .template-doc-editor .ProseMirror .template-var-pill.has-with-label::after {
+      .template-doc-editor .ProseMirror .template-var-pill.has-with-label::before {
         content: "L";
         display: inline-flex;
         align-items: center;
