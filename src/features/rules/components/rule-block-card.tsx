@@ -37,6 +37,7 @@ export type RuleBlock = {
   defaultTimescale: string;
   defaultSeverity: string;
   missingDataBehavior: string;
+  description: string;
   ignoreValuesText: string;
   hasTrigger: boolean;
   triggerField: string;
@@ -53,6 +54,7 @@ export function makeBlock(overrides?: Partial<RuleBlock>): RuleBlock {
     defaultTimescale: "3 MONTHS",
     defaultSeverity: "SERIOUS BREACH",
     missingDataBehavior: "skip",
+    description: "",
     ignoreValuesText: "1, , None",
     hasTrigger: false,
     triggerField: "",
@@ -364,6 +366,18 @@ export function RuleBlockCard({
             </div>
           </div>
         )}
+      </div>
+
+      <div>
+        <FieldLabel>Description</FieldLabel>
+        <textarea
+          name="description"
+          value={block.description}
+          onChange={(e) => onChange({ description: e.target.value })}
+          placeholder="Write a description for this rule block..."
+          rows={3}
+          className={`${surfaceInputClassName} resize-y`}
+        />
       </div>
 
       {/* Rule fields are only editable when this block has a trigger condition. */}

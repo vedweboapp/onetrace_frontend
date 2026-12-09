@@ -199,6 +199,14 @@ function RulesList({ rules }: { rules: FormRenderRuleItem[] }) {
               </p>
             </LabeledField>
 
+            {rule.description && (
+              <LabeledField label="Description">
+                <p className="whitespace-pre-wrap text-xs text-slate-700 dark:text-slate-300">
+                  {rule.description}
+                </p>
+              </LabeledField>
+            )}
+
             {/* Ignore Values */}
             <LabeledField label="Ignore Values">
               <div className="flex flex-wrap gap-1">
@@ -352,6 +360,7 @@ export function RuleDetailPanel({
           defaultTimescale: r.default_timescale || "3 MONTHS",
           defaultSeverity: r.default_severity || "SERIOUS BREACH",
           missingDataBehavior: "skip",
+          description: r.description ?? "",
           ignoreValuesText: toStringArray(r.ignore_values).join(", "),
           hasTrigger: parseTriggerCondition(r.trigger_condition) !== null,
           triggerField: parseTriggerCondition(r.trigger_condition)?.field ?? "",
@@ -453,6 +462,7 @@ export function RuleDetailPanel({
             default_category: block.defaultCategory.trim(),
             default_timescale: block.defaultTimescale,
             default_severity: block.defaultSeverity,
+            description: block.description.trim(),
             ignore_values: block.ignoreValuesText.split(",").map((value) => value.trim()),
             items: block.itemId ?? null,
             is_composite: Boolean(block.isComposite),
@@ -491,6 +501,9 @@ export function RuleDetailPanel({
           }
           if (payload.default_severity !== original.default_severity) {
             dirtyPayload.default_severity = payload.default_severity;
+          }
+          if (payload.description !== (original.description ?? "")) {
+            dirtyPayload.description = payload.description;
           }
           if (
             JSON.stringify(payload.ignore_values) !==

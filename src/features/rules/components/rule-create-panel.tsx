@@ -123,6 +123,7 @@ export function RuleCreatePanel({
             default_category: block.defaultCategory.trim(),
             default_timescale: block.defaultTimescale,
             default_severity: block.defaultSeverity,
+            description: block.description.trim(),
             ignore_values: block.ignoreValuesText.split(",").map((v) => v.trim()),
             items: block.itemId ?? null,
             is_composite: Boolean(block.isComposite),

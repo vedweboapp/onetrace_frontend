@@ -32,6 +32,7 @@ export type FormRenderRuleItem = {
   default_category: string;
   default_timescale: string;
   default_severity: string;
+  description?: string;
   missing_data_behavior?: string;
   action_delimiter?: string;
   ignore_values: string[];

@@ -4,7 +4,11 @@ import React from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { ShieldCheck, Trash2 } from "lucide-react";
 
-export function RulesBlockNodeView({ node, deleteNode, selected }: NodeViewProps) {
+export function RulesBlockNodeView({
+  node,
+  deleteNode,
+  selected,
+}: NodeViewProps) {
   const ruleId = node.attrs.ruleId as string | number | null;
   const ruleLabel = (node.attrs.ruleLabel as string) || "Rule";
 

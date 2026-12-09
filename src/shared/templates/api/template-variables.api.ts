@@ -236,6 +236,44 @@ export function parseModuleVariables(raw: unknown, defaultModuleName = "quotatio
     }
   }
 
+  // Additional project-form variable groups are returned as
+  // { api_name: display_label } maps rather than arrays of fields.
+  for (const groupName of ["general_data", "action_plan", "computed_fields"] as const) {
+    const groupData = payload[groupName];
+    if (!groupData || typeof groupData !== "object" || Array.isArray(groupData)) {
+      continue;
+    }
+
+    const groupKey = groupName.toLowerCase();
+    const items: VariableItem[] = [];
+    for (const [fieldKey, displayLabel] of Object.entries(groupData)) {
+      const item = createFieldItem(
+        {
+          api_name: fieldKey,
+          label: typeof displayLabel === "string" ? displayLabel : undefined,
+        },
+        groupKey,
+        true,
+      );
+      if (!item) continue;
+
+      item.relationType = "single";
+      item.modelName = groupKey;
+      items.push(item);
+      allVariables.push(item);
+    }
+
+    if (items.length > 0) {
+      singleModules[groupKey] = items;
+      relatedModules[groupKey] = items;
+      relatedModulesMeta[groupKey] = {
+        type: "single",
+        modelName: groupKey,
+        fields: items,
+      };
+    }
+  }
+
   // 2. Process Primary Module Keys
   if (Array.isArray(primaryKeysRaw)) {
     for (const item of primaryKeysRaw) {
