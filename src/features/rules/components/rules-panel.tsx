@@ -9,7 +9,7 @@ import {
   type ProjectFormOption,
 } from "@/features/rules/api/rule.api";
 import { EntityDataTable, entityCol } from "@/shared/components/entity";
-import { AppButton, AppModal, ListPageSearchField, SurfaceShell } from "@/shared/ui";
+import { AppButton, AppModal, ListPageSearchField, SurfaceShell, surfaceInputClassName } from "@/shared/ui";
 import { routes } from "@/shared/config/routes";
 
 function ProjectFormPickerModal({
@@ -24,6 +24,7 @@ function ProjectFormPickerModal({
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
+  const [ruleName, setRuleName] = React.useState("");
   const [selectedId, setSelectedId] = React.useState("");
 
   React.useEffect(() => {
@@ -57,8 +58,13 @@ function ProjectFormPickerModal({
 
   const handleContinue = () => {
     if (!selectedId) return;
+    const base = routes.dashboard.settingsRulesCreate(selectedId);
+    const trimmedName = ruleName.trim();
+    const targetUrl = trimmedName
+      ? `${base}${base.includes("?") ? "&" : "?"}rule_name=${encodeURIComponent(trimmedName)}`
+      : base;
     onClose();
-    router.push(routes.dashboard.settingsRulesCreate(selectedId));
+    router.push(targetUrl);
   };
 
   return (
@@ -81,6 +87,20 @@ function ProjectFormPickerModal({
       }
     >
       <div className="space-y-3">
+        {/* Rule Name */}
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+            Rule Name
+          </label>
+          <input
+            type="text"
+            value={ruleName}
+            onChange={(e) => setRuleName(e.target.value)}
+            placeholder="Enter rule name..."
+            className={surfaceInputClassName}
+          />
+        </div>
+
         {/* Search */}
         <ListPageSearchField
           value={search}
@@ -156,13 +176,14 @@ export function RulesPanel() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
+  const [ruleName, setRuleName] = React.useState("");
   const [pickerOpen, setPickerOpen] = React.useState(false);
 
   const loadRules = React.useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const items = await fetchFormRenderRules();
+      const items = await fetchFormRenderRules({ dropdown: true });
       setRules(items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load rules.");
@@ -180,8 +201,8 @@ export function RulesPanel() {
     if (!q) return rules;
     return rules.filter(
       (r) =>
+        r.rule_name.toLowerCase().includes(q) ||
         r.form_name.toLowerCase().includes(q) ||
-        r.form_type.toLowerCase().includes(q) ||
         String(r.form_id).includes(q),
     );
   }, [rules, search]);
@@ -189,22 +210,17 @@ export function RulesPanel() {
   const columns = React.useMemo(() => {
     const col = entityCol<FormRenderRuleSummary>();
     return [
-      col.custom("form_name", "Form Name", (row) => (
-        <span className="font-medium text-slate-900 dark:text-slate-100">{row.form_name}</span>
-      )),
-      col.custom("form_type", "Form Type", (row) => (
-        <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-          {row.form_type}
+      col.custom("rule_name", "Rule Name", (row) => (
+        <span className="font-medium text-slate-900 dark:text-slate-100">
+          {row.rule_name || "Unnamed Rule"}
         </span>
       )),
-      col.custom("totalcount_rules", "Total Rules", (row) => (
+      col.custom("form_name", "Project Form", (row) => (
+        <span className="text-slate-700 dark:text-slate-300">{row.form_name}</span>
+      )),
+      col.custom("blocks_count", "Total Rules", (row) => (
         <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">
-          {row.totalcount_rules}
-        </span>
-      )),
-      col.custom("last_updated_at", "Last Updated", (row) => (
-        <span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
-          {row.last_updated_at ? new Date(row.last_updated_at).toLocaleString() : "—"}
+          {row.blocks_count}
         </span>
       )),
     ];
@@ -244,7 +260,7 @@ export function RulesPanel() {
             rows={filteredRules}
             columns={columns}
             onRowClick={(row) =>
-              router.push(routes.dashboard.settingsRulesDetail(row.project_form ?? row.form_id))
+              router.push(routes.dashboard.settingsRulesDetail(row.id))
             }
           />
         )}

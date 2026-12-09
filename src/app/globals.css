@@ -1173,3 +1173,12 @@ input[type="number"] {
 .ot-job-map-hover-tooltip.leaflet-tooltip::before {
   display: none;
 }
+
+/* Hide type in Compose view for ${key:"...",type:"..."} variable pills */
+.template-var-pill[data-display] {
+  font-size: 0 !important;
+}
+.template-var-pill[data-display]::after {
+  content: attr(data-display);
+  font-size: 12px;
+}

@@ -3,6 +3,9 @@
 import * as React from "react";
 import { Trash2 } from "lucide-react";
 import type { FormMetadataSection } from "@/features/rules/api/rule.api";
+import { CheckmarkSelect } from "@/shared/ui";
+import { fetchItemsPage } from "@/features/items/api/item.api";
+import type { Item } from "@/features/items/types/item.types";
 import {
   EXCLUDED_TRIGGER_FIELD_TYPES,
   MISSING_DATA_OPTIONS,
@@ -25,10 +28,16 @@ export type RuleBlock = {
   selectedSectionCode: string;
   sectionLabelFallback?: string;
   actionApiNames: string[];
+  attachmentFile?: File | null;
+  attachmentUrl?: string | null;
+  itemId?: number | null;
+  itemLabel?: string;
+  isComposite?: boolean;
   defaultCategory: string;
   defaultTimescale: string;
   defaultSeverity: string;
   missingDataBehavior: string;
+  description: string;
   ignoreValuesText: string;
   hasTrigger: boolean;
   triggerField: string;
@@ -45,6 +54,7 @@ export function makeBlock(overrides?: Partial<RuleBlock>): RuleBlock {
     defaultTimescale: "3 MONTHS",
     defaultSeverity: "SERIOUS BREACH",
     missingDataBehavior: "skip",
+    description: "",
     ignoreValuesText: "1, , None",
     hasTrigger: false,
     triggerField: "",
@@ -60,6 +70,7 @@ export function RuleBlockCard({
   total,
   sections,
   usedSectionCodes,
+  includeUsedSections = false,
   onChange,
   onRemove,
 }: {
@@ -68,13 +79,16 @@ export function RuleBlockCard({
   total: number;
   sections: FormMetadataSection[];
   usedSectionCodes: Set<string>;
+  includeUsedSections?: boolean;
   onChange: (patch: Partial<RuleBlock>) => void;
   onRemove: () => void;
 }) {
   const availableSections = React.useMemo(() => {
-    const filtered = sections.filter(
-      (s) => s.code === block.selectedSectionCode || !usedSectionCodes.has(s.code),
-    );
+    const filtered = includeUsedSections
+      ? sections
+      : sections.filter(
+          (s) => s.code === block.selectedSectionCode || !usedSectionCodes.has(s.code),
+        );
     if (
       block.selectedSectionCode &&
       !filtered.some((s) => s.code === block.selectedSectionCode)
@@ -90,13 +104,62 @@ export function RuleBlockCard({
       ];
     }
     return filtered;
-  }, [sections, block.selectedSectionCode, block.sectionLabelFallback, usedSectionCodes]);
+  }, [
+    sections,
+    block.selectedSectionCode,
+    block.sectionLabelFallback,
+    usedSectionCodes,
+    includeUsedSections,
+  ]);
 
   const currentSection = sections.find((s) => s.code === block.selectedSectionCode);
   const allFields = React.useMemo(() => sections.flatMap((s) => s.fields), [sections]);
+  const attachmentInputRef = React.useRef<HTMLInputElement | null>(null);
+  const itemMode: "items" | "composite" = block.isComposite ? "composite" : "items";
+  const [itemOptions, setItemOptions] = React.useState<
+    { value: string; label: string }[]
+  >([]);
+  const itemSearchTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastItemQueryRef = React.useRef<string | null>(null);
+
+  const loadItemOptions = React.useCallback(
+    (query: string, mode: "items" | "composite" = itemMode) => {
+      const trimmed = query.trim();
+      const cacheKey = `${mode}:${trimmed}`;
+      if (lastItemQueryRef.current === cacheKey) return;
+      lastItemQueryRef.current = cacheKey;
+      if (itemSearchTimerRef.current) clearTimeout(itemSearchTimerRef.current);
+      itemSearchTimerRef.current = setTimeout(async () => {
+        try {
+          const res = await fetchItemsPage(1, 20, {
+            ...(trimmed ? { search: trimmed } : {}),
+            ...(mode === "composite" ? { isComposite: true } : {}),
+          });
+          setItemOptions(
+            (res.items ?? []).map((it) => ({ value: String(it.id), label: it.name })),
+          );
+        } catch {
+          setItemOptions([]);
+        }
+      }, 250);
+    },
+    [itemMode],
+  );
+
+  const handleItemOpenChange = React.useCallback(
+    (isOpen: boolean) => {
+      if (isOpen && lastItemQueryRef.current === null) {
+        loadItemOptions("", itemMode);
+      }
+    },
+    [loadItemOptions, itemMode],
+  );
   const triggerableFields = React.useMemo(
-    () => allFields.filter((f) => !EXCLUDED_TRIGGER_FIELD_TYPES.has(f.field_type)),
-    [allFields],
+    () =>
+      (currentSection?.fields || []).filter(
+        (f) => !EXCLUDED_TRIGGER_FIELD_TYPES.has(f.field_type),
+      ),
+    [currentSection],
   );
   const selectedTriggerField = triggerableFields.find(
     (f) => f.api_name === block.triggerField,
@@ -131,7 +194,12 @@ export function RuleBlockCard({
   };
 
   const handleSectionChange = (code: string) => {
-    onChange({ selectedSectionCode: code, actionApiNames: [] });
+    onChange({
+      selectedSectionCode: code,
+      actionApiNames: [],
+      triggerField: "",
+      triggerValue: "",
+    });
   };
 
   return (
@@ -182,7 +250,26 @@ export function RuleBlockCard({
           Add Trigger Condition (optional)
         </label>
         {block.hasTrigger && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <FieldLabel>Section</FieldLabel>
+              {availableSections.length > 0 ? (
+                <select
+                  value={block.selectedSectionCode}
+                  onChange={(e) => handleSectionChange(e.target.value)}
+                  className={surfaceSelectClassName}
+                >
+                  <option value="">-- Select a section --</option>
+                  {availableSections.map((sec, idx) => (
+                    <option key={`${sec.code}-${idx}`} value={sec.code}>
+                      {sec.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-xs text-slate-500 italic">No sections available.</p>
+              )}
+            </div>
             <div>
               <FieldLabel>Trigger Field</FieldLabel>
               {triggerableFields.length > 0 ? (
@@ -199,13 +286,11 @@ export function RuleBlockCard({
                   ))}
                 </select>
               ) : (
-                <input
-                  type="text"
-                  value={block.triggerField}
-                  onChange={(e) => onChange({ triggerField: e.target.value })}
-                  placeholder="field_api_name"
-                  className={surfaceInputClassName}
-                />
+                <select value="" disabled className={surfaceSelectClassName}>
+                  <option>
+                    {currentSection ? "No triggerable fields in this section" : "Select a section first"}
+                  </option>
+                </select>
               )}
             </div>
             <div>
@@ -283,49 +368,167 @@ export function RuleBlockCard({
         )}
       </div>
 
-      {/* Rest of fields — only shown when trigger is selected */}
+      <div>
+        <FieldLabel>Description</FieldLabel>
+        <textarea
+          name="description"
+          value={block.description}
+          onChange={(e) => onChange({ description: e.target.value })}
+          placeholder="Write a description for this rule block..."
+          rows={3}
+          className={`${surfaceInputClassName} resize-y`}
+        />
+      </div>
+
+      {/* Rule fields are only editable when this block has a trigger condition. */}
       {block.hasTrigger && (
         <>
-          {/* Section + Action Fields — side by side on desktop */}
+          {/* Action Fields */}
+          <div>
+            <FieldLabel>Action Fields</FieldLabel>
+            <MultiCheckSelect
+              options={actionOptions}
+              values={block.actionApiNames}
+              onChange={(vals) => onChange({ actionApiNames: vals })}
+              listLabel="Section Fields"
+              placeholder="Select action fields..."
+              searchPlaceholder="Search fields..."
+              disabled={actionOptions.length === 0}
+            />
+          </div>
+
+          {/* Attachment (file upload) + Item — side by side on desktop */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* Section picker */}
             <div>
-              <FieldLabel>Section</FieldLabel>
-              {availableSections.length > 0 ? (
-                <select
-                  value={block.selectedSectionCode}
-                  onChange={(e) => handleSectionChange(e.target.value)}
-                  className={surfaceSelectClassName}
-                >
-                  <option value="">-- Select a section --</option>
-                  {availableSections.map((sec, idx) => (
-                    <option key={`${sec.code}-${idx}`} value={sec.code}>
-                      {sec.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <p className="text-xs text-slate-500 italic">No unused sections available.</p>
-              )}
+              <FieldLabel>Attachment</FieldLabel>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={attachmentInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    if (file && !file.type.startsWith("image/")) {
+                      e.target.value = "";
+                      onChange({ attachmentFile: null });
+                      return;
+                    }
+                    onChange({ attachmentFile: file });
+                  }}
+                  className="hidden"
+                />
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => attachmentInputRef.current?.click()}
+                    className="shrink-0 rounded bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    Choose File
+                  </button>
+                  {block.attachmentFile ? (
+                    <span className="truncate text-slate-700 dark:text-slate-200">
+                      {block.attachmentFile.name}
+                    </span>
+                  ) : block.attachmentUrl ? (
+                    <a
+                      href={block.attachmentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="truncate text-blue-600 hover:underline dark:text-blue-400"
+                    >
+                      {block.attachmentUrl.split("/").pop()}
+                    </a>
+                  ) : (
+                    <span className="truncate text-slate-400">No file chosen</span>
+                  )}
+                </div>
+                {block.attachmentFile || block.attachmentUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange({ attachmentFile: null, attachmentUrl: null });
+                      if (attachmentInputRef.current) {
+                        attachmentInputRef.current.value = "";
+                      }
+                    }}
+                    title="Remove attachment"
+                    className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                  >
+                    Remove
+                  </button>
+                ) : null}
+              </div>
             </div>
 
-            {/* Action Fields */}
             <div>
-              <FieldLabel>Action Fields ({block.actionApiNames.length} selected)</FieldLabel>
-              <MultiCheckSelect
-                options={actionOptions}
-                values={block.actionApiNames}
-                onChange={(vals) => onChange({ actionApiNames: vals })}
-                listLabel="Section Fields"
-                placeholder="Select action fields..."
-                searchPlaceholder="Search fields..."
-                disabled={actionOptions.length === 0}
-              />
+              <FieldLabel>Item</FieldLabel>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (itemMode === "items") return;
+                      lastItemQueryRef.current = null;
+                      onChange({ itemId: null, itemLabel: undefined, isComposite: false });
+                      loadItemOptions("", "items");
+                    }}
+                    className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                      itemMode === "items"
+                        ? "bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100"
+                        : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                    }`}
+                  >
+                    Items
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (itemMode === "composite") return;
+                      lastItemQueryRef.current = null;
+                      onChange({ itemId: null, itemLabel: undefined, isComposite: true });
+                      loadItemOptions("", "composite");
+                    }}
+                    className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                      itemMode === "composite"
+                        ? "bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100"
+                        : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                    }`}
+                  >
+                    Composite
+                  </button>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <CheckmarkSelect
+                    options={itemOptions}
+                    value={block.itemId != null ? String(block.itemId) : ""}
+                    fallbackLabel={block.itemLabel}
+                    onChange={(val) => {
+                      const num = val ? Number(val) : null;
+                      const found = itemOptions.find((o) => o.value === val);
+                      onChange({ itemId: num, itemLabel: found?.label });
+                    }}
+                    searchable
+                    clearable
+                    emptyLabel={
+                      itemMode === "composite"
+                        ? "Select a composite item..."
+                        : "Select an item..."
+                    }
+                    searchPlaceholder={
+                      itemMode === "composite"
+                        ? "Search composite items..."
+                        : "Search items..."
+                    }
+                    onOpenChange={handleItemOpenChange}
+                    onSearchChange={loadItemOptions}
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Timescale / Severity / Missing Data */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {/* Timescale / Severity */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <FieldLabel>Default Timescale</FieldLabel>
               <select
@@ -348,20 +551,6 @@ export function RuleBlockCard({
                 className={surfaceSelectClassName}
               >
                 {SEVERITY_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <FieldLabel>Missing Data Behavior</FieldLabel>
-              <select
-                value={block.missingDataBehavior}
-                onChange={(e) => onChange({ missingDataBehavior: e.target.value })}
-                className={surfaceSelectClassName}
-              >
-                {MISSING_DATA_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
                     {opt}
                   </option>
@@ -396,5 +585,151 @@ export function RuleBlockCard({
         </>
       )}
     </SurfaceShell>
+  );
+}
+
+
+function ItemSingleSelect({
+  value,
+  selectedLabel,
+  onChange,
+}: {
+  value: number | null;
+  selectedLabel?: string;
+  onChange: (id: number | null, label?: string) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [search, setSearch] = React.useState("");
+  const [items, setItems] = React.useState<Item[]>([]);
+  const [page, setPage] = React.useState(1);
+  const [hasMore, setHasMore] = React.useState(false);
+  const [loading, setLoading] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [open]);
+
+  const loadPage = React.useCallback(
+    async (pageNum: number, query: string, append: boolean) => {
+      setLoading(true);
+      try {
+        const res = await fetchItemsPage(pageNum, 20, query ? { search: query } : undefined);
+        const rows = res.items ?? [];
+        setItems((prev) => (append ? [...prev, ...rows] : rows));
+        setPage(pageNum);
+        setHasMore(
+          Boolean(res.pagination && pageNum < (res.pagination.total_pages ?? 1)),
+        );
+      } catch {
+        if (!append) setItems([]);
+        setHasMore(false);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
+
+  React.useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => {
+      void loadPage(1, search.trim(), false);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [open, search, loadPage]);
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (!hasMore || loading) return;
+    const el = e.currentTarget;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 24) {
+      void loadPage(page + 1, search.trim(), true);
+    }
+  };
+
+  const displayLabel =
+    selectedLabel ||
+    items.find((it) => it.id === value)?.name ||
+    (value != null ? `Item #${value}` : "");
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs text-slate-700 outline-none transition hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+      >
+        <span className={displayLabel ? "truncate" : "truncate text-slate-400"}>
+          {displayLabel || "Select an item..."}
+        </span>
+        {value != null ? (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange(null, undefined);
+            }}
+            className="ml-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+          >
+            ×
+          </span>
+        ) : null}
+      </button>
+
+      {open ? (
+        <div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          <div className="border-b border-slate-100 p-2 dark:border-slate-800">
+            <input
+              type="text"
+              autoFocus
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search items..."
+              className="w-full rounded border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            />
+          </div>
+          <div onScroll={handleScroll} className="max-h-52 overflow-y-auto py-1">
+            {items.length === 0 && !loading ? (
+              <div className="px-3 py-2 text-xs text-slate-400">No items found.</div>
+            ) : (
+              items.map((it) => {
+                const isSelected = it.id === value;
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => {
+                      onChange(it.id, it.name);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs transition hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                      isSelected
+                        ? "bg-blue-50 font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
+                        : "text-slate-700 dark:text-slate-200"
+                    }`}
+                  >
+                    <span className="truncate">{it.name}</span>
+                    {isSelected ? <span className="ml-2 text-blue-600">✓</span> : null}
+                  </button>
+                );
+              })
+            )}
+            {loading ? (
+              <div className="px-3 py-2 text-center text-[11px] text-slate-400">
+                Loading…
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
