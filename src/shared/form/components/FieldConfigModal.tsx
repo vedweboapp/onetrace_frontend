@@ -599,11 +599,7 @@ export default function FieldConfigModal({
               ))}
             </select>
             {options.length === 0 ? (
-              <p className="text-xs text-gray-500 mt-1">
-                {isComposite
-                  ? "Select prebuilds above to choose a default"
-                  : "Add options above to choose a default"}
-              </p>
+              <p className="text-xs text-gray-500 mt-1">Add options above to choose a default</p>
             ) : null}
           </div>
         );
@@ -627,11 +623,7 @@ export default function FieldConfigModal({
               {field.label}
             </label>
             {options.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                {isComposite
-                  ? "Select prebuilds above to choose defaults"
-                  : "Add options above to choose defaults"}
-              </p>
+              <p className="text-sm text-gray-500">Add options above to choose defaults</p>
             ) : (
               <div className="flex flex-col gap-2 p-3 border border-gray-200 dark:border-slate-600 rounded-[8px] bg-gray-50 dark:bg-slate-800 max-h-40 overflow-y-auto">
                 {options.map((opt) => (
@@ -664,241 +656,109 @@ export default function FieldConfigModal({
 
         return (
           <div key={field.key} className="space-y-3">
-            {/* ── Composite toggle (picklist / multi-select only) ── */}
-            {isPicklistOrMulti && (
-              <div className="rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
-                {/* Toggle row */}
-                <div
-                  onClick={() => handleCompositeToggle(!isComposite)}
-                  className="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer select-none hover:bg-gray-50/50 dark:hover:bg-slate-800/40 transition-colors"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-1.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
-                      <Layers className="size-4" />
-                    </div>
-                    <div>
-                      <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 block">
-                        Is Prebuild
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
-                        Link prebuilds from catalogue to this picklist
-                      </span>
-                    </div>
-                  </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {field.label}
+                  <span className="text-red-500">{field.required ? "*" : ""}</span>
+                </label>
+              </div>
 
-                  {/* Toggle switch */}
-                  <div
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                      isComposite
-                        ? "bg-indigo-600"
-                        : "bg-gray-200 dark:bg-slate-700"
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="inline-flex rounded-md border border-gray-200 bg-gray-50 p-1 dark:border-slate-700 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => switchOptionsMode("normal")}
+                    className={`rounded px-3 py-1.5 text-xs font-medium transition ${
+                      optionsMode === "normal"
+                        ? "bg-white text-gray-900 shadow-sm dark:bg-slate-900 dark:text-gray-100 font-semibold"
+                        : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
                     }`}
                   >
-                    <span
-                      className={`pointer-events-none inline-block size-4 rounded-full bg-white shadow-sm transform transition-transform ${
-                        isComposite ? "translate-x-4" : "translate-x-0"
-                      }`}
-                    />
-                  </div>
+                    Add Options
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchOptionsMode("mass")}
+                    className={`rounded px-3 py-1.5 text-xs font-medium transition ${
+                      optionsMode === "mass"
+                        ? "bg-white text-gray-900 shadow-sm dark:bg-slate-900 dark:text-gray-100 font-semibold"
+                        : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
+                    }`}
+                  >
+                    Add Mass Options
+                  </button>
                 </div>
+              </div>
+            </div>
 
-                {/* Items lookup panel */}
-                {isComposite && (
-                  <div className="border-t border-gray-200 dark:border-slate-700 px-4 py-3 space-y-3 bg-slate-50/50 dark:bg-slate-800/20">
-                    {/* Search box */}
-                    <div className="relative">
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-gray-400 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={itemSearch}
-                        onChange={(e) => setItemSearch(e.target.value)}
-                        placeholder="Search prebuilds by name..."
-                        className="w-full rounded-md border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-8 pr-3 py-1.5 text-sm text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-indigo-500"
+            {optionsMode === "normal" ? (
+              <div className="rounded-md border border-gray-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+                <div className="space-y-2">
+                  {normalOptions.length > 0 ? (
+                    normalOptions.map((option, index) => (
+                      <DraggableOptionRow
+                        key={`option-${index}`}
+                        option={option}
+                        index={index}
+                        onChange={handleNormalOptionChange}
+                        onDelete={handleDeleteNormalOption}
+                        onMove={handleMoveNormalOption}
                       />
+                    ))
+                  ) : (
+                    <div className="rounded-md border border-dashed border-gray-300 bg-white px-3 py-5 text-center text-sm text-gray-500 dark:border-slate-700 dark:bg-slate-900 dark:text-gray-400">
+                      No options added yet
                     </div>
-
-                    {/* Selected chips */}
-                    {compositeItems.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1">
-                        {compositeItems.map((ci) => (
-                          <span
-                            key={ci.id}
-                            className="inline-flex items-center gap-1 rounded-full border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 text-xs font-medium text-indigo-800 dark:text-indigo-200"
-                          >
-                            <span>{ci.name}</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleCompositeItem(ci);
-                              }}
-                              className="ml-0.5 rounded-full p-0.5 text-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
-                            >
-                              <X className="size-3" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Items list */}
-                    <div className="max-h-48 overflow-y-auto rounded-md border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 divide-y divide-gray-100 dark:divide-slate-700/60 shadow-inner">
-                      {itemsLoading ? (
-                        <div className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                          Loading prebuilds from catalogue...
-                        </div>
-                      ) : filteredPool.length === 0 ? (
-                        <div className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                          {itemsPool.length === 0 ? "No prebuilds available" : "No prebuilds match your search"}
-                        </div>
-                      ) : (
-                        filteredPool.map((item) => {
-                          const selected = compositeItems.some((ci) => ci.id === item.id);
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => toggleCompositeItem(item)}
-                              className={`w-full flex items-center justify-between px-3 py-2 text-sm text-left transition-colors ${
-                                selected
-                                  ? "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 font-medium"
-                                  : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700/50"
-                              }`}
-                            >
-                              <span className="truncate">{item.name}</span>
-                              {selected ? (
-                                <Check className="size-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                              ) : (
-                                <span className="text-xs text-gray-400">ID: {item.id}</span>
-                              )}
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 pt-1">
-                      <span>
-                        {compositeItems.length} selected
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="mt-3"
+                  onClick={handleAddNormalOption}
+                >
+                  <Plus className="size-4" /> Add option
+                </Button>
+              </div>
+            ) : (
+              <textarea
+                value={optionsText}
+                onChange={handleOptionsTextChange}
+                onBlur={handleOptionsBlur}
+                placeholder="One option per line"
+                rows={6}
+                className={`w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-[8px] bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 font-mono text-sm resize-none outline-none ${errors[field.key] ? "border-red-500" : ""}`}
+              />
+            )}
+            {errors[field.key] && (
+              <p className="text-red-600 text-sm mt-1">{errors[field.key]}</p>
+            )}
+            {config.options && config.options.length > 0 && (
+              <div className="p-4 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 rounded-md border border-blue-200 dark:border-blue-800">
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">
+                    Options Preview
+                  </p>
+                  <span className="px-2.5 py-0.5 bg-blue-600 text-white text-xs font-medium rounded-full">
+                    {config.options.length}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {config.options.map((opt: any, idx: number) => {
+                    const item = toOptionItem(opt);
+                    return (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-full text-xs font-medium border border-gray-200 dark:border-slate-700 shadow-sm"
+                      >
+                        <span>{item.label || item.value}</span>
                       </span>
-                      <span className="font-mono text-indigo-600 dark:text-indigo-400 text-[11px]">
-                        payload: composite_items: [{compositeItems.map(c => c.id).join(", ")}]
-                      </span>
-                    </div>
-                  </div>
-                )}
+                    );
+                  })}
+                </div>
               </div>
             )}
-
-            {/* When isComposite is true, hide the manual option adding menu */}
-            {!isComposite && (
-              <>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {field.label}
-                      <span className="text-red-500">{field.required ? "*" : ""}</span>
-                    </label>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    {/* Add Options / Add Mass Options */}
-                    <div className="inline-flex rounded-md border border-gray-200 bg-gray-50 p-1 dark:border-slate-700 dark:bg-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => switchOptionsMode("normal")}
-                        className={`rounded px-3 py-1.5 text-xs font-medium transition ${
-                          optionsMode === "normal"
-                            ? "bg-white text-gray-900 shadow-sm dark:bg-slate-900 dark:text-gray-100 font-semibold"
-                            : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
-                        }`}
-                      >
-                        Add Options
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => switchOptionsMode("mass")}
-                        className={`rounded px-3 py-1.5 text-xs font-medium transition ${
-                          optionsMode === "mass"
-                            ? "bg-white text-gray-900 shadow-sm dark:bg-slate-900 dark:text-gray-100 font-semibold"
-                            : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
-                        }`}
-                      >
-                        Add Mass Options
-                      </button>
-                    </div>
-
-                  </div>
-
-                </div>
-
-                {optionsMode === "normal" ? (
-                  <div className="rounded-md border border-gray-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-                    <div className="space-y-2">
-                      {normalOptions.length > 0 ? (
-                        normalOptions.map((option, index) => (
-                          <DraggableOptionRow
-                            key={`option-${index}`}
-                            option={option}
-                            index={index}
-                            onChange={handleNormalOptionChange}
-                            onDelete={handleDeleteNormalOption}
-                            onMove={handleMoveNormalOption}
-                          />
-                        ))
-                      ) : (
-                        <div className="rounded-md border border-dashed border-gray-300 bg-white px-3 py-5 text-center text-sm text-gray-500 dark:border-slate-700 dark:bg-slate-900 dark:text-gray-400">
-                          No options added yet
-                        </div>
-                      )}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="mt-3"
-                      onClick={handleAddNormalOption}
-                    >
-                      <Plus className="size-4" /> Add option
-                    </Button>
-                  </div>
-                ) : (
-                  <textarea
-                    value={optionsText}
-                    onChange={handleOptionsTextChange}
-                    onBlur={handleOptionsBlur}
-                    placeholder="One option per line"
-                    rows={6}
-                    className={`w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-[8px] bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 font-mono text-sm resize-none outline-none ${errors[field.key] ? "border-red-500" : ""}`}
-                  />
-                )}
-                {errors[field.key] && (
-                  <p className="text-red-600 text-sm mt-1">{errors[field.key]}</p>
-                )}
-                {config.options && config.options.length > 0 && (
-                  <div className="p-4 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 rounded-md border border-blue-200 dark:border-blue-800">
-                    <div className="flex items-center justify-between mb-3">
-                      <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-                        Options Preview
-                      </p>
-                      <span className="px-2.5 py-0.5 bg-blue-600 text-white text-xs font-medium rounded-full">
-                        {config.options.length}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {config.options.map((opt: any, idx: number) => {
-                        const item = toOptionItem(opt);
-                        return (
-                          <span
-                            key={idx}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-full text-xs font-medium border border-gray-200 dark:border-slate-700 shadow-sm"
-                          >
-                            <span>{item.label || item.value}</span>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
           </div>
         );
       }
