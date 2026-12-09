@@ -405,8 +405,11 @@ export type FormMetadataSection = {
   fields: FormMetadataField[];
 };
 
-export async function fetchProjectFormOptions(): Promise<ProjectFormOption[]> {
-  const { data } = await api.get<unknown>(RULE_PATHS.projectForms);
+export async function fetchProjectFormOptions(search = ""): Promise<ProjectFormOption[]> {
+  const query = search.trim();
+  const { data } = await api.get<unknown>(RULE_PATHS.projectForms, {
+    params: query ? { search: query } : undefined,
+  });
   const raw = Array.isArray(data)
     ? data
     : data && typeof data === "object" && "data" in data
@@ -420,6 +423,15 @@ export async function fetchProjectFormOptions(): Promise<ProjectFormOption[]> {
   return raw
     .map((item) => {
       const rec = item as Record<string, unknown>;
+      const draftValue = rec.is_draft;
+      const isDraft =
+        draftValue === true ||
+        draftValue === 1 ||
+        (typeof draftValue === "string" &&
+          ["true", "1"].includes(draftValue.trim().toLowerCase())) ||
+        (draftValue == null && rec.is_published === false);
+      if (isDraft) return null;
+
       const id = Number(rec.id);
       const name = String(rec.name ?? rec.form_name ?? rec.title ?? `Form #${id}`);
       return Number.isFinite(id) ? { id, name } : null;

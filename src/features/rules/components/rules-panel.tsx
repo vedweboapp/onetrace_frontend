@@ -27,16 +27,20 @@ function ProjectFormPickerModal({
   const [ruleName, setRuleName] = React.useState("");
   const [selectedId, setSelectedId] = React.useState("");
 
-  React.useEffect(() => {
-    if (!open) return;
+  const handleClose = () => {
     setSelectedId("");
     setSearch("");
+    onClose();
+  };
+
+  React.useEffect(() => {
+    if (!open) return;
     let cancelled = false;
     void (async () => {
       try {
         setLoading(true);
         setError(null);
-        const list = await fetchProjectFormOptions();
+        const list = await fetchProjectFormOptions(search);
         if (!cancelled) setForms(list);
       } catch (err) {
         if (!cancelled)
@@ -46,15 +50,7 @@ function ProjectFormPickerModal({
       }
     })();
     return () => { cancelled = true; };
-  }, [open]);
-
-  const filtered = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return forms;
-    return forms.filter(
-      (f) => f.name.toLowerCase().includes(q) || String(f.id).includes(q),
-    );
-  }, [forms, search]);
+  }, [open, search]);
 
   const handleContinue = () => {
     if (!selectedId) return;
@@ -63,21 +59,21 @@ function ProjectFormPickerModal({
     const targetUrl = trimmedName
       ? `${base}${base.includes("?") ? "&" : "?"}rule_name=${encodeURIComponent(trimmedName)}`
       : base;
-    onClose();
+    handleClose();
     router.push(targetUrl);
   };
 
   return (
     <AppModal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title="Select Project Form"
       description="Choose a project form to create a render rule for."
       size="sm"
       closeOnBackdrop
       footer={
         <div className="flex justify-end gap-3">
-          <AppButton type="button" variant="secondary" onClick={onClose}>
+          <AppButton type="button" variant="secondary" onClick={handleClose}>
             Cancel
           </AppButton>
           <AppButton type="button" disabled={!selectedId} onClick={handleContinue}>
@@ -104,7 +100,10 @@ function ProjectFormPickerModal({
         {/* Search */}
         <ListPageSearchField
           value={search}
-          onCommit={setSearch}
+          onCommit={(value) => {
+            setSelectedId("");
+            setSearch(value);
+          }}
           placeholder="Search forms by name..."
           ariaLabel="Search project forms"
         />
@@ -120,13 +119,13 @@ function ProjectFormPickerModal({
               <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
             ))}
           </div>
-        ) : filtered.length === 0 ? (
+        ) : forms.length === 0 ? (
           <div className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
             No project forms found.
           </div>
         ) : (
           <div className="max-h-72 overflow-y-auto space-y-1 pr-0.5">
-            {filtered.map((form) => {
+            {forms.map((form) => {
               const isSelected = selectedId === String(form.id);
               return (
                 <button
