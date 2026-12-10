@@ -153,11 +153,11 @@ export function ImageVariableNodeView({
 
   return (
     <NodeViewWrapper
+      as="span"
       ref={containerRef}
       className={cn(
-        "my-4 relative group select-none transition-all",
+        "my-1 mr-2 inline-block align-bottom relative group select-none transition-all",
         isSelected ? "z-50" : "z-10",
-        containerMargin,
       )}
       style={{
         width: typeof width === "number" ? `${width}px` : width,

@@ -428,8 +428,7 @@ export async function fetchProjectFormOptions(search = ""): Promise<ProjectFormO
         draftValue === true ||
         draftValue === 1 ||
         (typeof draftValue === "string" &&
-          ["true", "1"].includes(draftValue.trim().toLowerCase())) ||
-        (draftValue == null && rec.is_published === false);
+          ["true", "1"].includes(draftValue.trim().toLowerCase()));
       if (isDraft) return null;
 
       const id = Number(rec.id);

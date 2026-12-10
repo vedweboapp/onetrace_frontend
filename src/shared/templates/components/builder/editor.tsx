@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { mergeAttributes, Extension, Node as TiptapNode } from "@tiptap/core";
 import type { Selection } from "@tiptap/pm/state";
@@ -993,6 +994,13 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
     isColumns: boolean;
     isBorderless: boolean;
     tablePosition: number;
+    rowHandle: {
+      top: number;
+      left: number;
+      width: number;
+      height: number;
+      rowPosition: number;
+    } | null;
   } | null>(null);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -1019,10 +1027,14 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
         const { state, view } = editor;
         const { from } = state.selection;
         let tablePosition: number | null = null;
+        let rowPosition: number | null = null;
         for (let depth = state.selection.$from.depth; depth > 0; depth -= 1) {
-          if (state.selection.$from.node(depth).type.name === "table") {
+          const nodeType = state.selection.$from.node(depth).type.name;
+          if (nodeType === "table" && tablePosition === null) {
             tablePosition = state.selection.$from.before(depth);
-            break;
+          }
+          if (nodeType === "tableRow" && rowPosition === null) {
+            rowPosition = state.selection.$from.before(depth);
           }
         }
         if (tablePosition === null) {
@@ -1034,37 +1046,21 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
         const resolved = view.domAtPos(from);
         const node = resolved.node instanceof HTMLElement ? resolved.node : resolved.node.parentElement;
 
-        // If the user clicked/selected inside a container box or other nested block component with its own toolbar,
-        // hide the parent handle/toolbar entirely so it doesn't collide with the child's controls.
-        const isInsideNestedBlock =
-          editor.isActive("containerBox") ||
-          editor.isActive("signature") ||
-          editor.isActive("imageVariable") ||
-          Boolean(node?.closest(".container-box-wrapper")) ||
-          Boolean(node?.closest("[data-node-view-wrapper]"));
-
-        if (isInsideNestedBlock) {
-          setCoords(null);
-          setIsOpen(false);
-          return;
-        }
-
-        const table = node?.closest("table");
+        const tableNodeDOM = view.nodeDOM(tablePosition);
+        const table =
+          node?.closest("table") ??
+          (tableNodeDOM instanceof HTMLTableElement
+            ? tableNodeDOM
+            : tableNodeDOM instanceof HTMLElement
+              ? tableNodeDOM.querySelector("table")
+              : null);
         if (!table) {
           setCoords(null);
           setIsOpen(false);
           return;
         }
 
-        const editorContainer = view.dom.closest(".template-doc-editor");
-        if (!editorContainer) {
-          setCoords(null);
-          setIsOpen(false);
-          return;
-        }
-
         const tableRect = table.getBoundingClientRect();
-        const containerRect = editorContainer.getBoundingClientRect();
 
         const isColumns = Boolean(
           table.classList.contains("borderless-table") ||
@@ -1082,7 +1078,10 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
         // to return top: 0, left: 0, height: 0, width: 0.
         // We anchor to the table's first row or cell to get the true on-screen table position.
         const firstRow = table.querySelector("tr");
-        const currentRow = node?.closest("tr");
+        const rowNodeDOM = rowPosition === null ? null : view.nodeDOM(rowPosition);
+        const currentRow =
+          node?.closest("tr") ??
+          (rowNodeDOM instanceof HTMLTableRowElement ? rowNodeDOM : null);
         const firstCell = table.querySelector("th, td");
 
         let anchor = firstRow || firstCell || node?.closest("tr, th, td");
@@ -1099,17 +1098,40 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
           visualLeft = anchorRect.left;
         }
 
-        const nextTop = Math.max(8, visualTop - containerRect.top - 28);
-        const nextLeft = Math.max(8, visualLeft - containerRect.left);
+        const nextTop = Math.max(8, visualTop - 28);
+        const nextLeft = Math.max(8, visualLeft);
+        const selectedRowRect = currentRow?.getBoundingClientRect();
+        const rowNode = rowPosition === null ? null : state.doc.nodeAt(rowPosition);
+        const rowHandle =
+          selectedRowRect && rowPosition !== null && rowNode?.type.name === "tableRow"
+            ? {
+                top: selectedRowRect.bottom,
+                left: selectedRowRect.left,
+                width: selectedRowRect.width,
+                height: selectedRowRect.height,
+                rowPosition,
+              }
+            : null;
 
         setCoords((prev) => {
+          const sameRowHandle =
+            (!prev?.rowHandle && !rowHandle) ||
+            (prev?.rowHandle !== null &&
+              prev?.rowHandle !== undefined &&
+              rowHandle !== null &&
+              prev.rowHandle.rowPosition === rowHandle.rowPosition &&
+              Math.abs(prev.rowHandle.top - rowHandle.top) < 1 &&
+              Math.abs(prev.rowHandle.left - rowHandle.left) < 1 &&
+              Math.abs(prev.rowHandle.width - rowHandle.width) < 1 &&
+              Math.abs(prev.rowHandle.height - rowHandle.height) < 1);
           if (
             prev &&
             Math.abs(prev.top - nextTop) < 1 &&
             Math.abs(prev.left - nextLeft) < 1 &&
             prev.isColumns === isColumns &&
             prev.isBorderless === isBorderless &&
-            prev.tablePosition === tablePosition
+            prev.tablePosition === tablePosition &&
+            sameRowHandle
           ) {
             return prev;
           }
@@ -1119,6 +1141,7 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
             isColumns,
             isBorderless,
             tablePosition,
+            rowHandle,
           };
         });
       } catch {
@@ -1159,15 +1182,48 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
     };
   }, [editor]);
 
-  if (!coords || !editor || !editor.isActive("table") || editor.isActive("containerBox")) return null;
+  if (!coords || !editor || !editor.isActive("table") || typeof document === "undefined") {
+    return null;
+  }
 
-  return (
+  const startRowHeightResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const handle = coords.rowHandle;
+    if (!handle) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    const startY = event.clientY;
+    const startHeight = handle.height;
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      const height = Math.max(24, Math.round(startHeight + moveEvent.clientY - startY));
+      const { state, view } = editor;
+      const row = state.doc.nodeAt(handle.rowPosition);
+      if (!row || row.type.name !== "tableRow") return;
+      view.dispatch(
+        state.tr.setNodeMarkup(handle.rowPosition, undefined, {
+          ...row.attrs,
+          rowHeight: `${height}px`,
+        }),
+      );
+    };
+    const onPointerUp = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp, { once: true });
+    window.addEventListener("pointercancel", onPointerUp, { once: true });
+  };
+
+  return createPortal(
     <div
       style={{
-        position: "absolute",
+        position: "fixed",
         top: coords.top,
         left: coords.left,
-        zIndex: 40,
+        zIndex: 10000,
       }}
       className="flex items-center gap-1.5 select-none pointer-events-auto text-xs"
       onMouseDown={(e) => {
@@ -1320,7 +1376,25 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
           </div>
         </div>
       )}
-    </div>
+      {coords.rowHandle && (
+        <div
+          role="separator"
+          aria-label="Resize table row height"
+          aria-orientation="horizontal"
+          title="Drag to change this row's height"
+          onPointerDown={startRowHeightResize}
+          className="absolute z-50 flex h-3 cursor-ns-resize items-center justify-center touch-none"
+          style={{
+            top: coords.rowHandle.top - coords.top - 6,
+            left: coords.rowHandle.left - coords.left,
+            width: coords.rowHandle.width,
+          }}
+        >
+          <span className="h-1 w-12 rounded-full bg-blue-500/80 shadow-sm" />
+        </div>
+      )}
+    </div>,
+    document.body,
   );
 });
 
@@ -2476,6 +2550,39 @@ const CustomTable = Table.extend({
   },
 });
 
+const CustomTableRow = TableRow.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      rowHeight: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-row-height"),
+        renderHTML: (attributes) =>
+          attributes.rowHeight
+            ? { "data-row-height": String(attributes.rowHeight) }
+            : {},
+      },
+    };
+  },
+  renderHTML({ HTMLAttributes }) {
+    const rowHeight = HTMLAttributes["data-row-height"];
+    const existingStyle = typeof HTMLAttributes.style === "string" ? HTMLAttributes.style : "";
+    const style = [
+      existingStyle,
+      rowHeight ? `height: ${String(rowHeight)};` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const rowAttributes = style ? { ...HTMLAttributes, style } : HTMLAttributes;
+
+    return [
+      "tr",
+      mergeAttributes(this.options.HTMLAttributes, rowAttributes),
+      0,
+    ];
+  },
+});
+
 const CustomTableCell = TableCell.extend({
   addAttributes() {
     return {
@@ -2676,7 +2783,7 @@ export default function TemplateDocEditor({
         HTMLAttributes: { class: "text-blue-600 underline cursor-pointer" },
       }),
       CustomTable.configure({ resizable: true }),
-      TableRow,
+      CustomTableRow,
       CustomTableHeader,
       CustomTableCell,
       TransformableImageExtension,

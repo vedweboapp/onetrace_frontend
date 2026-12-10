@@ -1177,3 +1177,12 @@ input[type="number"] {
   content: attr(data-display);
   font-size: 12px;
 }
+
+/* Allow template builder components with <100% width to sit side-by-side on the same line */
+.ProseMirror .container-box-wrapper,
+.ProseMirror .image-layout-block,
+.ProseMirror .image-variable-block,
+.ProseMirror .signature-block {
+  display: inline-block;
+  vertical-align: top;
+}

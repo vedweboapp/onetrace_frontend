@@ -277,6 +277,7 @@ export function RuleDetailPanel({
 
   const [isEditing, setIsEditing] = React.useState(false);
   const [editBlocks, setEditBlocks] = React.useState<RuleBlock[]>([]);
+  const [editRuleName, setEditRuleName] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [editError, setEditError] = React.useState<string | null>(null);
   const [loadingMetadata, setLoadingMetadata] = React.useState(false);
@@ -310,9 +311,9 @@ export function RuleDetailPanel({
   }, [ruleId]);
 
   const resolvedFormName =
-    groups[0]?.rule_name ??
-    groups[0]?.project_form_info?.name ??
-    groups[0]?.dynamic_form_info?.name ??
+    groups[0]?.rule_name.trim() ||
+    groups[0]?.project_form_info?.name ||
+    groups[0]?.dynamic_form_info?.name ||
     `Rule #${ruleId}`;
 
   const allRules = React.useMemo(
@@ -347,6 +348,7 @@ export function RuleDetailPanel({
       }
 
       setSections(metadata);
+      setEditRuleName(groups[0]?.rule_name ?? "");
       const mapped: RuleBlock[] = allRules.map((r) => {
         const matchedSection = metadata.find(
           (s) => s.code === r.section_code || s.label === r.section_label,
@@ -528,10 +530,18 @@ export function RuleDetailPanel({
         const removedBlockIds = group.rules
           .filter((rule) => !keptBlockIds.has(rule.id))
           .map((rule) => rule.id);
-        if (groupBlocks.length === 0 && removedBlockIds.length === 0) return null;
+        const nextRuleName = editRuleName.trim();
+        const hasRuleNameChanged = nextRuleName !== group.rule_name;
+        if (
+          groupBlocks.length === 0 &&
+          removedBlockIds.length === 0 &&
+          !hasRuleNameChanged
+        ) {
+          return null;
+        }
 
         return updateFormRenderRuleGroup(group.id, {
-          rule_name: group.rule_name,
+          rule_name: nextRuleName,
           project_form: Number(group.project_form ?? ruleId),
           rule_bloks: groupBlocks,
           deleted_rule_block_ids: removedBlockIds,
@@ -568,7 +578,21 @@ export function RuleDetailPanel({
     <div className="space-y-5">
       {/* Header */}
       <DetailPageHeader
-        title={resolvedFormName}
+        title={
+          isEditing ? (
+            <input
+              id={`rule-name-${ruleId}`}
+              type="text"
+              value={editRuleName}
+              onChange={(event) => setEditRuleName(event.target.value)}
+              aria-label="Rule Name"
+              placeholder="Enter rule name..."
+              className="w-64 max-w-full min-w-0 border-b border-slate-300 bg-transparent px-0 py-0 text-sm font-semibold leading-tight text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-600 dark:text-slate-100 dark:focus:border-blue-400"
+            />
+          ) : (
+            resolvedFormName
+          )
+        }
         subtitle={isEditing ? "Editing Form Render Rules" : "Form Render Rules"}
         backHref={routes.dashboard.settingsRules}
         backAriaLabel="Back to rules"

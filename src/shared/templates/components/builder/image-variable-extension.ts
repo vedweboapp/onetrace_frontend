@@ -19,12 +19,12 @@ declare module "@tiptap/core" {
 
 export const ImageVariableExtension = Node.create({
   name: "imageVariable",
-  group: "block",
+  group: "inline",
   atom: true,
   draggable: true,
   priority: 1000,
   selectable: true,
-  inline: false,
+  inline: true,
 
   addAttributes() {
     return {
