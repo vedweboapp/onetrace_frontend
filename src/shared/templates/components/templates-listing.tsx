@@ -23,6 +23,7 @@ import { routes } from "@/shared/config/routes";
 import {
   AppButton,
   AppTabs,
+  DataTablePaginationBar,
   type AppTabItem,
   ListPageSearchField,
   listPageRootClassName,
@@ -30,6 +31,7 @@ import {
 import { getTemplates, deleteTemplate, setPrimaryTemplate, cloneTemplate } from "../api/template.api";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { SelectProjectFormModal } from "./select-project-form-modal";
+import { DEFAULT_LIST_PAGE_SIZE, listPageSizeSelectOptions } from "@/shared/utils/list-page-size.util";
 
 // ─── Module options (for the create modal) ───────────────────────────────────
 const MODULE_OPTIONS = [
@@ -451,6 +453,11 @@ const VALID_MODULES: TemplateCategory[] = [
   "email",
 ];
 
+function getModuleFilter(category: TemplateCategory): string | undefined {
+  if (category === "all") return undefined;
+  return category === "forms" ? "project_forms" : category;
+}
+
 export default function TemplatesListing() {
   const router = useRouter();
   const pathname = usePathname();
@@ -468,6 +475,23 @@ export default function TemplatesListing() {
   const [activeCategory, setActiveCategory] = useState<TemplateCategory>(initialCategory);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_LIST_PAGE_SIZE);
+  const [pagination, setPagination] = useState<{
+    current_page: number;
+    total_pages: number;
+    total_records: number;
+    page_size: number;
+  }>({
+    current_page: 1,
+    total_pages: 1,
+    total_records: 0,
+    page_size: DEFAULT_LIST_PAGE_SIZE,
+  });
+  const pageSizeOptions = React.useMemo(
+    () => [{ value: "10", label: "10" }, ...listPageSizeSelectOptions()],
+    [],
+  );
   // Controls the module-select modal visibility (only for "All Templates" tab)
   const [showModuleModal, setShowModuleModal] = useState(false);
   // Controls the project form picker modal before creating a form template
@@ -477,6 +501,7 @@ export default function TemplatesListing() {
   const handleCategoryChange = useCallback(
     (category: TemplateCategory) => {
       setActiveCategory(category);
+      setCurrentPage(1);
       const params = new URLSearchParams(searchParams.toString());
       if (category === "all") {
         params.delete("module");
@@ -493,6 +518,7 @@ export default function TemplatesListing() {
     (nextSearch: string) => {
       const trimmed = nextSearch.trim();
       setSearch(trimmed);
+      setCurrentPage(1);
       const params = new URLSearchParams(searchParams.toString());
       if (trimmed) {
         params.set("search", trimmed);
@@ -522,14 +548,21 @@ export default function TemplatesListing() {
       const q = query !== undefined ? query : search;
       const data = await getTemplates({
         search: q.trim() || undefined,
+        module: getModuleFilter(activeCategory),
+        page: currentPage,
+        pageSize,
       });
-      setTemplates(data);
+      setTemplates(data.items);
+      setPagination(data.pagination);
+      if (currentPage > data.pagination.total_pages) {
+        setCurrentPage(Math.max(1, data.pagination.total_pages));
+      }
     } catch (err) {
       console.error("Failed to load templates:", err);
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, [activeCategory, currentPage, pageSize, search]);
 
   useEffect(() => {
     let cancelled = false;
@@ -537,10 +570,17 @@ export default function TemplatesListing() {
 
     getTemplates({
       search: search.trim() || undefined,
+      module: getModuleFilter(activeCategory),
+      page: currentPage,
+      pageSize,
     })
       .then((data) => {
         if (!cancelled) {
-          setTemplates(data);
+          setTemplates(data.items);
+          setPagination(data.pagination);
+          if (currentPage > data.pagination.total_pages) {
+            setCurrentPage(Math.max(1, data.pagination.total_pages));
+          }
         }
       })
       .catch((err) => {
@@ -555,18 +595,7 @@ export default function TemplatesListing() {
     return () => {
       cancelled = true;
     };
-  }, [search]);
-
-  const filtered = templates.filter((t) => {
-    // Match against either module or category field
-    const moduleOrCat = (t.module ?? t.category ?? "").toLowerCase();
-    if (activeCategory === "all") return true;
-    if (activeCategory === "project_forms" || activeCategory === "forms") {
-      return moduleOrCat === "project_forms" || moduleOrCat === "forms";
-    }
-    return moduleOrCat === activeCategory.toLowerCase();
-  });
-
+  }, [activeCategory, currentPage, pageSize, search]);
   const handleEdit = (t: Template) => {
     const mod = (t.module || t.module_name || t.category || (activeCategory !== "all" ? activeCategory : "")).trim();
     const formId = t.dynamic_form ?? t.form_id;
@@ -689,13 +718,13 @@ export default function TemplatesListing() {
             Array.from({ length: 7 }).map((_, i) => (
               <TemplateCardSkeleton key={i} />
             ))
-          ) : filtered.length === 0 ? (
+          ) : templates.length === 0 ? (
             <div className="col-span-full flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
               <FileText size={40} strokeWidth={1.5} />
               <p className="text-sm">No templates match your search.</p>
             </div>
           ) : (
-            filtered.map((t) => (
+            templates.map((t) => (
               <TemplateCard
                 key={t.id}
                 template={t}
@@ -708,6 +737,28 @@ export default function TemplatesListing() {
           )}
         </div>
       </div>
+      {!loading && (
+        <DataTablePaginationBar
+          pagination={pagination}
+          summary={null}
+          prevLabel="Previous"
+          nextLabel="Next"
+          onPrev={() => setCurrentPage(Math.max(1, pagination.current_page - 1))}
+          onNext={() => setCurrentPage(Math.min(pagination.total_pages, pagination.current_page + 1))}
+          onPageSelect={setCurrentPage}
+          alwaysVisible
+          className="border-0 bg-transparent px-0 py-2 sm:px-0 dark:bg-transparent"
+          pageSizeControl={{
+            listLabel: "Templates per page",
+            value: pageSize,
+            options: pageSizeOptions,
+            onChange: (size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            },
+          }}
+        />
+      )}
     </div>
   );
 }

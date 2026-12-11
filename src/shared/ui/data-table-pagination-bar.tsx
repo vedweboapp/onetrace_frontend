@@ -57,12 +57,13 @@ export type DataTablePaginationBarProps = {
   onPageSelect: (page: number) => void;
   /** Rows per page; uses same `CheckmarkSelect` pattern as list filters. */
   pageSizeControl?: DataTablePageSizeControl;
+  alwaysVisible?: boolean;
   className?: string;
 };
 
 /**
  * Compact table footer pinned under the scroll body.
- * Hidden when there is only one page (no page nav / page-size needed).
+ * Hidden when there is only one page unless `alwaysVisible` is set.
  * Page number controls render only when `total_pages > 1`.
  */
 export function DataTablePaginationBar({
@@ -74,6 +75,7 @@ export function DataTablePaginationBar({
   onNext,
   onPageSelect,
   pageSizeControl,
+  alwaysVisible = false,
   className,
 }: DataTablePaginationBarProps) {
   const { current_page, total_pages, total_records } = pagination;
@@ -85,7 +87,7 @@ export function DataTablePaginationBar({
       (pageSize as number) > 0 &&
       total_records > (pageSize as number));
 
-  if (!needsPagination) return null;
+  if (!needsPagination && !alwaysVisible) return null;
 
   const showPageNav = total_pages > 1;
   const pages = showPageNav ? buildPageList(current_page, total_pages) : [];
@@ -113,8 +115,7 @@ export function DataTablePaginationBar({
       )}
     >
       <div className="flex w-full min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="min-w-0 text-xs leading-normal text-slate-600 dark:text-slate-400">{summary}</p>
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <div className="flex flex-wrap items-center gap-3">
           {pageSizeControl ? (
             <CheckmarkSelect
               listLabel={pageSizeControl.listLabel}
@@ -139,6 +140,11 @@ export function DataTablePaginationBar({
               }}
             />
           ) : null}
+          {summary != null ? (
+            <p className="min-w-0 text-xs leading-normal text-slate-600 dark:text-slate-400">{summary}</p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
           {showPageNav ? (
             <>
               <button

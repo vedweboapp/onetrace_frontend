@@ -1,5 +1,6 @@
 import api from "@/core/api/axios";
 import type { Template, TemplateCategory } from "../types/template.types";
+import { parseListApiPage } from "@/shared/utils/list-dropdown-fetch.util";
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
 
@@ -49,18 +50,74 @@ export async function getTemplates(filters?: {
   search?: string;
   category?: TemplateCategory | string;
   module?: string;
-}): Promise<Template[]> {
-  const params: Record<string, string> = {};
+  page?: number;
+  pageSize?: number;
+}): Promise<{
+  items: Template[];
+  pagination: {
+    current_page: number;
+    total_pages: number;
+    total_records: number;
+    page_size: number;
+  };
+}> {
+  const page = filters?.page ?? 1;
+  const pageSize = filters?.pageSize ?? 20;
+  const params: Record<string, string | number> = {
+    page,
+    page_size: pageSize,
+  };
   if (filters?.search) params.search = filters.search;
   if (filters?.category && filters.category !== "all") params.category = filters.category;
   if (filters?.module) {
-    params.module = filters.module;
     params.module_name = filters.module;
   }
 
-  const { data } = await api.get("settings/templates", { params, skipErrorToast: true });
-  const result = unwrap<Template[]>(data);
-  return Array.isArray(result) ? result.map(normalizeTemplate) : [];
+  const { data } = await api.get("settings/templates/", { params, skipErrorToast: true });
+  const parsed = Array.isArray(data)
+    ? { items: data, pagination: { next: null, previous: null } }
+    : parseListApiPage<unknown>(data, pageSize);
+  const response = data && typeof data === "object" && !Array.isArray(data)
+    ? (data as Record<string, unknown>)
+    : {};
+  const payload = response.data && typeof response.data === "object"
+    ? (response.data as Record<string, unknown>)
+    : {};
+  const paginationData =
+    (response.pagination as Record<string, unknown> | undefined) ??
+    (payload.pagination as Record<string, unknown> | undefined) ??
+    {};
+  const readNumber = (...values: unknown[]): number | undefined => {
+    const value = values.find((candidate) => typeof candidate === "number" && Number.isFinite(candidate));
+    return typeof value === "number" ? value : undefined;
+  };
+  const totalRecords =
+    readNumber(
+      paginationData.total_records,
+      paginationData.count,
+      payload.total_records,
+      payload.count,
+      response.total_records,
+      response.count,
+    ) ??
+    (parsed.pagination.next
+      ? Math.max(page * pageSize + 1, parsed.items.length + 1)
+      : (page - 1) * pageSize + parsed.items.length);
+  const totalPages =
+    readNumber(paginationData.total_pages, payload.total_pages, response.total_pages) ??
+    Math.max(page, Math.ceil(totalRecords / pageSize));
+  const currentPage =
+    readNumber(paginationData.current_page, payload.current_page, response.current_page) ?? page;
+
+  return {
+    items: parsed.items.map(normalizeTemplate),
+    pagination: {
+      current_page: currentPage,
+      total_pages: totalPages,
+      total_records: totalRecords,
+      page_size: readNumber(paginationData.page_size, payload.page_size, response.page_size) ?? pageSize,
+    },
+  };
 }
 
 // ─── GET /settings/templates/:id ─────────────────────────────────────────────
