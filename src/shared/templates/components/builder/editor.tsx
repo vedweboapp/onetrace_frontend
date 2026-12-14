@@ -1548,20 +1548,18 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         border-color: #34d399;
       }
       .template-doc-editor .ProseMirror .template-var-pill.has-with-label::before {
-        content: "L";
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 14px;
-        height: 14px;
-        margin-left: 4px;
-        border-radius: 9999px;
-        background-color: #059669;
-        color: #ffffff;
-        font-size: 9px;
-        font-weight: 700;
-        line-height: 1;
-        vertical-align: middle;
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 2px;
+        color: #047857;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+      }
+      .template-doc-editor .ProseMirror .template-var-pill.has-with-label::after {
+        display: block;
       }
       .dark .template-doc-editor .ProseMirror .template-var-pill {
         background-color: #1e293b;

@@ -41,6 +41,8 @@ type Props = {
   className?: string;
   /** Minimum width of the portaled option list (px). Useful for icon-only triggers. */
   menuMinWidth?: number;
+  /** Stacking order for the portaled option list. */
+  portalZIndex?: number;
   listLabel?: string;
   disabled?: boolean;
 
@@ -203,6 +205,7 @@ export function CheckmarkSelect({
   onTriggerBlur,
   className,
   menuMinWidth,
+  portalZIndex = 200,
   listLabel = "Options",
   disabled,
   invalid,
@@ -596,7 +599,7 @@ export function CheckmarkSelect({
                 left: dropdownPlacement.left,
                 width: dropdownPlacement.width,
                 transform: dropdownPlacement.transform,
-                zIndex: 200,
+                zIndex: portalZIndex,
                 ["--dash-accent" as string]: portalAccent,
                 ["--dash-on-accent" as string]: portalOnAccent,
               },

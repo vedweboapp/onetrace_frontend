@@ -1,6 +1,7 @@
 import api from "@/core/api/axios";
 import { assertApiSuccess, type ApiEnvelope } from "@/core/types/api.types";
 import { RULE_PATHS } from "@/features/rules/api/rule.paths";
+import { parseListApiPage } from "@/shared/utils/list-dropdown-fetch.util";
 
 /** Summary row (list API) */
 export type FormRenderRuleSummary = {
@@ -389,6 +390,53 @@ export type ProjectFormOption = {
   id: number;
   name: string;
 };
+
+export type ProjectFormOptionsPage = {
+  items: ProjectFormOption[];
+  hasMore: boolean;
+};
+
+function isPublishedForm(value: unknown): boolean {
+  return (
+    value === true ||
+    value === 1 ||
+    (typeof value === "string" && ["true", "1"].includes(value.trim().toLowerCase()))
+  );
+}
+
+export async function fetchPublishedProjectFormOptionsPage(
+  search = "",
+  page = 1,
+  pageSize = 20,
+): Promise<ProjectFormOptionsPage> {
+  const query = search.trim();
+  const { data } = await api.get<unknown>(RULE_PATHS.projectForms, {
+    params: {
+      page,
+      page_size: pageSize,
+      is_published: true,
+      ...(query ? { search: query } : {}),
+    },
+  });
+  const response = parseListApiPage<Record<string, unknown>>(data, pageSize);
+  const items = response.items.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    if (!isPublishedForm(item.is_published)) return [];
+    const id = Number(item.id);
+    if (!Number.isFinite(id) || id <= 0) return [];
+    return [{
+      id,
+      name: String(item.name ?? item.form_name ?? item.title ?? `Form #${id}`),
+    }];
+  });
+
+  return {
+    items,
+    hasMore:
+      response.pagination.next != null ||
+      response.pagination.current_page < response.pagination.total_pages,
+  };
+}
 
 export type FormMetadataField = {
   id?: number | string;
