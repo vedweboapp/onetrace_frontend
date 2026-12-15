@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -51,6 +51,7 @@ import {
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useOrgNumber } from "@/shared/number/use-org-number";
 import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
+import { routes } from "@/shared/config/routes";
 
 function installationTypeCell(row: CompositeItem) {
   const chip = resolveInstallationTypeChipData(row.installation_type);
@@ -58,7 +59,25 @@ function installationTypeCell(row: CompositeItem) {
   return <InstallationTypeChip row={chip} />;
 }
 
-export function CompositeItemsPanel() {
+export type CompositeItemsPanelProps = {
+  /** Embed inside another screen (e.g. quote Parts & Labour) — same UI, local list state. */
+  embedded?: boolean;
+  /** Override Materials route base for create/detail/edit links. */
+  basePath?: string;
+  /** Where detail/create should return; defaults to current list URL. */
+  returnHref?: string;
+  /** Label for optional row “Add” action (⋮). */
+  addActionLabel?: string;
+  onAdd?: (row: CompositeItem) => void;
+};
+
+export function CompositeItemsPanel({
+  embedded = false,
+  basePath = routes.dashboard.compositeItems,
+  returnHref,
+  addActionLabel,
+  onAdd,
+}: CompositeItemsPanelProps = {}) {
   const t = useTranslations("Dashboard.compositeItems");
   const tList = useTranslations("Dashboard.list");
   const { formatMoneyValue: moneyDisplay } = useOrgCurrency();
@@ -68,19 +87,21 @@ export function CompositeItemsPanel() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { highlightClassName } = useListRowHighlight();
+  const resourcePath = embedded ? basePath : pathname;
 
   const listHref = React.useMemo(() => {
+    if (returnHref) return returnHref;
     const p = new URLSearchParams(searchParams.toString());
     p.delete("highlight");
     const qs = p.toString();
     return `${pathname}${qs ? `?${qs}` : ""}`;
-  }, [pathname, searchParams]);
+  }, [pathname, returnHref, searchParams]);
 
   const openCompositeDetail = React.useCallback(
     (id: number) => {
-      router.push(buildDetailHrefWithListReturn(`${pathname}/${id}`, listHref, id));
+      router.push(buildDetailHrefWithListReturn(`${resourcePath}/${id}`, listHref, id));
     },
-    [listHref, pathname, router],
+    [listHref, resourcePath, router],
   );
 
   const {
@@ -92,7 +113,7 @@ export function CompositeItemsPanel() {
     setPage,
     setPageSize,
     setListViewMode,
-  } = useListUrlState();
+  } = useListUrlState({ mode: embedded ? "local" : "url" });
 
   const [items, setItems] = React.useState<CompositeItem[]>([]);
   const [pagination, setPagination] = React.useState({
@@ -225,12 +246,52 @@ export function CompositeItemsPanel() {
   }, [page, pageSize, search, refreshNonce, t]);
 
   function openCreate() {
-    router.push(buildPathWithStoredBack(`${pathname}/new`, listHref));
+    router.push(buildPathWithStoredBack(`${resourcePath}/new`, listHref));
   }
 
   function openEdit(row: CompositeItem) {
-    router.push(buildPathWithStoredBack(`${pathname}/${row.id}/edit`, listHref));
+    router.push(buildPathWithStoredBack(`${resourcePath}/${row.id}/edit`, listHref));
   }
+
+  const addLabel = addActionLabel ?? "Add";
+  const rowMenuItems = React.useCallback(
+    (row: CompositeItem) => {
+      type MenuItem = {
+        id: string;
+        label: string;
+        icon?: typeof Pencil;
+        tone?: "danger";
+        onSelect: () => void;
+      };
+      const items: MenuItem[] = [
+        {
+          id: "edit",
+          label: t("edit"),
+          icon: Pencil,
+          onSelect: () => openEdit(row),
+        },
+        {
+          id: "delete",
+          label: t("delete"),
+          icon: Trash2,
+          tone: "danger",
+          onSelect: () => {
+            setDeletingItem(row);
+            setDeleteOpen(true);
+          },
+        },
+      ];
+      if (onAdd) {
+        items.unshift({
+          id: "add",
+          label: addLabel,
+          onSelect: () => onAdd(row),
+        });
+      }
+      return items;
+    },
+    [addLabel, onAdd, t],
+  );
 
   function handleSaved() {
     setRefreshNonce((n) => n + 1);
@@ -284,35 +345,18 @@ export function CompositeItemsPanel() {
         responsive: "lg",
         cellClassName: "text-slate-600 dark:text-slate-400",
       }),
-      // c.actions("actions", t("table.actions"), (row) => (
-      //   <DataTableRowActionsMenu
-      //     menuAriaLabel={tList("openRowActions")}
-      //     items={[
-      //       {
-      //         id: "edit",
-      //         label: t("edit"),
-      //         icon: Pencil,
-      //         onSelect: () => openEdit(row),
-      //       },
-      //       {
-      //         id: "delete",
-      //         label: t("delete"),
-      //         icon: Trash2,
-      //         tone: "danger",
-      //         onSelect: () => {
-      //           setDeletingItem(row);
-      //           setDeleteOpen(true);
-      //         },
-      //       },
-      //     ]}
-      //   />
-      // )),
+      c.actions("actions", tList("openRowActions"), (row) => (
+        <DataTableRowActionsMenu
+          menuAriaLabel={tList("openRowActions")}
+          items={rowMenuItems(row)}
+        />
+      )),
     ];
-  }, [t, tList, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay]);
+  }, [t, tList, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay, rowMenuItems]);
 
   return (
     <div className={listPageRootClassName()}>
-      <MaterialsCatalogueTabs />
+      {embedded ? null : <MaterialsCatalogueTabs />}
       {!hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}
@@ -409,24 +453,7 @@ export function CompositeItemsPanel() {
                   menu={
                     <DataTableRowActionsMenu
                       menuAriaLabel={tList("openRowActions")}
-                      items={[
-                        {
-                          id: "edit",
-                          label: t("edit"),
-                          icon: Pencil,
-                          onSelect: () => openEdit(row),
-                        },
-                        {
-                          id: "delete",
-                          label: t("delete"),
-                          icon: Trash2,
-                          tone: "danger",
-                          onSelect: () => {
-                            setDeletingItem(row);
-                            setDeleteOpen(true);
-                          },
-                        },
-                      ]}
+                      items={rowMenuItems(row)}
                     />
                   }
                 />

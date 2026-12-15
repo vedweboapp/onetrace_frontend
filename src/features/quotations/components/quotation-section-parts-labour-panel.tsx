@@ -2,6 +2,14 @@
 
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { usePathname } from "@/i18n/navigation";
+import { useSearchParams } from "next/navigation";
+import { CompositeItemsPanel } from "@/features/composite-items/components/composite-items-panel";
+import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
+import { GroupDetailScreen } from "@/features/groups/components/group-detail-screen";
+import { GroupsPanel } from "@/features/groups/components/groups-panel";
+import type { GroupLinkedItemAddPayload } from "@/features/groups/components/group-detail-body";
+import { catalogSellingPriceNumber } from "@/features/items/utils/item-selling-price.util";
 import type {
   QuotationDraftLine,
   QuotationDraftServiceLine,
@@ -12,17 +20,11 @@ import {
   type CompositeLineLabels,
 } from "@/features/quotations/components/quotation-draft-composite-lines";
 import { QuotationDraftSectionServices } from "@/features/quotations/components/quotation-draft-section-services";
-import {
-  QuotationSectionCatalogueBrowser,
-  type CatalogueAddPayload,
-} from "@/features/quotations/components/quotation-section-catalogue-browser";
-import {
-  QuotationSectionPrebuildBrowser,
-  type PrebuildAddPayload,
-} from "@/features/quotations/components/quotation-section-prebuild-browser";
+import { QuotationAddQuantityModal } from "@/features/quotations/components/quotation-add-quantity-modal";
 import { QuotationSectionOneOffAdd } from "@/features/quotations/components/quotation-section-one-off-add";
 import { draftPinTotal, draftSectionTotal } from "@/features/quotations/utils/quotation-draft-compute.util";
 import { newQuotationDraftId } from "@/features/quotations/utils/quotation-draft-id.util";
+import { routes } from "@/shared/config/routes";
 import { AppTabs } from "@/shared/ui";
 
 export type PartsLabourTab = "billable" | "prebuild" | "catalogue" | "oneoff";
@@ -35,12 +37,20 @@ type Props = {
   onServicesChange: (next: QuotationDraftServiceLine[]) => void;
   getFormDraft?: () => unknown;
   restoreFormDraft?: (draft: unknown) => void;
-  /** Full section used only for section total (pins + services + plots). */
   sectionForTotal: {
     services?: QuotationDraftServiceLine[];
     section_pins?: QuotationDraftLine[];
     plots: Array<{ pins: QuotationDraftLine[] }>;
   };
+};
+
+type PendingAdd = {
+  itemId: number;
+  name: string;
+  unitPrice: number;
+  isComposite?: boolean;
+  groupId?: number | null;
+  groupName?: string | null;
 };
 
 function lineFromAdd(payload: {
@@ -79,12 +89,21 @@ export function QuotationSectionPartsLabourPanel({
   const t = useTranslations("Dashboard.quotations.draft");
   const locale = useLocale();
   const loc = locale === "es" ? "es" : "en";
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [tab, setTab] = React.useState<PartsLabourTab>("billable");
+  const [catalogueGroupId, setCatalogueGroupId] = React.useState<number | null>(null);
+  const [pendingAdd, setPendingAdd] = React.useState<PendingAdd | null>(null);
 
   const pinsRef = React.useRef(pins);
   pinsRef.current = pins;
   const onPinsChangeRef = React.useRef(onPinsChange);
   onPinsChangeRef.current = onPinsChange;
+
+  const returnHref = React.useMemo(() => {
+    const qs = searchParams.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  }, [pathname, searchParams]);
 
   const labels = React.useMemo<CompositeLineLabels>(
     () => ({
@@ -108,33 +127,8 @@ export function QuotationSectionPartsLabourPanel({
   const appendPin = React.useCallback((line: QuotationDraftLine) => {
     onPinsChangeRef.current([...pinsRef.current, line]);
     setTab("billable");
+    setCatalogueGroupId(null);
   }, []);
-
-  function handleCatalogueAdd(payload: CatalogueAddPayload) {
-    appendPin(
-      lineFromAdd({
-        itemId: payload.itemId,
-        name: payload.name,
-        unitPrice: payload.unitPrice,
-        quantity: payload.quantity,
-        isComposite: payload.isComposite,
-        groupId: payload.groupId,
-        groupName: payload.groupName,
-      }),
-    );
-  }
-
-  function handlePrebuildAdd(payload: PrebuildAddPayload) {
-    appendPin(
-      lineFromAdd({
-        itemId: payload.itemId,
-        name: payload.name,
-        unitPrice: payload.unitPrice,
-        quantity: payload.quantity,
-        isComposite: true,
-      }),
-    );
-  }
 
   function handleQuantityChange(lineIndices: number[], quantity: number) {
     const qty = quantity > 0 ? quantity : 1;
@@ -153,6 +147,28 @@ export function QuotationSectionPartsLabourPanel({
     onPinsChange(next);
   }
 
+  function queuePrebuildAdd(row: CompositeItem) {
+    if (readOnly) return;
+    setPendingAdd({
+      itemId: row.id,
+      name: row.name?.trim() || `#${row.id}`,
+      unitPrice: catalogSellingPriceNumber(row),
+      isComposite: true,
+    });
+  }
+
+  function queueCatalogueAdd(payload: GroupLinkedItemAddPayload) {
+    if (readOnly) return;
+    setPendingAdd({
+      itemId: payload.itemId,
+      name: payload.name,
+      unitPrice: payload.unitPrice,
+      isComposite: payload.isComposite,
+      groupId: payload.groupId,
+      groupName: payload.groupName,
+    });
+  }
+
   return (
     <div className="space-y-4">
       <AppTabs
@@ -166,6 +182,7 @@ export function QuotationSectionPartsLabourPanel({
         onValueChange={(id) => {
           if (id === "prebuild" || id === "catalogue" || id === "oneoff" || id === "billable") {
             setTab(id);
+            if (id !== "catalogue") setCatalogueGroupId(null);
           }
         }}
         ariaLabel={t("partsLabourTabsAria")}
@@ -176,11 +193,9 @@ export function QuotationSectionPartsLabourPanel({
         {tab === "billable" ? (
           <div className="space-y-6">
             <section className="space-y-3">
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
-                  {t("partsLabourBillableParts")}
-                </h3>
-              </div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                {t("partsLabourBillableParts")}
+              </h3>
               <QuotationDraftCompositeLines
                 hideWhenEmpty={false}
                 pins={pins}
@@ -242,11 +257,34 @@ export function QuotationSectionPartsLabourPanel({
         ) : null}
 
         {tab === "prebuild" ? (
-          <QuotationSectionPrebuildBrowser readOnly={readOnly} onAdd={handlePrebuildAdd} />
+          <CompositeItemsPanel
+            embedded
+            basePath={routes.dashboard.compositeItems}
+            returnHref={returnHref}
+            addActionLabel={readOnly ? undefined : t("partsLabourAddItem")}
+            onAdd={readOnly ? undefined : queuePrebuildAdd}
+          />
         ) : null}
 
         {tab === "catalogue" ? (
-          <QuotationSectionCatalogueBrowser readOnly={readOnly} onAdd={handleCatalogueAdd} />
+          catalogueGroupId == null ? (
+            <GroupsPanel
+              embedded
+              basePath={routes.dashboard.groups}
+              returnHref={returnHref}
+              onOpenDetail={(group) => setCatalogueGroupId(group.id)}
+            />
+          ) : (
+            <GroupDetailScreen
+              groupId={catalogueGroupId}
+              embedded
+              listBackHref={returnHref}
+              addActionLabel={readOnly ? undefined : t("partsLabourAddItem")}
+              onAddLinkedItem={readOnly ? undefined : queueCatalogueAdd}
+              onOpenGroup={(id) => setCatalogueGroupId(id)}
+              onBackToList={() => setCatalogueGroupId(null)}
+            />
+          )
         ) : null}
 
         {tab === "oneoff" ? (
@@ -266,6 +304,27 @@ export function QuotationSectionPartsLabourPanel({
           />
         ) : null}
       </div>
+
+      <QuotationAddQuantityModal
+        open={pendingAdd != null}
+        itemName={pendingAdd?.name ?? ""}
+        onClose={() => setPendingAdd(null)}
+        onConfirm={(quantity) => {
+          if (!pendingAdd) return;
+          appendPin(
+            lineFromAdd({
+              itemId: pendingAdd.itemId,
+              name: pendingAdd.name,
+              unitPrice: pendingAdd.unitPrice,
+              quantity,
+              isComposite: pendingAdd.isComposite,
+              groupId: pendingAdd.groupId,
+              groupName: pendingAdd.groupName,
+            }),
+          );
+          setPendingAdd(null);
+        }}
+      />
     </div>
   );
 }

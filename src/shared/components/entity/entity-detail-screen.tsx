@@ -44,6 +44,10 @@ export type EntityDetailScreenProps<T> = {
   entityId: number;
   listSection: DashboardListSection;
   listRoute: string;
+  /** Override resolved list back href (e.g. quote-embedded catalogue). */
+  listBackHref?: string;
+  /** Prefer over listBackHref when staying in-host. */
+  onBack?: () => void;
   labels: EntityDetailScreenLabels;
   loadError: string;
   fetch: (id: number) => Promise<T>;
@@ -85,6 +89,8 @@ export function EntityDetailScreen<T>({
   entityId,
   listSection,
   listRoute,
+  listBackHref,
+  onBack,
   labels,
   loadError,
   fetch,
@@ -101,7 +107,8 @@ export function EntityDetailScreen<T>({
   className,
   wrapSurface = true,
 }: EntityDetailScreenProps<T>) {
-  const listBack = useEntityDetailBack(listSection, listRoute);
+  const resolvedListBack = useEntityDetailBack(listSection, listRoute);
+  const listBack = listBackHref ?? resolvedListBack;
   const { detail, loading, error, notFound, retry, reloadQuiet, dateFmt } = useEntityDetailScreen({
     entityId,
     fetch,
@@ -149,7 +156,8 @@ export function EntityDetailScreen<T>({
       <DetailPageHeader
         title={title}
         titleLoading={titleLoading}
-        backHref={listBack}
+        backHref={onBack ? null : listBack}
+        onBack={onBack}
         backAriaLabel={labels.backAria}
         subtitle={detail && subtitle ? subtitle(detail) : undefined}
         extension={headerExtension}
