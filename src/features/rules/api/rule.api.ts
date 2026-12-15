@@ -1,6 +1,7 @@
 import api from "@/core/api/axios";
 import { assertApiSuccess, type ApiEnvelope } from "@/core/types/api.types";
 import { RULE_PATHS } from "@/features/rules/api/rule.paths";
+import { parseListApiPage } from "@/shared/utils/list-dropdown-fetch.util";
 
 /** Summary row (list API) */
 export type FormRenderRuleSummary = {
@@ -390,6 +391,53 @@ export type ProjectFormOption = {
   name: string;
 };
 
+export type ProjectFormOptionsPage = {
+  items: ProjectFormOption[];
+  hasMore: boolean;
+};
+
+function isPublishedForm(value: unknown): boolean {
+  return (
+    value === true ||
+    value === 1 ||
+    (typeof value === "string" && ["true", "1"].includes(value.trim().toLowerCase()))
+  );
+}
+
+export async function fetchPublishedProjectFormOptionsPage(
+  search = "",
+  page = 1,
+  pageSize = 20,
+): Promise<ProjectFormOptionsPage> {
+  const query = search.trim();
+  const { data } = await api.get<unknown>(RULE_PATHS.projectForms, {
+    params: {
+      page,
+      page_size: pageSize,
+      is_published: true,
+      ...(query ? { search: query } : {}),
+    },
+  });
+  const response = parseListApiPage<Record<string, unknown>>(data, pageSize);
+  const items = response.items.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    if (!isPublishedForm(item.is_published)) return [];
+    const id = Number(item.id);
+    if (!Number.isFinite(id) || id <= 0) return [];
+    return [{
+      id,
+      name: String(item.name ?? item.form_name ?? item.title ?? `Form #${id}`),
+    }];
+  });
+
+  return {
+    items,
+    hasMore:
+      response.pagination.next != null ||
+      response.pagination.current_page < response.pagination.total_pages,
+  };
+}
+
 export type FormMetadataField = {
   id?: number | string;
   api_name: string;
@@ -405,8 +453,11 @@ export type FormMetadataSection = {
   fields: FormMetadataField[];
 };
 
-export async function fetchProjectFormOptions(): Promise<ProjectFormOption[]> {
-  const { data } = await api.get<unknown>(RULE_PATHS.projectForms);
+export async function fetchProjectFormOptions(search = ""): Promise<ProjectFormOption[]> {
+  const query = search.trim();
+  const { data } = await api.get<unknown>(RULE_PATHS.projectForms, {
+    params: query ? { search: query } : undefined,
+  });
   const raw = Array.isArray(data)
     ? data
     : data && typeof data === "object" && "data" in data
@@ -420,6 +471,14 @@ export async function fetchProjectFormOptions(): Promise<ProjectFormOption[]> {
   return raw
     .map((item) => {
       const rec = item as Record<string, unknown>;
+      const draftValue = rec.is_draft;
+      const isDraft =
+        draftValue === true ||
+        draftValue === 1 ||
+        (typeof draftValue === "string" &&
+          ["true", "1"].includes(draftValue.trim().toLowerCase()));
+      if (isDraft) return null;
+
       const id = Number(rec.id);
       const name = String(rec.name ?? rec.form_name ?? rec.title ?? `Form #${id}`);
       return Number.isFinite(id) ? { id, name } : null;

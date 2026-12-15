@@ -94,6 +94,7 @@ export function ContainerBoxNodeView({
   const [isMoving, setIsMoving] = useState(false);
   const [isRadiusDragging, setIsRadiusDragging] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const [isTableActive, setIsTableActive] = useState(false);
   const [resizeFeedback, setResizeFeedback] = useState<{ width: string; widthPct?: string; height: string; left?: string } | null>(null);
   const [moveFeedback, setMoveFeedback] = useState<string | null>(null);
   const [radiusFeedback, setRadiusFeedback] = useState<string | null>(null);
@@ -106,6 +107,8 @@ export function ContainerBoxNodeView({
     let rafId: number | null = null;
     const checkActive = () => {
       try {
+        const tableActive = editor.isActive("table");
+        setIsTableActive((prev) => (prev !== tableActive ? tableActive : prev));
         if (typeof getPos !== "function") {
           setIsFocused(false);
           return;
@@ -145,12 +148,13 @@ export function ContainerBoxNodeView({
   }, [editor, getPos, node.nodeSize]);
 
   const isElementActive =
-    Boolean(selected) ||
-    isFocused ||
-    activeMenu !== "none" ||
-    isResizing ||
-    isMoving ||
-    isRadiusDragging;
+    !isTableActive &&
+    (Boolean(selected) ||
+      isFocused ||
+      activeMenu !== "none" ||
+      isResizing ||
+      isMoving ||
+      isRadiusDragging);
 
   // Accurately compute printable document or containing column/table cell content width
   const getAvailableWidth = useCallback(() => {
@@ -469,7 +473,10 @@ export function ContainerBoxNodeView({
         }}
       >
         {/* Floating Quick Action Toolbar: portaled to body so it is never clipped */}
-        <FloatingPortalToolbar anchorRef={containerRef} open={isElementActive}>
+        <FloatingPortalToolbar
+          anchorRef={containerRef}
+          open={isElementActive}
+        >
           <div
             contentEditable={false}
             className="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md shadow-md px-1.5 py-1 text-xs select-none pointer-events-auto animate-in fade-in duration-100"

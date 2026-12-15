@@ -224,8 +224,13 @@ export function ResizableImageView({
 
   return (
     <NodeViewWrapper
+      as="span"
       ref={containerRef}
-      className={cn("relative transition-all select-none group", getAlignmentWrapperClasses())}
+      className={cn(
+        "relative inline-block align-bottom transition-all select-none group mr-2 my-1",
+        alignment === "float-left" && "float-left mr-4 mb-3",
+        alignment === "float-right" && "float-right ml-4 mb-3",
+      )}
       style={{ maxHeight: "900px", overflow: "hidden" }}
       data-drag-handle
     >

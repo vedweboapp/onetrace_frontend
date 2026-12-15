@@ -4,6 +4,8 @@ import { ResizableImageView } from "./resizable-image";
 
 export const TransformableImageExtension = Image.extend({
   name: "image",
+  inline: true,
+  group: "inline",
 
   addAttributes() {
     return {

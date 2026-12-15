@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "@/i18n/navigation";
 import {
   fetchFormRenderRules,
-  fetchProjectFormOptions,
+  fetchPublishedProjectFormOptionsPage,
   type FormRenderRuleSummary,
   type ProjectFormOption,
 } from "@/features/rules/api/rule.api";
@@ -22,22 +22,45 @@ function ProjectFormPickerModal({
   const router = useRouter();
   const [forms, setForms] = React.useState<ProjectFormOption[]>([]);
   const [loading, setLoading] = React.useState(false);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [hasMore, setHasMore] = React.useState(false);
+  const [page, setPage] = React.useState(1);
   const [error, setError] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
   const [ruleName, setRuleName] = React.useState("");
   const [selectedId, setSelectedId] = React.useState("");
+  const loadingMoreRef = React.useRef(false);
+  const requestGenerationRef = React.useRef(0);
 
-  React.useEffect(() => {
-    if (!open) return;
+  const handleClose = () => {
     setSelectedId("");
     setSearch("");
+    onClose();
+  };
+
+  React.useEffect(() => {
+    if (!open) {
+      requestGenerationRef.current += 1;
+      loadingMoreRef.current = false;
+      return;
+    }
+    requestGenerationRef.current += 1;
     let cancelled = false;
     void (async () => {
       try {
         setLoading(true);
+        setLoadingMore(false);
+        loadingMoreRef.current = false;
+        setForms([]);
+        setHasMore(false);
+        setPage(1);
         setError(null);
-        const list = await fetchProjectFormOptions();
-        if (!cancelled) setForms(list);
+        const result = await fetchPublishedProjectFormOptionsPage(search, 1);
+        if (!cancelled) {
+          setForms(result.items);
+          setHasMore(result.hasMore);
+          setPage(2);
+        }
       } catch (err) {
         if (!cancelled)
           setError(err instanceof Error ? err.message : "Failed to load project forms.");
@@ -46,15 +69,34 @@ function ProjectFormPickerModal({
       }
     })();
     return () => { cancelled = true; };
-  }, [open]);
+  }, [open, search]);
 
-  const filtered = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return forms;
-    return forms.filter(
-      (f) => f.name.toLowerCase().includes(q) || String(f.id).includes(q),
-    );
-  }, [forms, search]);
+  const loadNextPage = React.useCallback(async () => {
+    if (!open || loading || !hasMore || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    const requestGeneration = requestGenerationRef.current;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const result = await fetchPublishedProjectFormOptionsPage(search, page);
+      if (requestGeneration !== requestGenerationRef.current) return;
+      setForms((current) => {
+        const existingIds = new Set(current.map((form) => form.id));
+        return [...current, ...result.items.filter((form) => !existingIds.has(form.id))];
+      });
+      setHasMore(result.hasMore);
+      setPage((current) => current + 1);
+    } catch (err) {
+      if (requestGeneration === requestGenerationRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to load project forms.");
+      }
+    } finally {
+      if (requestGeneration === requestGenerationRef.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, [hasMore, loading, open, page, search]);
 
   const handleContinue = () => {
     if (!selectedId) return;
@@ -63,21 +105,21 @@ function ProjectFormPickerModal({
     const targetUrl = trimmedName
       ? `${base}${base.includes("?") ? "&" : "?"}rule_name=${encodeURIComponent(trimmedName)}`
       : base;
-    onClose();
+    handleClose();
     router.push(targetUrl);
   };
 
   return (
     <AppModal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title="Select Project Form"
       description="Choose a project form to create a render rule for."
       size="sm"
       closeOnBackdrop
       footer={
         <div className="flex justify-end gap-3">
-          <AppButton type="button" variant="secondary" onClick={onClose}>
+          <AppButton type="button" variant="secondary" onClick={handleClose}>
             Cancel
           </AppButton>
           <AppButton type="button" disabled={!selectedId} onClick={handleContinue}>
@@ -104,13 +146,16 @@ function ProjectFormPickerModal({
         {/* Search */}
         <ListPageSearchField
           value={search}
-          onCommit={setSearch}
+          onCommit={(value) => {
+            setSelectedId("");
+            setSearch(value);
+          }}
           placeholder="Search forms by name..."
           ariaLabel="Search project forms"
         />
 
         {/* List */}
-        {error ? (
+        {error && forms.length === 0 && !loading ? (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
             {error}
           </div>
@@ -120,13 +165,26 @@ function ProjectFormPickerModal({
               <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
             ))}
           </div>
-        ) : filtered.length === 0 ? (
+        ) : forms.length === 0 && !error ? (
           <div className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
             No project forms found.
           </div>
         ) : (
-          <div className="max-h-72 overflow-y-auto space-y-1 pr-0.5">
-            {filtered.map((form) => {
+          <div
+            className="max-h-72 space-y-1 overflow-y-auto pr-0.5"
+            onScroll={(event) => {
+              const element = event.currentTarget;
+              if (element.scrollHeight - element.scrollTop - element.clientHeight <= 48) {
+                void loadNextPage();
+              }
+            }}
+          >
+            {error ? (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                {error}
+              </div>
+            ) : null}
+            {forms.map((form) => {
               const isSelected = selectedId === String(form.id);
               return (
                 <button
@@ -163,6 +221,11 @@ function ProjectFormPickerModal({
                 </button>
               );
             })}
+            {loadingMore ? (
+              <div className="py-3 text-center text-sm text-slate-500 dark:text-slate-400">
+                Loading more forms...
+              </div>
+            ) : null}
           </div>
         )}
       </div>

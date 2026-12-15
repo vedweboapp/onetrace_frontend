@@ -7,6 +7,11 @@ export interface TemplateAttachment {
   created_at?: string;
 }
 
+export interface DynamicFormReference {
+  id: string | number;
+  name?: string;
+}
+
 export interface Template {
   id: string;
   name: string;
@@ -17,7 +22,7 @@ export interface Template {
   module?: string;
   module_name?: string;
   form_id?: string | number | null;
-  dynamic_form?: string | number | null;
+  dynamic_form?: DynamicFormReference | string | number | null;
   created_at: string;
   updated_at: string;
   is_default?: boolean;

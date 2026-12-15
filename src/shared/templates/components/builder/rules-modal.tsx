@@ -19,11 +19,13 @@ export function RulesModal({
   onClose,
   editor,
   formId,
+  insertPosition,
 }: {
   open: boolean;
   onClose: () => void;
   editor: Editor | null;
   formId?: string | number | null;
+  insertPosition?: number | null;
 }) {
   const [rules, setRules] = useState<RuleOption[]>([]);
   const [loading, setLoading] = useState(false);
@@ -65,9 +67,11 @@ export function RulesModal({
     if (!editor || !selectedId) return;
     const chosen = rules.find((r) => String(r.id) === selectedId);
     if (!chosen) return;
-    editor
-      .chain()
-      .focus()
+    const chain = editor.chain().focus();
+    if (insertPosition !== null && insertPosition !== undefined) {
+      chain.setTextSelection(insertPosition);
+    }
+    chain
       .insertContent({
         type: "rulesBlock",
         attrs: { ruleId: chosen.id, ruleLabel: chosen.label },

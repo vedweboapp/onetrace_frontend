@@ -368,21 +368,21 @@ export function RuleBlockCard({
         )}
       </div>
 
-      <div>
-        <FieldLabel>Description</FieldLabel>
-        <textarea
-          name="description"
-          value={block.description}
-          onChange={(e) => onChange({ description: e.target.value })}
-          placeholder="Write a description for this rule block..."
-          rows={3}
-          className={`${surfaceInputClassName} resize-y`}
-        />
-      </div>
-
       {/* Rule fields are only editable when this block has a trigger condition. */}
       {block.hasTrigger && (
         <>
+          <div>
+            <FieldLabel>Description</FieldLabel>
+            <textarea
+              name="description"
+              value={block.description}
+              onChange={(e) => onChange({ description: e.target.value })}
+              placeholder="Write a description for this rule block..."
+              rows={3}
+              className={`${surfaceInputClassName} resize-y`}
+            />
+          </div>
+
           {/* Action Fields */}
           <div>
             <FieldLabel>Action Fields</FieldLabel>

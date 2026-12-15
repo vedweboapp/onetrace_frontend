@@ -260,7 +260,9 @@ export function ImageLayoutNodeView({
       style={{
         zIndex: selected ? 50 : 10,
         width: width === "auto" ? "100%" : width,
-        maxWidth: "100%",
+        maxWidth:
+          "min(100%, calc(var(--rm-page-width, 794px) - var(--rm-margin-left, 64px) - var(--rm-margin-right, 64px)))",
+        boxSizing: "border-box",
         ...alignmentStyle,
         transform: transformValue,
       }}
