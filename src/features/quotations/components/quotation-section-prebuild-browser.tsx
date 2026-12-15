@@ -1,18 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
+import { CompositeItemFormModal } from "@/features/composite-items/components/composite-item-form-modal";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import { InstallationTypeChip } from "@/features/installation-types/components/installation-type-chip";
 import { catalogSellingPriceNumber } from "@/features/items/utils/item-selling-price.util";
 import { resolveInstallationTypeChipData } from "@/features/items/utils/item-installation-type.util";
+import { QuotationAddQuantityModal } from "@/features/quotations/components/quotation-add-quantity-modal";
 import { EntityDataTable, entityCol } from "@/shared/components/entity";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useOrgNumber } from "@/shared/number/use-org-number";
-import { DataTableRowActionsMenu, ListPageSearchField } from "@/shared/ui";
+import { AddButton, AppButton, ListPageSearchField } from "@/shared/ui";
 
 export type PrebuildAddPayload = {
   itemId: number;
@@ -27,7 +28,13 @@ type Props = {
 };
 
 const TABLE_FRAME =
-  "flex h-[min(32rem,60vh)] min-h-[14rem] flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700";
+  "flex h-[min(36rem,62vh)] min-h-[16rem] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-950/40";
+
+type PendingAdd = {
+  itemId: number;
+  name: string;
+  unitPrice: number;
+};
 
 function installationTypeCell(row: CompositeItem) {
   const chip = resolveInstallationTypeChipData(row.installation_type);
@@ -38,7 +45,6 @@ function installationTypeCell(row: CompositeItem) {
 export function QuotationSectionPrebuildBrowser({ readOnly = false, onAdd }: Props) {
   const t = useTranslations("Dashboard.quotations.draft");
   const tPre = useTranslations("Dashboard.compositeItems");
-  const tList = useTranslations("Dashboard.list");
   const dateFmt = useDashboardDateFormat();
   const { formatMoneyValue: moneyDisplay } = useOrgCurrency();
   const { formatQuantity } = useOrgNumber();
@@ -46,8 +52,9 @@ export function QuotationSectionPrebuildBrowser({ readOnly = false, onAdd }: Pro
   const [rows, setRows] = React.useState<CompositeItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [search, setSearch] = React.useState("");
+  const [createOpen, setCreateOpen] = React.useState(false);
+  const [pendingAdd, setPendingAdd] = React.useState<PendingAdd | null>(null);
 
-  // Same list API as Materials → Prebuilds (full rows, not dropdown).
   const load = React.useCallback(async (q?: string) => {
     setLoading(true);
     try {
@@ -89,40 +96,47 @@ export function QuotationSectionPrebuildBrowser({ readOnly = false, onAdd }: Pro
       c.date("created", tPre("table.created"), (r) => r.created_at, dateFmt, {
         cellClassName: "text-slate-600 dark:text-slate-400",
       }),
-      c.actions("actions", tList("openRowActions"), (r) => (
-        <DataTableRowActionsMenu
-          menuAriaLabel={tList("openRowActions")}
-          items={[
-            {
-              id: "add",
-              label: t("partsLabourAddItem"),
-              icon: Plus,
-              onSelect: () => {
-                if (readOnly) return;
-                onAdd({
-                  itemId: r.id,
-                  name: r.name?.trim() || `#${r.id}`,
-                  unitPrice: catalogSellingPriceNumber(r),
-                  quantity: 1,
-                });
-              },
-            },
-          ]}
-        />
-      )),
+      ...(readOnly
+        ? []
+        : [
+            c.actions("actions", t("partsLabourAddItem"), (r) => (
+              <AppButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPendingAdd({
+                    itemId: r.id,
+                    name: r.name?.trim() || `#${r.id}`,
+                    unitPrice: catalogSellingPriceNumber(r),
+                  });
+                }}
+              >
+                {t("partsLabourAddItem")}
+              </AppButton>
+            )),
+          ]),
     ];
-  }, [t, tPre, tList, dateFmt, moneyDisplay, formatQuantity, readOnly, onAdd]);
+  }, [t, tPre, dateFmt, moneyDisplay, formatQuantity, readOnly]);
 
   return (
     <div className="space-y-3">
-      <ListPageSearchField
-        value={search}
-        onCommit={(next) => {
-          setSearch(next);
-          void load(next);
-        }}
-        className="min-w-[12rem] sm:max-w-sm"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <ListPageSearchField
+          value={search}
+          onCommit={(next) => {
+            setSearch(next);
+            void load(next);
+          }}
+          className="min-w-[12rem] flex-1 sm:max-w-sm"
+        />
+        {!readOnly ? (
+          <AddButton type="button" onClick={() => setCreateOpen(true)}>
+            {t("partsLabourCreatePrebuild")}
+          </AddButton>
+        ) : null}
+      </div>
 
       <div className={TABLE_FRAME}>
         {loading ? (
@@ -132,11 +146,45 @@ export function QuotationSectionPrebuildBrowser({ readOnly = false, onAdd }: Pro
             <div className="h-9 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
           </div>
         ) : rows.length === 0 ? (
-          <p className="p-4 text-sm text-slate-500 dark:text-slate-400">{t("partsLabourPrebuildEmpty")}</p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+              {t("partsLabourPrebuildEmpty")}
+            </p>
+            {!readOnly ? (
+              <AppButton type="button" variant="secondary" size="sm" onClick={() => setCreateOpen(true)}>
+                {t("partsLabourCreatePrebuild")}
+              </AppButton>
+            ) : null}
+          </div>
         ) : (
           <EntityDataTable columns={tableColumns} rows={rows} fillHeight hideTextModeToggle />
         )}
       </div>
+
+      <CompositeItemFormModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        mode="create"
+        item={null}
+        navigateAfterSave={false}
+        onSaved={() => void load(search)}
+      />
+
+      <QuotationAddQuantityModal
+        open={pendingAdd != null}
+        itemName={pendingAdd?.name ?? ""}
+        onClose={() => setPendingAdd(null)}
+        onConfirm={(quantity) => {
+          if (!pendingAdd) return;
+          onAdd({
+            itemId: pendingAdd.itemId,
+            name: pendingAdd.name,
+            unitPrice: pendingAdd.unitPrice,
+            quantity,
+          });
+          setPendingAdd(null);
+        }}
+      />
     </div>
   );
 }

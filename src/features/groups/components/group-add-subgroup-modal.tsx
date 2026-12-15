@@ -15,10 +15,8 @@ import { getApiFieldErrorMap } from "@/shared/form/report-form-api-error.util";
 import {
   AppButton,
   AppModal,
+  FieldErrorText,
   FieldGroup,
-  FormFieldRow,
-  RequiredMark,
-  fieldErrorTextClassName,
   surfaceInputClassName,
 } from "@/shared/ui";
 
@@ -117,43 +115,33 @@ export function GroupAddSubgroupModal({ open, parentId, onClose, onSaved }: Prop
         </div>
       }
     >
-      <FormFieldRow>
-        <FieldGroup
-          label={
-            <>
-              {t("name")}
-              <RequiredMark />
-            </>
-          }
-          htmlFor={nameId}
-        >
-          <input
-            id={nameId}
-            type="text"
-            autoFocus
-            value={name}
-            disabled={busy}
-            aria-invalid={showNameError || undefined}
-            onChange={(e) => {
-              setName(sanitizeTitleInput(e.target.value));
-              if (serverNameError) setServerNameError(null);
-            }}
-            onBlur={() => setTouched(true)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void handleSave();
-              }
-            }}
-            placeholder={t("namePlaceholder")}
-            className={cn(
-              surfaceInputClassName,
-              showNameError && "border-red-500 focus:border-red-500 dark:border-red-500",
-            )}
-          />
-          {showNameError ? <p className={fieldErrorTextClassName}>{nameError}</p> : null}
-        </FieldGroup>
-      </FormFieldRow>
+      <FieldGroup label={t("name")} htmlFor={nameId} required>
+        <input
+          id={nameId}
+          type="text"
+          autoFocus
+          value={name}
+          disabled={busy}
+          aria-invalid={showNameError || undefined}
+          onChange={(e) => {
+            setName(sanitizeTitleInput(e.target.value));
+            if (serverNameError) setServerNameError(null);
+          }}
+          onBlur={() => setTouched(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void handleSave();
+            }
+          }}
+          placeholder={t("namePlaceholder")}
+          className={cn(
+            surfaceInputClassName,
+            showNameError && "border-red-500 focus:border-red-500 dark:border-red-500",
+          )}
+        />
+        {showNameError ? <FieldErrorText>{nameError}</FieldErrorText> : null}
+      </FieldGroup>
     </AppModal>
   );
 }

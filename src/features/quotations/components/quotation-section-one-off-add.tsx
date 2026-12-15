@@ -10,8 +10,13 @@ import {
 } from "@/features/items/utils/item-selling-price.util";
 import { resolveItemType } from "@/features/items/utils/item-type.util";
 import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
-import { AppButton, CheckmarkSelect, MoneyInput, NumericInput } from "@/shared/ui";
-import { cn } from "@/core/utils/http.util";
+import {
+  AppButton,
+  CheckmarkSelect,
+  FieldGroup,
+  MoneyInput,
+  NumericInput,
+} from "@/shared/ui";
 
 export type OneOffAddPayload = {
   itemId: number;
@@ -47,7 +52,7 @@ export function QuotationSectionOneOffAdd({ readOnly = false, onAdd }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const { items: rows } = await fetchItemsPage(1, 20, { isActive: true, dropdown: true });
+        const { items: rows } = await fetchItemsPage(1, 50, { isActive: true, dropdown: true });
         if (!cancelled) setItems(rows.filter(isGoodsOrPrebuild));
       } catch {
         if (!cancelled) setItems([]);
@@ -102,14 +107,24 @@ export function QuotationSectionOneOffAdd({ readOnly = false, onAdd }: Props) {
   }
 
   if (readOnly) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">{t("partsLabourOneOffReadonly")}</p>;
+    return (
+      <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-6 text-center dark:border-slate-700 dark:bg-slate-900/40">
+        <p className="text-sm text-slate-500 dark:text-slate-400">{t("partsLabourOneOffReadonly")}</p>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-950/40">
-      <p className="text-xs text-slate-500 dark:text-slate-400">{t("partsLabourOneOffHint")}</p>
-      <div className="flex min-w-0 flex-row flex-wrap items-end gap-2">
-        <div className="min-w-0 flex-1 basis-[12rem] sm:min-w-[14rem]">
+    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-950/40 sm:p-5">
+      <div>
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+          {t("partsLabourTabOneOff")}
+        </h3>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("partsLabourOneOffHint")}</p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_6.5rem_8rem_auto] sm:items-end">
+        <FieldGroup label={t("searchItemPlaceholder")} htmlFor={`${formId}-one-off`}>
           <CheckmarkSelect
             id={`${formId}-one-off`}
             portaled
@@ -122,43 +137,46 @@ export function QuotationSectionOneOffAdd({ readOnly = false, onAdd }: Props) {
             onChange={handlePick}
             className="w-full"
           />
-        </div>
-        <div className="w-[6.5rem] shrink-0 sm:w-28">
+        </FieldGroup>
+
+        <FieldGroup label={t("qty")} htmlFor={`${formId}-qty`}>
           <NumericInput
+            id={`${formId}-qty`}
             integer
             value={quantity}
             onChange={setQuantity}
             aria-label={t("qty")}
-            placeholder={t("qty")}
             className="w-full"
           />
-        </div>
-        <div className="w-[7.5rem] shrink-0 sm:w-32">
+        </FieldGroup>
+
+        <FieldGroup label={t("unitPrice")} htmlFor={`${formId}-price`}>
           <MoneyInput
+            id={`${formId}-price`}
             size="sm"
             value={unitPrice}
             onChange={(e) => setUnitPrice(e.target.value)}
             disabled={!pickedId}
             aria-label={t("unitPrice")}
-            placeholder={t("unitPrice")}
             className="w-full"
             min={0}
             step="0.01"
           />
-        </div>
-        <div className="w-[7.5rem] shrink-0 sm:w-32">
-          <div
-            className={cn(
-              "flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2.5 text-sm tabular-nums text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200",
-            )}
-            aria-label={t("lineTotal")}
-          >
-            {formatMoneyDisplay(lineTotal, loc)}
+        </FieldGroup>
+
+        <div className="flex flex-col gap-1.5 sm:pb-0.5">
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {t("lineTotal")}
+          </span>
+          <div className="flex h-9 items-center justify-between gap-3">
+            <span className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+              {formatMoneyDisplay(lineTotal, loc)}
+            </span>
+            <AppButton type="button" variant="primary" size="sm" disabled={!canSave} onClick={handleAdd}>
+              {t("partsLabourAddItem")}
+            </AppButton>
           </div>
         </div>
-        <AppButton type="button" variant="secondary" size="sm" disabled={!canSave} onClick={handleAdd}>
-          {t("partsLabourAddItem")}
-        </AppButton>
       </div>
     </div>
   );

@@ -93,6 +93,7 @@ export function QuotationSectionPartsLabourPanel({
       rowActions: t("rowActions"),
       unitPrice: t("unitPrice"),
       lineTotal: t("lineTotal"),
+      quantity: t("qty"),
     }),
     [t],
   );
@@ -135,6 +136,23 @@ export function QuotationSectionPartsLabourPanel({
     );
   }
 
+  function handleQuantityChange(lineIndices: number[], quantity: number) {
+    const qty = quantity > 0 ? quantity : 1;
+    const current = pinsRef.current;
+    const first = lineIndices[0];
+    if (first == null || !current[first]) return;
+
+    const drop = new Set(lineIndices.slice(1));
+    const next = current
+      .map((line, index) => {
+        if (index === first) return { ...line, quantity: qty };
+        return line;
+      })
+      .filter((_, index) => !drop.has(index));
+
+    onPinsChange(next);
+  }
+
   return (
     <div className="space-y-4">
       <AppTabs
@@ -158,15 +176,18 @@ export function QuotationSectionPartsLabourPanel({
         {tab === "billable" ? (
           <div className="space-y-6">
             <section className="space-y-3">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
-                {t("partsLabourBillableParts")}
-              </h3>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                  {t("partsLabourBillableParts")}
+                </h3>
+              </div>
               <QuotationDraftCompositeLines
                 hideWhenEmpty={false}
                 pins={pins}
                 saving={false}
                 locale={loc}
                 labels={labels}
+                emptyHint={t("partsLabourBillablePartsEmpty")}
                 onDuplicateLine={(li) => {
                   const current = pinsRef.current;
                   const line = current[li];
@@ -181,21 +202,21 @@ export function QuotationSectionPartsLabourPanel({
                   const drop = new Set(indices);
                   onPinsChange(pinsRef.current.filter((_, i) => !drop.has(i)));
                 }}
+                onQuantityChange={handleQuantityChange}
                 readOnly={readOnly}
               />
-              {pins.length === 0 ? (
-                <p className="text-sm text-slate-500 dark:text-slate-400">{t("partsLabourBillablePartsEmpty")}</p>
-              ) : (
+              {pins.length > 0 ? (
                 <QuotationDraftPriceTotalBar
                   label={t("materialsTotal")}
                   amount={materialsTotal}
                   locale={loc}
                   showMenuSpacer={!readOnly}
+                  showQtySpacer
                 />
-              )}
+              ) : null}
             </section>
 
-            <section className="space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
+            <section className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-800">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                 {t("partsLabourBillableLabour")}
               </h3>
@@ -214,6 +235,7 @@ export function QuotationSectionPartsLabourPanel({
               amount={sectionTotal}
               locale={loc}
               showMenuSpacer={!readOnly}
+              showQtySpacer
               className="border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
             />
           </div>

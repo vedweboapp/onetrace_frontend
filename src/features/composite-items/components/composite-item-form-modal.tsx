@@ -48,6 +48,8 @@ type Props = {
   mode: "create" | "edit";
   item: CompositeItem | null;
   onSaved: () => void;
+  /** When false, stay on the current page after save (e.g. quote Parts & Labour). Default true. */
+  navigateAfterSave?: boolean;
 };
 
 type ComponentRow = { id: string; dbId?: number; child_item: string; quantity: string };
@@ -69,7 +71,14 @@ function installationTypeIdPayload(value: string): { installation_type?: number 
   return { installation_type: id };
 }
 
-export function CompositeItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
+export function CompositeItemFormModal({
+  open,
+  onClose,
+  mode,
+  item,
+  onSaved,
+  navigateAfterSave = true,
+}: Props) {
   const t = useTranslations("Dashboard.compositeItems.modal");
   const router = useRouter();
   const pathname = usePathname();
@@ -416,7 +425,15 @@ export function CompositeItemFormModal({ open, onClose, mode, item, onSaved }: P
           toastSuccess(t("updatedToast"));
           onSaved();
           onClose();
-          router.push(buildEntityDetailHrefAfterSave(routes.dashboard.compositeItems, item.id, routes.dashboard.compositeItems));
+          if (navigateAfterSave) {
+            router.push(
+              buildEntityDetailHrefAfterSave(
+                routes.dashboard.compositeItems,
+                item.id,
+                routes.dashboard.compositeItems,
+              ),
+            );
+          }
           return;
         }
 
@@ -424,7 +441,15 @@ export function CompositeItemFormModal({ open, onClose, mode, item, onSaved }: P
         toastSuccess(t("updatedToast"));
         onSaved();
         onClose();
-        router.push(buildEntityDetailHrefAfterSave(routes.dashboard.compositeItems, item.id, routes.dashboard.compositeItems));
+        if (navigateAfterSave) {
+          router.push(
+            buildEntityDetailHrefAfterSave(
+              routes.dashboard.compositeItems,
+              item.id,
+              routes.dashboard.compositeItems,
+            ),
+          );
+        }
       } else {
         const created = await createCompositeItem({
           name: name.trim(),
@@ -438,7 +463,15 @@ export function CompositeItemFormModal({ open, onClose, mode, item, onSaved }: P
         toastSuccess(t("createdToast"));
         onSaved();
         onClose();
-        router.push(buildEntityDetailHrefAfterSave(routes.dashboard.compositeItems, created.id, routes.dashboard.compositeItems));
+        if (navigateAfterSave) {
+          router.push(
+            buildEntityDetailHrefAfterSave(
+              routes.dashboard.compositeItems,
+              created.id,
+              routes.dashboard.compositeItems,
+            ),
+          );
+        }
       }
     } catch {
       /* axios interceptor toast */
