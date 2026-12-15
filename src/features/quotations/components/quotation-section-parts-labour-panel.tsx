@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { usePathname } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { CompositeItemsPanel } from "@/features/composite-items/components/composite-items-panel";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
@@ -28,6 +28,15 @@ import { routes } from "@/shared/config/routes";
 import { AppTabs } from "@/shared/ui";
 
 export type PartsLabourTab = "billable" | "prebuild" | "catalogue" | "oneoff";
+
+const PL_TAB_QUERY = "pl_tab";
+
+function parsePartsLabourTab(raw: string | null | undefined): PartsLabourTab {
+  if (raw === "prebuild" || raw === "catalogue" || raw === "oneoff" || raw === "billable") {
+    return raw;
+  }
+  return "billable";
+}
 
 type Props = {
   pins: QuotationDraftLine[];
@@ -89,9 +98,11 @@ export function QuotationSectionPartsLabourPanel({
   const t = useTranslations("Dashboard.quotations.draft");
   const locale = useLocale();
   const loc = locale === "es" ? "es" : "en";
+  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [tab, setTab] = React.useState<PartsLabourTab>("billable");
+  const tabFromUrl = parsePartsLabourTab(searchParams.get(PL_TAB_QUERY));
+  const [tab, setTab] = React.useState<PartsLabourTab>(tabFromUrl);
   const [catalogueGroupId, setCatalogueGroupId] = React.useState<number | null>(null);
   const [pendingAdd, setPendingAdd] = React.useState<PendingAdd | null>(null);
 
@@ -100,10 +111,28 @@ export function QuotationSectionPartsLabourPanel({
   const onPinsChangeRef = React.useRef(onPinsChange);
   onPinsChangeRef.current = onPinsChange;
 
+  React.useEffect(() => {
+    setTab(tabFromUrl);
+    if (tabFromUrl !== "catalogue") setCatalogueGroupId(null);
+  }, [tabFromUrl]);
+
   const returnHref = React.useMemo(() => {
     const qs = searchParams.toString();
     return qs ? `${pathname}?${qs}` : pathname;
   }, [pathname, searchParams]);
+
+  const setPartsLabourTab = React.useCallback(
+    (next: PartsLabourTab) => {
+      setTab(next);
+      if (next !== "catalogue") setCatalogueGroupId(null);
+      const params = new URLSearchParams(searchParams.toString());
+      if (next === "billable") params.delete(PL_TAB_QUERY);
+      else params.set(PL_TAB_QUERY, next);
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
 
   const labels = React.useMemo<CompositeLineLabels>(
     () => ({
@@ -124,11 +153,14 @@ export function QuotationSectionPartsLabourPanel({
     plots: sectionForTotal.plots ?? [],
   });
 
-  const appendPin = React.useCallback((line: QuotationDraftLine) => {
-    onPinsChangeRef.current([...pinsRef.current, line]);
-    setTab("billable");
-    setCatalogueGroupId(null);
-  }, []);
+  const appendPin = React.useCallback(
+    (line: QuotationDraftLine) => {
+      onPinsChangeRef.current([...pinsRef.current, line]);
+      setCatalogueGroupId(null);
+      setPartsLabourTab("billable");
+    },
+    [setPartsLabourTab],
+  );
 
   function handleQuantityChange(lineIndices: number[], quantity: number) {
     const qty = quantity > 0 ? quantity : 1;
@@ -170,7 +202,7 @@ export function QuotationSectionPartsLabourPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="w-full shrink-0 space-y-4">
       <AppTabs
         tabs={[
           { id: "billable", label: t("partsLabourTabBillable") },
@@ -181,15 +213,14 @@ export function QuotationSectionPartsLabourPanel({
         value={tab}
         onValueChange={(id) => {
           if (id === "prebuild" || id === "catalogue" || id === "oneoff" || id === "billable") {
-            setTab(id);
-            if (id !== "catalogue") setCatalogueGroupId(null);
+            setPartsLabourTab(id);
           }
         }}
         ariaLabel={t("partsLabourTabsAria")}
         panelIdPrefix="quotation-parts-labour"
       />
 
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         {tab === "billable" ? (
           <div className="space-y-6">
             <section className="space-y-3">
@@ -226,7 +257,6 @@ export function QuotationSectionPartsLabourPanel({
                   amount={materialsTotal}
                   locale={loc}
                   showMenuSpacer={!readOnly}
-                  showQtySpacer
                 />
               ) : null}
             </section>
@@ -250,7 +280,6 @@ export function QuotationSectionPartsLabourPanel({
               amount={sectionTotal}
               locale={loc}
               showMenuSpacer={!readOnly}
-              showQtySpacer
               className="border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
             />
           </div>

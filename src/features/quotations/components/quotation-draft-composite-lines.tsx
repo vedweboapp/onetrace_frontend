@@ -244,39 +244,31 @@ export function QuotationDraftCompositeLines({
   );
 }
 
-/** Shared footer bar so materials / labour / section totals line up with price columns. */
+/** Shared footer bar — label sits next to amount (no wide flex gap). */
 export function QuotationDraftPriceTotalBar({
   label,
   amount,
   locale,
   className,
   showMenuSpacer = true,
-  showQtySpacer = false,
 }: {
   label: string;
   amount: number;
   locale: string;
   className?: string;
   showMenuSpacer?: boolean;
+  /** @deprecated Ignored — totals use a compact end-aligned layout. */
   showQtySpacer?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-900",
+        "flex items-center justify-end gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-900",
         className,
       )}
     >
-      <div className="min-w-0 flex-1 text-right text-sm font-semibold text-slate-900 dark:text-slate-100">
-        {label}
-      </div>
-      {showQtySpacer ? (
-        <>
-          <div className={QTY_COL} aria-hidden />
-          <div className={PRICE_COL} aria-hidden />
-        </>
-      ) : null}
-      <div className={cn(PRICE_COL, "text-base font-semibold text-slate-900 dark:text-slate-50")}>
+      <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">{label}</div>
+      <div className="min-w-[6.5rem] text-right text-base font-semibold tabular-nums text-slate-900 dark:text-slate-50 sm:min-w-[7rem]">
         {formatMoneyDisplay(amount, locale)}
       </div>
       {showMenuSpacer ? <div className={MENU_COL} aria-hidden /> : null}

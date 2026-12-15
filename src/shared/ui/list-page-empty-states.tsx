@@ -26,10 +26,17 @@ export type ListPageEmptyStatesProps = {
   fill?: boolean;
 };
 
-export function listPageSurfaceShellClassName(hideListChrome: boolean): string {
+export function listPageSurfaceShellClassName(
+  hideListChrome: boolean,
+  opts?: { embedded?: boolean },
+): string {
   return cn(
-    // Fill remaining viewport: table body scrolls; pagination stays pinned at the foot.
-    "flex min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-slate-950",
+    "flex flex-col bg-white dark:bg-slate-950",
+    opts?.embedded
+      ? // Quote / nested hosts: natural height so the dashboard page scrolls (no nested table scroll).
+        "w-full shrink-0 overflow-visible"
+      : // Fill remaining viewport: table body scrolls; pagination stays pinned at the foot.
+        "min-h-0 flex-1 overflow-hidden",
     hideListChrome
       ? "rounded-none border-dashed"
       : "rounded-none border border-slate-200 shadow-none ring-0 dark:border-slate-800",
@@ -37,7 +44,12 @@ export function listPageSurfaceShellClassName(hideListChrome: boolean): string {
 }
 
 /** Root wrapper for list panels — fills the shell; only the table body scrolls. */
-export function listPageRootClassName(): string {
+export function listPageRootClassName(opts?: { embedded?: boolean }): string {
+  if (opts?.embedded) {
+    // Do not use `dashboard-list-page` here — that disables outer dashboard scroll.
+    // Avoid min-h-0 so flex parents cannot shrink this below content height.
+    return "flex w-full shrink-0 flex-col gap-2 sm:gap-3";
+  }
   return cn(
     // `dashboard-list-page` marks fill height for DashboardPageScrollHost
     // (no outer page scroll / no empty strip when the sidebar collapses).
