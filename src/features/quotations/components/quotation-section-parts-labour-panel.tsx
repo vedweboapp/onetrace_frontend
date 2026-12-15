@@ -208,6 +208,14 @@ export function QuotationSectionPartsLabourPanel({
                 restoreFormDraft={restoreFormDraft}
               />
             </section>
+
+            <QuotationDraftPriceTotalBar
+              label={t("sectionTotal")}
+              amount={sectionTotal}
+              locale={loc}
+              showMenuSpacer={!readOnly}
+              className="border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+            />
           </div>
         ) : null}
 
@@ -235,14 +243,6 @@ export function QuotationSectionPartsLabourPanel({
             }
           />
         ) : null}
-
-        <QuotationDraftPriceTotalBar
-          label={t("sectionTotal")}
-          amount={sectionTotal}
-          locale={loc}
-          showMenuSpacer={tab === "billable" && !readOnly}
-          className="border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
-        />
       </div>
     </div>
   );
