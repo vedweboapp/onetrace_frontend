@@ -19,8 +19,11 @@ import {
 import { settingsDetailUserLabel } from "@/shared/components/settings/settings-detail-view";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
 import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
-import { DataTableRowActionsMenu, ListPageSearchField, SurfaceShell } from "@/shared/ui";
+import { DataTableRowActionsMenu, ListPageSearchField } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
+
+const TABLE_FRAME =
+  "flex h-[min(28rem,55vh)] min-h-[12rem] flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700";
 
 export type CatalogueAddPayload = {
   itemId: number;
@@ -80,43 +83,30 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
   const [loadingDetail, setLoadingDetail] = React.useState(false);
   const [search, setSearch] = React.useState("");
 
-  React.useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      try {
-        const [gRes, iRes] = await Promise.all([
-          fetchGroupsPage(1, 20, { dropdown: true }),
-          fetchItemsPage(1, 20, { isActive: true, dropdown: true }),
-        ]);
-        if (cancelled) return;
-        // Same source as Catalogue list page (flat table of catalogue entries).
-        setRootGroups(gRes.items);
-        setCatalogById(new Map(iRes.items.map((row) => [row.id, row])));
-      } catch {
-        if (!cancelled) {
-          setRootGroups([]);
-          setCatalogById(new Map());
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  // Same list API as Materials → Catalogue (full rows, not dropdown).
+  const loadRoots = React.useCallback(async (q?: string) => {
+    setLoading(true);
+    try {
+      const gRes = await fetchGroupsPage(1, 50, {
+        search: q?.trim() || undefined,
+      });
+      setRootGroups(gRes.items);
+    } catch {
+      setRootGroups([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  React.useEffect(() => {
+    void loadRoots();
+  }, [loadRoots]);
 
   const tip = path.length > 0 ? path[path.length - 1]! : null;
   const subgroups: GroupSubgroup[] = tip?.detail?.subgroups ?? [];
   const itemRefs: GroupItemRef[] = tip?.detail?.items ?? [];
 
   const q = search.trim().toLowerCase();
-
-  const filteredRoots = React.useMemo(() => {
-    if (!q) return rootGroups;
-    return rootGroups.filter((g) => g.name.toLowerCase().includes(q));
-  }, [rootGroups, q]);
 
   const filteredSubgroups = React.useMemo(() => {
     if (!q) return subgroups;
@@ -149,6 +139,21 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
       };
       setPath((prev) => [...prev.slice(0, replaceFrom), node]);
       setSearch("");
+
+      // Enrich linked item prices/names from full items list when group payload is sparse.
+      const linked = detail.items ?? [];
+      if (linked.length > 0) {
+        try {
+          const { items } = await fetchItemsPage(1, 50, { isActive: true });
+          setCatalogById((prev) => {
+            const next = new Map(prev);
+            for (const row of items) next.set(row.id, row);
+            return next;
+          });
+        } catch {
+          /* keep existing map */
+        }
+      }
     } catch {
       /* keep path */
     } finally {
@@ -284,7 +289,10 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
 
       <ListPageSearchField
         value={search}
-        onCommit={setSearch}
+        onCommit={(next) => {
+          setSearch(next);
+          if (path.length === 0) void loadRoots(next);
+        }}
         className="min-w-[12rem] sm:max-w-sm"
       />
 
@@ -295,28 +303,28 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
           <div className="h-9 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
         </div>
       ) : path.length === 0 ? (
-        <SurfaceShell className="overflow-hidden">
-          {filteredRoots.length === 0 ? (
+        <div className={TABLE_FRAME}>
+          {rootGroups.length === 0 ? (
             <p className="p-4 text-sm text-slate-500 dark:text-slate-400">
               {t("partsLabourCatalogueEmpty")}
             </p>
           ) : (
             <EntityDataTable
               columns={rootColumns}
-              rows={filteredRoots}
-              fillHeight={false}
+              rows={rootGroups}
+              fillHeight
               hideTextModeToggle
               onRowClick={(row) => void openGroup(row.id, row.name, 0)}
             />
           )}
-        </SurfaceShell>
+        </div>
       ) : (
         <div className="space-y-5">
           <section className="space-y-2">
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
               {tGroups("detail.sectionSubgroups")}
             </h3>
-            <SurfaceShell className="overflow-hidden">
+            <div className={TABLE_FRAME}>
               {filteredSubgroups.length === 0 ? (
                 <p className="p-4 text-sm text-slate-500 dark:text-slate-400">
                   {tGroups("detail.subgroupsEmptyTitle")}
@@ -325,30 +333,25 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
                 <EntityDataTable
                   columns={subgroupColumns}
                   rows={filteredSubgroups}
-                  fillHeight={false}
+                  fillHeight
                   hideTextModeToggle
                   onRowClick={(row) => void openGroup(row.id, row.name)}
                 />
               )}
-            </SurfaceShell>
+            </div>
           </section>
 
           <section className="space-y-2">
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
               {t("partsLabourParts")}
             </h3>
-            <SurfaceShell className="overflow-hidden">
+            <div className={TABLE_FRAME}>
               {linkedRows.length === 0 ? (
                 <p className="p-4 text-sm text-slate-500 dark:text-slate-400">{t("noItems")}</p>
               ) : (
-                <EntityDataTable
-                  columns={itemColumns}
-                  rows={linkedRows}
-                  fillHeight={false}
-                  hideTextModeToggle
-                />
+                <EntityDataTable columns={itemColumns} rows={linkedRows} fillHeight hideTextModeToggle />
               )}
-            </SurfaceShell>
+            </div>
           </section>
         </div>
       )}
