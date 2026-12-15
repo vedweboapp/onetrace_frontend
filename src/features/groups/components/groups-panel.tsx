@@ -43,8 +43,23 @@ import {
 } from "@/shared/mass-actions";
 import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
 import { startGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
+import { routes } from "@/shared/config/routes";
 
-export function GroupsPanel() {
+export type GroupsPanelProps = {
+  /** Embed inside another screen (e.g. quote Parts & Labour) — same UI, local list state. */
+  embedded?: boolean;
+  basePath?: string;
+  returnHref?: string;
+  /** When set (embedded), open detail in-host instead of navigating away. */
+  onOpenDetail?: (group: Group) => void;
+};
+
+export function GroupsPanel({
+  embedded = false,
+  basePath = routes.dashboard.groups,
+  returnHref,
+  onOpenDetail,
+}: GroupsPanelProps = {}) {
   const t = useTranslations("Dashboard.groups");
   const tList = useTranslations("Dashboard.list");
   const dateFmt = useDashboardDateFormat();
@@ -52,24 +67,18 @@ export function GroupsPanel() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { highlightClassName } = useListRowHighlight();
+  const resourcePath = embedded ? basePath : pathname;
 
   const listHref = React.useMemo(() => {
+    if (returnHref) return returnHref;
     const p = new URLSearchParams(searchParams.toString());
     p.delete("highlight");
     const qs = p.toString();
     return `${pathname}${qs ? `?${qs}` : ""}`;
-  }, [pathname, searchParams]);
-
-  const openGroupDetail = React.useCallback(
-    (id: number, name?: string) => {
-      startGroupNavTrail({ id, name: name?.trim() || `#${id}` });
-      router.push(buildDetailHrefWithListReturn(`${pathname}/${id}`, listHref, id));
-    },
-    [listHref, pathname, router],
-  );
+  }, [pathname, returnHref, searchParams]);
 
   const { page, pageSize, listViewMode, search, setUrl, setPage, setPageSize, setListViewMode } =
-    useListUrlState();
+    useListUrlState({ mode: embedded ? "local" : "url" });
 
   const [items, setItems] = React.useState<Group[]>([]);
   const [pagination, setPagination] = React.useState({
@@ -161,12 +170,26 @@ export function GroupsPanel() {
   });
   const pageRange = getListPageRange(pagination);
 
+  const openGroupDetail = React.useCallback(
+    (id: number, name?: string) => {
+      const group = items.find((row) => row.id === id);
+      if (onOpenDetail) {
+        startGroupNavTrail({ id, name: name?.trim() || group?.name?.trim() || `#${id}` });
+        onOpenDetail(group ?? ({ id, name: name?.trim() || `#${id}` } as Group));
+        return;
+      }
+      startGroupNavTrail({ id, name: name?.trim() || `#${id}` });
+      router.push(buildDetailHrefWithListReturn(`${resourcePath}/${id}`, listHref, id));
+    },
+    [items, listHref, onOpenDetail, resourcePath, router],
+  );
+
   function openCreate() {
-    router.push(buildPathWithStoredBack(`${pathname}/new`, listHref));
+    router.push(buildPathWithStoredBack(`${resourcePath}/new`, listHref));
   }
 
   function openEdit(row: Group) {
-    router.push(buildPathWithStoredBack(`${pathname}/${row.id}/edit`, listHref));
+    router.push(buildPathWithStoredBack(`${resourcePath}/${row.id}/edit`, listHref));
   }
 
   function handleSaved() {
@@ -198,11 +221,16 @@ export function GroupsPanel() {
         t("table.name"),
         (r) => (
           <DetailEntityLink
-            href={buildDetailHrefWithListReturn(`${pathname}/${r.id}`, listHref, r.id)}
+            href={buildDetailHrefWithListReturn(`${resourcePath}/${r.id}`, listHref, r.id)}
             className="font-semibold"
             onClick={(event) => {
               event.stopPropagation();
-              startGroupNavTrail({ id: r.id, name: r.name });
+              if (onOpenDetail) {
+                event.preventDefault();
+                openGroupDetail(r.id, r.name);
+              } else {
+                startGroupNavTrail({ id: r.id, name: r.name });
+              }
             }}
           >
             {r.name}
@@ -216,11 +244,11 @@ export function GroupsPanel() {
         cellClassName: "text-slate-600 dark:text-slate-400",
       }),
     ];
-  }, [t, dateFmt, massSel.tableColumn, pathname, listHref]);
+  }, [t, dateFmt, massSel.tableColumn, resourcePath, listHref, onOpenDetail, openGroupDetail]);
 
   return (
     <div className={listPageRootClassName()}>
-      <MaterialsCatalogueTabs />
+      {embedded ? null : <MaterialsCatalogueTabs />}
       {!hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}

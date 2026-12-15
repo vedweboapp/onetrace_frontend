@@ -5,7 +5,10 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { deleteGroup, fetchGroup } from "@/features/groups/api/group.api";
 import { GROUP_PATHS } from "@/features/groups/api/group.paths";
-import { GroupDetailBody } from "@/features/groups/components/group-detail-body";
+import {
+  GroupDetailBody,
+  type GroupLinkedItemAddPayload,
+} from "@/features/groups/components/group-detail-body";
 import type { Group } from "@/features/groups/types/group.types";
 import {
   buildGroupNavBreadcrumbSegments,
@@ -33,9 +36,25 @@ import {
 
 type Props = {
   groupId: number;
+  /** Embed inside quote Parts & Labour — keep detail flow in-host. */
+  embedded?: boolean;
+  /** Back target when embedded (quote section URL). */
+  listBackHref?: string;
+  addActionLabel?: string;
+  onAddLinkedItem?: (payload: GroupLinkedItemAddPayload) => void;
+  onOpenGroup?: (id: number) => void;
+  onBackToList?: () => void;
 };
 
-export function GroupDetailScreen({ groupId }: Props) {
+export function GroupDetailScreen({
+  groupId,
+  embedded = false,
+  listBackHref,
+  addActionLabel,
+  onAddLinkedItem,
+  onOpenGroup,
+  onBackToList,
+}: Props) {
   const t = useTranslations("Dashboard.groups");
   const tMaterials = useTranslations("Dashboard.materials");
   const tCommon = useTranslations("Dashboard.common");
@@ -55,9 +74,31 @@ export function GroupDetailScreen({ groupId }: Props) {
 
   const applyTrail = React.useCallback(
     (trail: GroupNavTrailEntry[]) => {
-      setPathSegments(buildGroupNavBreadcrumbSegments(catalogueLabel, trail));
+      const segments = buildGroupNavBreadcrumbSegments(catalogueLabel, trail);
+      if (!embedded || !onBackToList) {
+        setPathSegments(segments);
+        return;
+      }
+      setPathSegments(
+        segments.map((segment, index) => {
+          if (index === 0) {
+            return {
+              ...segment,
+              href: undefined,
+              onClick: () => onBackToList(),
+            };
+          }
+          const trailEntry = trail[index - 1];
+          if (!trailEntry || !onOpenGroup) return segment;
+          return {
+            ...segment,
+            href: undefined,
+            onClick: () => onOpenGroup(trailEntry.id),
+          };
+        }),
+      );
     },
-    [catalogueLabel],
+    [catalogueLabel, embedded, onBackToList, onOpenGroup],
   );
 
   const handleDetailChange = React.useCallback(
@@ -99,7 +140,8 @@ export function GroupDetailScreen({ groupId }: Props) {
     try {
       await deleteGroup(detailForDelete.id);
       toastSuccess(t("deletedToast"));
-      router.push(routes.dashboard.groups);
+      if (embedded && onBackToList) onBackToList();
+      else router.push(routes.dashboard.groups);
     } catch (error) {
       toastApiError(error, t("loadError"));
     } finally {
@@ -122,6 +164,8 @@ export function GroupDetailScreen({ groupId }: Props) {
       entityId={groupId}
       listSection="groups"
       listRoute={routes.dashboard.groups}
+      listBackHref={listBackHref}
+      onBack={embedded ? onBackToList : undefined}
       loadError={t("detailLoadError")}
       fetch={fetchGroup}
       onDetailChange={handleDetailChange}
@@ -180,7 +224,20 @@ export function GroupDetailScreen({ groupId }: Props) {
             dateFmt={dateFmt}
           />
         ) : (
-          <GroupDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
+          <GroupDetailBody
+            detail={detail}
+            dateFmt={dateFmt}
+            onSaved={retry}
+            addActionLabel={addActionLabel}
+            onAddLinkedItem={onAddLinkedItem}
+            onOpenSubgroup={
+              embedded && onOpenGroup
+                ? (id) => {
+                    onOpenGroup(id);
+                  }
+                : undefined
+            }
+          />
         )
       }
     </EntityDetailScreen>

@@ -34,7 +34,7 @@ import {
   DetailPanelCard,
   detailPageStackClassName,
 } from "@/shared/components/layout/detail-metric-card";
-import { AppButton, DashboardEmptyState } from "@/shared/ui";
+import { AppButton, DashboardEmptyState, DataTableRowActionsMenu } from "@/shared/ui";
 
 function formatLinkedItemLabel(name: string, abbreviation?: string | null) {
   const abbr = abbreviation?.trim();
@@ -47,15 +47,31 @@ function formatLinkedItemLabel(name: string, abbreviation?: string | null) {
   );
 }
 
+export type GroupLinkedItemAddPayload = {
+  itemId: number;
+  name: string;
+  unitPrice: number;
+  isComposite: boolean;
+  groupId: number;
+  groupName: string;
+};
+
 export function GroupDetailBody({
   detail,
   dateFmt,
   onSaved,
+  onOpenSubgroup,
+  onAddLinkedItem,
+  addActionLabel,
 }: {
   detail: Group;
   dateFmt: Intl.DateTimeFormat;
   /** Refresh detail after a successful quick-edit PATCH. */
   onSaved?: () => void;
+  /** When set, subgroup open stays in-host (quote embed) instead of router.push. */
+  onOpenSubgroup?: (id: number, name: string) => void;
+  onAddLinkedItem?: (payload: GroupLinkedItemAddPayload) => void;
+  addActionLabel?: string;
 }) {
   const t = useTranslations("Dashboard.groups");
   const tMeta = useTranslations("Dashboard.common.detail");
@@ -154,6 +170,10 @@ export function GroupDetailBody({
                     type="button"
                     onClick={() => {
                       pushGroupNavTrail({ id: subgroup.id, name: subgroup.name });
+                      if (onOpenSubgroup) {
+                        onOpenSubgroup(subgroup.id, subgroup.name);
+                        return;
+                      }
                       router.push(`${routes.dashboard.groups}/${subgroup.id}`);
                     }}
                     className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-900/40 sm:px-4"
@@ -185,44 +205,59 @@ export function GroupDetailBody({
             <DetailLinkedTable
                 rowNumberHeader={t("detail.colNo")}
                 columns={[
-                  { id: "item", header: t("detail.colItem"), widthClass: "w-[38%]" },
+                  { id: "item", header: t("detail.colItem"), widthClass: onAddLinkedItem ? "w-[34%]" : "w-[38%]" },
                   {
                     id: "components",
                     header: t("detail.colComponentCount"),
                     narrow: true,
                     align: "right",
-                    widthClass: "w-[14%]",
+                    widthClass: "w-[12%]",
                   },
                   {
                     id: "qty",
                     header: t("detail.colQuantity"),
                     narrow: true,
                     align: "right",
-                    widthClass: "w-[12%]",
+                    widthClass: "w-[10%]",
                   },
                   {
                     id: "cost",
                     header: t("detail.colCost"),
                     narrow: true,
                     align: "right",
-                    widthClass: "w-[18%]",
+                    widthClass: "w-[16%]",
                   },
                   {
                     id: "sell",
                     header: t("detail.colSell"),
                     narrow: true,
                     align: "right",
-                    widthClass: "w-[18%]",
+                    widthClass: "w-[16%]",
                   },
+                  ...(onAddLinkedItem
+                    ? [
+                        {
+                          id: "actions",
+                          header: "",
+                          narrow: true as const,
+                          align: "right" as const,
+                          widthClass: "w-[8%]",
+                        },
+                      ]
+                    : []),
                 ]}
               >
                 {linkedItems.map((entry, index) => {
                   const composite = compositeById.get(entry.item);
-                  const displayName = entry.item_name ?? composite?.name ?? "—";
+                  const itemName = entry.item_name ?? composite?.name ?? "—";
                   const componentCount =
                     entry.components?.length ?? composite?.components?.length ?? null;
                   const sellPrice =
                     entry.item_selling_price ?? entry.selling_price ?? composite?.selling_price;
+                  const sellNum =
+                    typeof sellPrice === "number"
+                      ? sellPrice
+                      : Number.parseFloat(String(sellPrice ?? "")) || 0;
                   return (
                     <DetailLinkedTableRow key={`${entry.id ?? index}-${entry.item}`} index={index}>
                       <DetailLinkedTableTd
@@ -235,7 +270,7 @@ export function GroupDetailBody({
                           href={`${routes.dashboard.compositeItems}/${entry.item}`}
                           className="block truncate text-blue-600 underline-offset-2 hover:underline"
                         >
-                          {formatLinkedItemLabel(displayName, entry.abbreviation)}
+                          {formatLinkedItemLabel(itemName, entry.abbreviation)}
                         </DetailEntityLink>
                       </DetailLinkedTableTd>
                       <DetailLinkedTableTd
@@ -278,6 +313,34 @@ export function GroupDetailBody({
                       >
                         {moneyDisplay(sellPrice)}
                       </DetailLinkedTableTd>
+                      {onAddLinkedItem ? (
+                        <DetailLinkedTableTd
+                          narrow
+                          className={detailLinkedTableCellClassName({
+                            align: "right",
+                            narrow: true,
+                          })}
+                        >
+                          <DataTableRowActionsMenu
+                            menuAriaLabel={addActionLabel ?? "Add"}
+                            items={[
+                              {
+                                id: "add",
+                                label: addActionLabel ?? "Add",
+                                onSelect: () =>
+                                  onAddLinkedItem({
+                                    itemId: entry.item,
+                                    name: itemName === "—" ? `#${entry.item}` : itemName,
+                                    unitPrice: sellNum,
+                                    isComposite: Boolean(composite?.is_composite),
+                                    groupId: detail.id,
+                                    groupName: detail.name?.trim() || `#${detail.id}`,
+                                  }),
+                              },
+                            ]}
+                          />
+                        </DetailLinkedTableTd>
+                      ) : null}
                     </DetailLinkedTableRow>
                   );
                 })}
@@ -316,6 +379,10 @@ export function GroupDetailBody({
         onSaved={(createdId, createdName) => {
           onSaved?.();
           pushGroupNavTrail({ id: createdId, name: createdName });
+          if (onOpenSubgroup) {
+            onOpenSubgroup(createdId, createdName);
+            return;
+          }
           router.push(`${routes.dashboard.groups}/${createdId}`);
         }}
       />

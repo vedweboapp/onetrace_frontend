@@ -35,6 +35,8 @@ type Props = {
   /** When true, title shows a skeleton bar instead of visible title text (use `title` for sr-only label). */
   titleLoading?: boolean;
   backHref?: string | null;
+  /** Prefer over backHref when staying in-host (e.g. quote-embedded catalogue). */
+  onBack?: () => void;
   backAriaLabel: string;
   actions?: ReactNode;
   subtitle?: ReactNode;
@@ -42,10 +44,17 @@ type Props = {
   className?: string;
 };
 
+const backControlClassName = cn(
+  "inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-slate-500 transition",
+  "hover:border-slate-200 hover:bg-slate-50 hover:text-slate-800",
+  "dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100",
+);
+
 export function DetailPageHeader({
   title,
   titleLoading = false,
   backHref,
+  onBack,
   backAriaLabel,
   actions,
   subtitle,
@@ -64,16 +73,12 @@ export function DetailPageHeader({
           )}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            {backHref ? (
-              <Link
-                href={backHref}
-                className={cn(
-                  "inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-slate-500 transition",
-                  "hover:border-slate-200 hover:bg-slate-50 hover:text-slate-800",
-                  "dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100",
-                )}
-                aria-label={backAriaLabel}
-              >
+            {onBack ? (
+              <button type="button" className={backControlClassName} aria-label={backAriaLabel} onClick={onBack}>
+                <ArrowLeft className="size-4" strokeWidth={2} aria-hidden />
+              </button>
+            ) : backHref ? (
+              <Link href={backHref} className={backControlClassName} aria-label={backAriaLabel}>
                 <ArrowLeft className="size-4" strokeWidth={2} aria-hidden />
               </Link>
             ) : null}
@@ -100,7 +105,7 @@ export function DetailPageHeader({
       </div>,
     );
     return () => setSecondaryRow(null);
-  }, [title, titleLoading, backHref, backAriaLabel, actions, subtitle, extension, className, setSecondaryRow]);
+  }, [title, titleLoading, backHref, onBack, backAriaLabel, actions, subtitle, extension, className, setSecondaryRow]);
 
   return null;
 }
