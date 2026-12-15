@@ -238,7 +238,6 @@ export function GroupFormScreen({ mode, groupId }: Props) {
               : [{ id: nextRowId(), item: "", abbreviation: "" }];
           setRows(nextRows);
           setNameTouched(false);
-          setItemsTouched(false);
         }
       } catch {
         if (!cancelled) setScreenError(t("detailLoadError"));
