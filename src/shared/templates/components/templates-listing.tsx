@@ -237,6 +237,10 @@ function TemplateCard({
 
   const categoryColor =
     CATEGORY_COLORS[template.category ?? "custom"] ?? CATEGORY_COLORS.custom;
+  const dynamicFormName =
+    typeof template.dynamic_form === "object" && template.dynamic_form !== null
+      ? template.dynamic_form.name
+      : undefined;
 
   const textPreview = template.content
     .replace(/<[^>]+>/g, " ")
@@ -379,9 +383,18 @@ function TemplateCard({
 
       {/* Card footer */}
       <div className="flex flex-col gap-1.5 p-3">
-        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-tight line-clamp-1">
-          {template.name}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800 dark:text-slate-100 leading-tight">
+            {template.name}
+          </p>
+          <div className="flex shrink-0 items-center">
+            {(template.module_name || template.module) && (
+              <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${categoryColor} capitalize`}>
+                {template.module_name || template.module}
+              </span>
+            )}
+          </div>
+        </div>
 
         {template.description && (
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
@@ -389,13 +402,20 @@ function TemplateCard({
           </p>
         )}
 
-        <div className="flex items-center justify-between mt-1">
-          {(template.module_name || template.module) && (
-            <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${categoryColor} capitalize`}>
-              {template.module_name || template.module}
+        <div
+          className={`mt-1 flex min-w-0 items-center gap-2 ${
+            dynamicFormName ? "justify-between" : "justify-end"
+          }`}
+        >
+          {dynamicFormName && (
+            <span
+              className="min-w-0 truncate text-[10px] text-slate-500 dark:text-slate-400"
+              title={dynamicFormName}
+            >
+              {dynamicFormName}
             </span>
           )}
-          <div className="flex items-center gap-1 text-[10px] text-slate-400 ml-auto">
+          <div className="flex items-center gap-1 text-[10px] text-slate-400">
             <Clock size={10} />
             {formattedDate}
           </div>
@@ -598,7 +618,10 @@ export default function TemplatesListing() {
   }, [activeCategory, currentPage, pageSize, search]);
   const handleEdit = (t: Template) => {
     const mod = (t.module || t.module_name || t.category || (activeCategory !== "all" ? activeCategory : "")).trim();
-    const formId = t.dynamic_form ?? t.form_id;
+    const formId =
+      typeof t.dynamic_form === "object" && t.dynamic_form !== null
+        ? t.dynamic_form.id
+        : t.dynamic_form ?? t.form_id;
     const queryParams: string[] = [];
     if (mod) queryParams.push(`module=${encodeURIComponent(mod)}`);
     if (formId) queryParams.push(`dynamic_form=${encodeURIComponent(String(formId))}`);

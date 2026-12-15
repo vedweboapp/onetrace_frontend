@@ -26,13 +26,27 @@ function normalizeTemplate(raw: unknown): Template {
     (item.module_name as string) ||
     (item.category as string) ||
     "";
+  const formValue = item.dynamic_form ?? item.form;
+  const formObject =
+    formValue && typeof formValue === "object" && !Array.isArray(formValue)
+      ? formValue as Record<string, unknown>
+      : null;
+  const asFormId = (value: unknown): string | number | null =>
+    typeof value === "string" || typeof value === "number" ? value : null;
+  const dynamicFormId = asFormId(formObject?.id);
+  const dynamicForm =
+    dynamicFormId === null
+      ? null
+      : {
+          id: dynamicFormId,
+          ...(typeof formObject?.name === "string" ? { name: formObject.name } : {}),
+        };
   const form_id =
-    item.dynamic_form ??
-    item.form_id ??
-    (item as any).formId ??
-    (item as any).form ??
-    null;
-  const dynamic_form = item.dynamic_form ?? form_id;
+    dynamicFormId ??
+    asFormId(formValue) ??
+    asFormId(item.form_id) ??
+    asFormId(item.formId);
+  const dynamic_form = dynamicForm ?? form_id;
   return {
     ...item,
     name,

@@ -1538,29 +1538,6 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         border-color: #93c5fd;
         color: #1d4ed8;
       }
-      .template-doc-editor .ProseMirror .template-var-pill.has-with-label {
-        background-color: #ecfdf5;
-        border-color: #6ee7b7;
-        color: #047857;
-      }
-      .template-doc-editor .ProseMirror .template-var-pill.has-with-label:hover {
-        background-color: #d1fae5;
-        border-color: #34d399;
-      }
-      .template-doc-editor .ProseMirror .template-var-pill.has-with-label::before {
-        content: attr(data-label);
-        display: block;
-        margin-bottom: 2px;
-        color: #047857;
-        font-family: ui-sans-serif, system-ui, sans-serif;
-        font-size: 11px;
-        font-weight: 600;
-        line-height: 1.2;
-        white-space: nowrap;
-      }
-      .template-doc-editor .ProseMirror .template-var-pill.has-with-label::after {
-        display: block;
-      }
       .dark .template-doc-editor .ProseMirror .template-var-pill {
         background-color: #1e293b;
         color: #60a5fa;
@@ -2726,6 +2703,11 @@ export default function TemplateDocEditor({
     position: number;
   } | null>(null);
   const buttonDropRequestIdRef = useRef(0);
+  const [rulesDropRequest, setRulesDropRequest] = useState<{
+    id: number;
+    position: number;
+  } | null>(null);
+  const rulesDropRequestIdRef = useRef(0);
   /** True when the document already contains a global (copy-to-whole) header node. */
   const [hasGlobalHeader, setHasGlobalHeader] = useState(false);
   const [hasGlobalFooter, setHasGlobalFooter] = useState(false);
@@ -2845,6 +2827,19 @@ export default function TemplateDocEditor({
         },
       },
       handleDrop: (view, event) => {
+        const isRulesBlock = event.dataTransfer?.getData("application/x-rules-block");
+        if (isRulesBlock) {
+          event.preventDefault();
+          const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (coordinates) {
+            setRulesDropRequest({
+              id: ++rulesDropRequestIdRef.current,
+              position: coordinates.pos,
+            });
+          }
+          return true;
+        }
+
         const isTemplateButton = event.dataTransfer?.getData("application/x-template-button");
         if (isTemplateButton) {
           event.preventDefault();
@@ -3145,6 +3140,7 @@ export default function TemplateDocEditor({
             onOpenPinsListModal={handleOpenPinsModal}
             onOpenHeaderModal={handleOpenHeaderModal}
             buttonDropRequest={buttonDropRequest}
+            rulesDropRequest={rulesDropRequest}
             moduleName={moduleName}
             formId={formId}
             onVariablesLoaded={handleVariablesLoaded}

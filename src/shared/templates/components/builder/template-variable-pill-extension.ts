@@ -3,7 +3,6 @@
 import { Extension } from "@tiptap/react";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { formatFieldLabel } from "../../api/template-variables.api";
 
 const HTML_ELEMENTS = new Set([
   "a", "abbr", "address", "area", "article", "aside", "audio", "b", "base", "bdi", "bdo",
@@ -24,11 +23,6 @@ const expandedTags = new Set<string>();
 
 // Track set of variable keys (e.g. "form_template.email_address") that have with_label: true
 let withLabelTagKeys = new Set<string>();
-
-function getVariableLabel(key: string): string {
-  const apiName = key.split(".").pop() || key;
-  return formatFieldLabel(apiName);
-}
 
 export function setWithLabelVariableKeys(keys: Set<string>) {
   withLabelTagKeys = new Set(keys);
@@ -65,7 +59,6 @@ export const TemplateVariablePillExtension = Extension.create({
                     class: `template-var-pill ${hasWithLabel ? "has-with-label" : ""}`.trim(),
                     "data-tag": fullTag,
                     "data-display": `\${${varKey}}`,
-                    "data-label": getVariableLabel(varKey),
                     title: `\${${varKey}}`,
                   }),
                 );
@@ -87,7 +80,6 @@ export const TemplateVariablePillExtension = Extension.create({
                   Decoration.inline(from, to, {
                     class: `template-var-pill ${isExpanded ? "is-expanded" : ""} ${hasWithLabel ? "has-with-label" : ""}`.trim(),
                     "data-tag": fullTag,
-                    "data-label": getVariableLabel(tagContent),
                     title: isExpanded
                       ? `${fullTag} (Click to collapse)`
                       : `${fullTag} (Click to expand full name)`,

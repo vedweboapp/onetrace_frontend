@@ -63,6 +63,7 @@ interface TemplateVariablesSidebarProps {
   onOpenPinsListModal?: () => void;
   onOpenHeaderModal?: () => void;
   buttonDropRequest?: { id: number; position: number } | null;
+  rulesDropRequest?: { id: number; position: number } | null;
   /** Called whenever the variable list for the active module is loaded/reloaded */
   onVariablesLoaded?: (variables: VariableItem[]) => void;
   /** Called whenever form_template section "With Label" checkboxes change */
@@ -78,6 +79,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   onOpenPinsListModal,
   onOpenHeaderModal,
   buttonDropRequest,
+  rulesDropRequest,
   onVariablesLoaded,
   onSectionWithLabelChange,
 }: TemplateVariablesSidebarProps) {
@@ -109,6 +111,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   const [pinsModalOpen, setPinsModalOpen] = useState(false);
   const [subformModalOpen, setSubformModalOpen] = useState(false);
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [rulesInsertPosition, setRulesInsertPosition] = useState<number | null>(null);
   const [textGroupOpen, setTextGroupOpen] = useState(false);
   const [buttonModalOpen, setButtonModalOpen] = useState(false);
   const [buttonLabel, setButtonLabel] = useState("Click Here");
@@ -116,6 +119,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
   const buttonInsertPositionRef = React.useRef<number | null>(null);
   const lastButtonDropRequestIdRef = React.useRef(buttonDropRequest?.id ?? 0);
+  const lastRulesDropRequestIdRef = React.useRef(rulesDropRequest?.id ?? 0);
   const isValidButtonUrl = useMemo(() => {
     try {
       const url = new URL(buttonUrl.trim());
@@ -143,6 +147,16 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
     setButtonUrl("");
     setButtonModalOpen(true);
   }, [buttonDropRequest]);
+
+  useEffect(() => {
+    if (!rulesDropRequest || rulesDropRequest.id === lastRulesDropRequestIdRef.current) {
+      return;
+    }
+
+    lastRulesDropRequestIdRef.current = rulesDropRequest.id;
+    setRulesInsertPosition(rulesDropRequest.position);
+    setRulesModalOpen(true);
+  }, [rulesDropRequest]);
 
   useEffect(() => {
     setWithLabelVariableKeys(insertedWithLabelKeys);
@@ -290,17 +304,28 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
     return groupedSections.reduce((acc, sec) => acc + sec.items.length, 0);
   }, [groupedSections]);
 
-  const insertVariable = (tag: string, key?: string, withLabel?: boolean, fieldType = "text") => {
+  const insertVariable = (
+    tag: string,
+    key?: string,
+    withLabel?: boolean,
+    fieldType = "text",
+    label?: string,
+  ) => {
     if (!editor) return;
     const varKey = key || tag.replace(/^<|>$/g, "");
     const formatted = `\${key:"${varKey}",type:"${fieldType}"${withLabel ? ",with_label:true" : ""}}`;
     editor
       .chain()
       .focus()
-      .insertContent({
-        type: "text",
-        text: `${formatted} `,
-      })
+      .insertContent([
+        ...(withLabel && label
+          ? [
+              { type: "text", text: label, marks: [{ type: "bold" }] },
+              { type: "hardBreak" },
+            ]
+          : []),
+        { type: "text", text: `${formatted} ` },
+      ])
       .run();
 
     if (withLabel && key) {
@@ -655,7 +680,6 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                                     <div className="ml-3 space-y-0.5 border-l-2 border-blue-200 dark:border-blue-800 pl-2">
                                       {item.children.map((child) => {
                                         const childInserted = lastInsertedTag === child.tag;
-                                        const hasWithLabel = insertedWithLabelKeys.has(child.key.toLowerCase());
                                         return (
                                           <button
                                             key={child.key}
@@ -665,6 +689,8 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                                                 child.tag,
                                                 child.key,
                                                 section.key === "form_template" && Boolean(sectionWithLabel[item.key]),
+                                                "text",
+                                                child.label,
                                               )
                                             }
                                             title={`Click to insert \${${child.key}}`}
@@ -849,19 +875,30 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
               {/* Rules Component (project_forms only) */}
               {(moduleName === "project_forms" || moduleName === "project_form") && (
                 <div
-                  onClick={() => setRulesModalOpen(true)}
-                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-pointer select-none"
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData("application/x-rules-block", "true");
+                    event.dataTransfer.effectAllowed = "copy";
+                  }}
+                  onClick={() => {
+                    setRulesInsertPosition(null);
+                    setRulesModalOpen(true);
+                  }}
+                  className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="size-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
                       <SlidersHorizontal className="size-4" />
                     </div>
                     <div className="min-w-0 text-left">
-                      <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
-                        Rules
+                      <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 flex items-center gap-1.5">
+                        <span>Rules</span>
+                        <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                          Drag
+                        </span>
                       </div>
                       <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
-                        Select a rule to insert
+                        Drag into document or click to select
                       </div>
                     </div>
                   </div>
@@ -1207,6 +1244,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
         onClose={() => setRulesModalOpen(false)}
         editor={editor}
         formId={formId}
+        insertPosition={rulesInsertPosition}
       />
 
       {/* ── Button URL Modal ── */}
