@@ -5,7 +5,7 @@ import { Copy, Trash2 } from "lucide-react";
 import type { QuotationDraftLine } from "@/features/quotations/types/quotation-draft.types";
 import { aggregateDraftCompositeLines } from "@/features/quotations/utils/quotation-draft-composite-aggregate.util";
 import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
-import { DataTableRowActionsMenu } from "@/shared/ui";
+import { DataTableRowActionsMenu, NumericInput } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 
 function formatCompositeQty(qty: number): string {
@@ -14,14 +14,63 @@ function formatCompositeQty(qty: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
 }
 
+function EditableQtyCell({
+  value,
+  disabled,
+  ariaLabel,
+  onCommit,
+}: {
+  value: number;
+  disabled?: boolean;
+  ariaLabel: string;
+  onCommit: (quantity: number) => void;
+}) {
+  const [draft, setDraft] = React.useState(formatCompositeQty(value));
+
+  React.useEffect(() => {
+    setDraft(formatCompositeQty(value));
+  }, [value]);
+
+  function commit() {
+    const parsed = Number.parseFloat(draft);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setDraft(formatCompositeQty(value));
+      return;
+    }
+    const next = Math.round(parsed * 100) / 100;
+    setDraft(formatCompositeQty(next));
+    if (next !== value) onCommit(next);
+  }
+
+  return (
+    <NumericInput
+      integer
+      value={draft}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      className="w-full text-center"
+      size="sm"
+      onChange={setDraft}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
 export type CompositeLineLabels = {
   duplicateLine: string;
   removeLine: string;
   rowActions: string;
   unitPrice: string;
   lineTotal: string;
+  quantity?: string;
 };
 
+const QTY_COL = "w-[5.5rem] shrink-0 sm:w-24";
 const PRICE_COL = "w-[6.5rem] shrink-0 text-right tabular-nums sm:w-28";
 const MENU_COL = "w-8 shrink-0";
 
@@ -34,6 +83,7 @@ type Props = {
   labels: CompositeLineLabels;
   onDuplicateLine: (firstLineIndex: number) => void;
   onRemoveLines: (lineIndices: number[]) => void;
+  onQuantityChange?: (lineIndices: number[], quantity: number) => void;
   onCompositeClick?: (args: {
     compositeItemId: number;
     repeatCount: number;
@@ -52,34 +102,56 @@ export function QuotationDraftCompositeLines({
   labels,
   onDuplicateLine,
   onRemoveLines,
+  onQuantityChange,
   onCompositeClick,
   readOnly = false,
 }: Props) {
   const aggregated = React.useMemo(() => aggregateDraftCompositeLines(pins), [pins]);
   const showMenu = !readOnly;
+  const qtyEditable = !readOnly && typeof onQuantityChange === "function";
 
   if (pins.length === 0) {
     if (hideWhenEmpty) return null;
     return (
-      <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/60 px-3 py-3 dark:border-slate-600 dark:bg-slate-950/40">
-        {emptyHint ? <p className="text-xs text-slate-500 dark:text-slate-400">{emptyHint}</p> : null}
+      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-6 text-center dark:border-slate-600 dark:bg-slate-950/40">
+        {emptyHint ? <p className="text-sm text-slate-500 dark:text-slate-400">{emptyHint}</p> : null}
       </div>
     );
   }
 
   return (
-    <div className="overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-50/70 dark:border-slate-600 dark:bg-slate-950/45">
-      <div className="flex items-center gap-3 border-b border-slate-200/80 px-3 py-2 dark:border-slate-700/80">
-        <div className="min-w-0 flex-1 text-xs font-medium text-slate-500 dark:text-slate-400" />
-        <div className={cn(PRICE_COL, "text-[11px] font-medium text-slate-500 dark:text-slate-400")}>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-950/40">
+      <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50/90 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900/60">
+        <div className="min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          {labels.quantity ? "" : null}
+        </div>
+        <div
+          className={cn(
+            QTY_COL,
+            "text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400",
+          )}
+        >
+          {labels.quantity ?? "Qty"}
+        </div>
+        <div
+          className={cn(
+            PRICE_COL,
+            "text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400",
+          )}
+        >
           {labels.unitPrice}
         </div>
-        <div className={cn(PRICE_COL, "text-[11px] font-medium text-slate-500 dark:text-slate-400")}>
+        <div
+          className={cn(
+            PRICE_COL,
+            "text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400",
+          )}
+        >
           {labels.lineTotal}
         </div>
         {showMenu ? <div className={MENU_COL} aria-hidden /> : null}
       </div>
-      <ul className="divide-y divide-slate-200/80 dark:divide-slate-700/80">
+      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {aggregated.map((row) => {
           const firstIndex = row.lineIndices[0] ?? 0;
           const menuItems = showMenu
@@ -103,10 +175,10 @@ export function QuotationDraftCompositeLines({
           return (
             <li
               key={row.key}
-              className="flex items-center gap-3 bg-white px-3 py-2.5 dark:bg-slate-900/80 sm:py-2"
+              className="flex items-center gap-3 bg-white px-3 py-2.5 dark:bg-slate-950/30 sm:py-2.5"
             >
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-100">
+                <p className="text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-100">
                   {row.compositeItemId ? (
                     <button
                       type="button"
@@ -125,15 +197,21 @@ export function QuotationDraftCompositeLines({
                   ) : (
                     <span>{row.displayName}</span>
                   )}
-                  {row.totalQty > 1 ? (
-                    <span
-                      className="inline-flex shrink-0 items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                      title={formatCompositeQty(row.totalQty)}
-                    >
-                      ×{formatCompositeQty(row.totalQty)}
-                    </span>
-                  ) : null}
                 </p>
+              </div>
+              <div className={cn(QTY_COL, "flex justify-center")}>
+                {qtyEditable ? (
+                  <EditableQtyCell
+                    value={row.totalQty}
+                    disabled={saving}
+                    ariaLabel={labels.quantity ?? "Qty"}
+                    onCommit={(quantity) => onQuantityChange?.(row.lineIndices, quantity)}
+                  />
+                ) : (
+                  <span className="text-sm tabular-nums text-slate-600 dark:text-slate-300">
+                    {formatCompositeQty(row.totalQty)}
+                  </span>
+                )}
               </div>
               <div
                 className={cn(PRICE_COL, "text-xs text-slate-500 dark:text-slate-400")}
@@ -173,12 +251,14 @@ export function QuotationDraftPriceTotalBar({
   locale,
   className,
   showMenuSpacer = true,
+  showQtySpacer = false,
 }: {
   label: string;
   amount: number;
   locale: string;
   className?: string;
   showMenuSpacer?: boolean;
+  showQtySpacer?: boolean;
 }) {
   return (
     <div
@@ -190,6 +270,12 @@ export function QuotationDraftPriceTotalBar({
       <div className="min-w-0 flex-1 text-right text-sm font-semibold text-slate-900 dark:text-slate-100">
         {label}
       </div>
+      {showQtySpacer ? (
+        <>
+          <div className={QTY_COL} aria-hidden />
+          <div className={PRICE_COL} aria-hidden />
+        </>
+      ) : null}
       <div className={cn(PRICE_COL, "text-base font-semibold text-slate-900 dark:text-slate-50")}>
         {formatMoneyDisplay(amount, locale)}
       </div>

@@ -1,9 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { fetchGroup, fetchGroupsPage } from "@/features/groups/api/group.api";
+import { GroupAddItemsModal } from "@/features/groups/components/group-add-items-modal";
+import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
+import { GroupFormModal } from "@/features/groups/components/group-form-modal";
 import type { Group, GroupItemRef, GroupSubgroup } from "@/features/groups/types/group.types";
 import { fetchItemsPage } from "@/features/items/api/item.api";
 import type { Item } from "@/features/items/types/item.types";
@@ -11,6 +14,8 @@ import {
   catalogSellingPriceNumber,
   parseItemSellingPrice,
 } from "@/features/items/utils/item-selling-price.util";
+import { QuotationAddQuantityModal } from "@/features/quotations/components/quotation-add-quantity-modal";
+import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
 import {
   EntityDataTable,
   entityCol,
@@ -18,12 +23,11 @@ import {
 } from "@/shared/components/entity";
 import { settingsDetailUserLabel } from "@/shared/components/settings/settings-detail-view";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
-import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
-import { DataTableRowActionsMenu, ListPageSearchField } from "@/shared/ui";
+import { AddButton, AppButton, ListPageSearchField } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 
 const TABLE_FRAME =
-  "flex h-[min(28rem,55vh)] min-h-[12rem] flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700";
+  "flex h-[min(28rem,52vh)] min-h-[12rem] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-950/40";
 
 export type CatalogueAddPayload = {
   itemId: number;
@@ -54,6 +58,15 @@ type LinkedRow = {
   ref: GroupItemRef;
 };
 
+type PendingAdd = {
+  itemId: number;
+  name: string;
+  unitPrice: number;
+  isComposite: boolean;
+  groupId: number | null;
+  groupName: string | null;
+};
+
 function itemLabel(ref: GroupItemRef, catalog?: Item): string {
   return (
     (typeof ref.item_name === "string" && ref.item_name.trim()) ||
@@ -71,7 +84,6 @@ function itemUnitPrice(ref: GroupItemRef, catalog?: Item): number {
 export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Props) {
   const t = useTranslations("Dashboard.quotations.draft");
   const tGroups = useTranslations("Dashboard.groups");
-  const tList = useTranslations("Dashboard.list");
   const locale = useLocale();
   const loc = locale === "es" ? "es" : "en";
   const dateFmt = useDashboardDateFormat();
@@ -82,8 +94,11 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
   const [loading, setLoading] = React.useState(true);
   const [loadingDetail, setLoadingDetail] = React.useState(false);
   const [search, setSearch] = React.useState("");
+  const [createGroupOpen, setCreateGroupOpen] = React.useState(false);
+  const [addSubgroupOpen, setAddSubgroupOpen] = React.useState(false);
+  const [addItemsOpen, setAddItemsOpen] = React.useState(false);
+  const [pendingAdd, setPendingAdd] = React.useState<PendingAdd | null>(null);
 
-  // Same list API as Materials → Catalogue (full rows, not dropdown).
   const loadRoots = React.useCallback(async (q?: string) => {
     setLoading(true);
     try {
@@ -140,7 +155,6 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
       setPath((prev) => [...prev.slice(0, replaceFrom), node]);
       setSearch("");
 
-      // Enrich linked item prices/names from full items list when group payload is sparse.
       const linked = detail.items ?? [];
       if (linked.length > 0) {
         try {
@@ -169,6 +183,11 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
   function truncateTo(index: number) {
     setPath((prev) => prev.slice(0, index + 1));
     setSearch("");
+  }
+
+  async function refreshTip() {
+    if (!tip) return;
+    await openGroup(tip.id, tip.name, path.length - 1);
   }
 
   const rootColumns = (() => {
@@ -223,44 +242,44 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
       c.tabular("sell", tGroups("detail.colSell"), (r) => formatMoneyDisplay(r.sell, loc), {
         cellClassName: "text-slate-600 dark:text-slate-400",
       }),
-      c.actions("actions", tList("openRowActions"), (r) => (
-        <DataTableRowActionsMenu
-          menuAriaLabel={tList("openRowActions")}
-          items={[
-            {
-              id: "add",
-              label: t("partsLabourAddItem"),
-              icon: Plus,
-              onSelect: () => {
-                if (readOnly) return;
-                const catalog = catalogById.get(r.ref.item);
-                onAdd({
-                  itemId: r.ref.item,
-                  name: r.name,
-                  unitPrice: r.sell,
-                  quantity: 1,
-                  isComposite: Boolean(catalog?.is_composite ?? r.isComposite),
-                  groupId: tipId,
-                  groupName: tipName,
-                });
-              },
-            },
-          ]}
-        />
-      )),
+      ...(readOnly
+        ? []
+        : [
+            c.actions("actions", t("partsLabourAddItem"), (r) => (
+              <AppButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const catalog = catalogById.get(r.ref.item);
+                  setPendingAdd({
+                    itemId: r.ref.item,
+                    name: r.name,
+                    unitPrice: r.sell,
+                    isComposite: Boolean(catalog?.is_composite ?? r.isComposite),
+                    groupId: tipId,
+                    groupName: tipName,
+                  });
+                }}
+              >
+                {t("partsLabourAddItem")}
+              </AppButton>
+            )),
+          ]),
     ];
-  }, [t, tGroups, tList, loc, readOnly, tipId, tipName, catalogById, onAdd]);
+  }, [t, tGroups, loc, readOnly, tipId, tipName, catalogById]);
 
   return (
     <div className="space-y-3">
       <nav
         aria-label={t("groupPickerBreadcrumbAria")}
-        className="flex flex-wrap items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
+        className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400"
       >
         <button
           type="button"
           onClick={goRoot}
-          className="rounded px-1.5 py-0.5 font-medium transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          className="rounded px-1.5 py-0.5 font-medium transition hover:bg-white hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-100"
         >
           {tGroups("title")}
         </button>
@@ -277,7 +296,7 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
                   "max-w-[12rem] truncate rounded px-1.5 py-0.5 transition",
                   isLast
                     ? "font-semibold text-slate-800 dark:text-slate-100"
-                    : "font-medium hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-100",
+                    : "font-medium hover:bg-white hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-100",
                 )}
               >
                 {node.name}
@@ -287,17 +306,34 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
         })}
       </nav>
 
-      <ListPageSearchField
-        value={search}
-        onCommit={(next) => {
-          setSearch(next);
-          if (path.length === 0) void loadRoots(next);
-        }}
-        className="min-w-[12rem] sm:max-w-sm"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <ListPageSearchField
+          value={search}
+          onCommit={(next) => {
+            setSearch(next);
+            if (path.length === 0) void loadRoots(next);
+          }}
+          className="min-w-[12rem] flex-1 sm:max-w-sm"
+        />
+        {!readOnly && path.length === 0 ? (
+          <AddButton type="button" onClick={() => setCreateGroupOpen(true)}>
+            {t("partsLabourCreateCatalogue")}
+          </AddButton>
+        ) : null}
+        {!readOnly && tip ? (
+          <>
+            <AppButton type="button" variant="secondary" size="sm" onClick={() => setAddSubgroupOpen(true)}>
+              {tGroups("detail.addSubgroup")}
+            </AppButton>
+            <AppButton type="button" variant="secondary" size="sm" onClick={() => setAddItemsOpen(true)}>
+              {tGroups("detail.addItem")}
+            </AppButton>
+          </>
+        ) : null}
+      </div>
 
       {loading || loadingDetail ? (
-        <div className="space-y-2 p-2">
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950/40">
           <div className="h-9 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
           <div className="h-9 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
           <div className="h-9 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -305,9 +341,16 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
       ) : path.length === 0 ? (
         <div className={TABLE_FRAME}>
           {rootGroups.length === 0 ? (
-            <p className="p-4 text-sm text-slate-500 dark:text-slate-400">
-              {t("partsLabourCatalogueEmpty")}
-            </p>
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                {t("partsLabourCatalogueEmpty")}
+              </p>
+              {!readOnly ? (
+                <AppButton type="button" variant="secondary" size="sm" onClick={() => setCreateGroupOpen(true)}>
+                  {t("partsLabourCreateCatalogue")}
+                </AppButton>
+              ) : null}
+            </div>
           ) : (
             <EntityDataTable
               columns={rootColumns}
@@ -326,9 +369,16 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
             </h3>
             <div className={TABLE_FRAME}>
               {filteredSubgroups.length === 0 ? (
-                <p className="p-4 text-sm text-slate-500 dark:text-slate-400">
-                  {tGroups("detail.subgroupsEmptyTitle")}
-                </p>
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    {tGroups("detail.subgroupsEmptyTitle")}
+                  </p>
+                  {!readOnly ? (
+                    <AppButton type="button" variant="secondary" size="sm" onClick={() => setAddSubgroupOpen(true)}>
+                      {tGroups("detail.addSubgroup")}
+                    </AppButton>
+                  ) : null}
+                </div>
               ) : (
                 <EntityDataTable
                   columns={subgroupColumns}
@@ -347,7 +397,14 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
             </h3>
             <div className={TABLE_FRAME}>
               {linkedRows.length === 0 ? (
-                <p className="p-4 text-sm text-slate-500 dark:text-slate-400">{t("noItems")}</p>
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("noItems")}</p>
+                  {!readOnly ? (
+                    <AppButton type="button" variant="secondary" size="sm" onClick={() => setAddItemsOpen(true)}>
+                      {tGroups("detail.addItem")}
+                    </AppButton>
+                  ) : null}
+                </div>
               ) : (
                 <EntityDataTable columns={itemColumns} rows={linkedRows} fillHeight hideTextModeToggle />
               )}
@@ -355,6 +412,56 @@ export function QuotationSectionCatalogueBrowser({ readOnly = false, onAdd }: Pr
           </section>
         </div>
       )}
+
+      <GroupFormModal
+        open={createGroupOpen}
+        onClose={() => setCreateGroupOpen(false)}
+        mode="create"
+        group={null}
+        navigateAfterSave={false}
+        onSaved={() => void loadRoots(search)}
+      />
+
+      {tip ? (
+        <>
+          <GroupAddSubgroupModal
+            open={addSubgroupOpen}
+            parentId={tip.id}
+            onClose={() => setAddSubgroupOpen(false)}
+            onSaved={(createdId, name) => {
+              void openGroup(createdId, name);
+            }}
+          />
+          <GroupAddItemsModal
+            open={addItemsOpen}
+            groupId={tip.id}
+            existingItems={itemRefs}
+            onClose={() => setAddItemsOpen(false)}
+            onSaved={() => {
+              void refreshTip();
+            }}
+          />
+        </>
+      ) : null}
+
+      <QuotationAddQuantityModal
+        open={pendingAdd != null}
+        itemName={pendingAdd?.name ?? ""}
+        onClose={() => setPendingAdd(null)}
+        onConfirm={(quantity) => {
+          if (!pendingAdd) return;
+          onAdd({
+            itemId: pendingAdd.itemId,
+            name: pendingAdd.name,
+            unitPrice: pendingAdd.unitPrice,
+            quantity,
+            isComposite: pendingAdd.isComposite,
+            groupId: pendingAdd.groupId,
+            groupName: pendingAdd.groupName,
+          });
+          setPendingAdd(null);
+        }}
+      />
     </div>
   );
 }

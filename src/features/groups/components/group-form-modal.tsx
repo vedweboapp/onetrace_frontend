@@ -34,7 +34,6 @@ import {
   FieldGroup,
   FieldErrorText,
   FormFieldRow,
-  RequiredMark,
   fieldErrorTextClassName,
   surfaceInputClassName,
 } from "@/shared/ui";
@@ -45,6 +44,8 @@ type Props = {
   mode: "create" | "edit";
   group: Group | null;
   onSaved: () => void;
+  /** When false, stay on the current page after save (e.g. quote Parts & Labour). Default true. */
+  navigateAfterSave?: boolean;
 };
 
 type CompositeRow = { id: string; item: string; abbreviation: string };
@@ -82,7 +83,14 @@ function compositeActionsCellClassName(rowIndex: number) {
   );
 }
 
-export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
+export function GroupFormModal({
+  open,
+  onClose,
+  mode,
+  group,
+  onSaved,
+  navigateAfterSave = true,
+}: Props) {
   const t = useTranslations("Dashboard.groups.modal");
   const router = useRouter();
   const pathname = usePathname();
@@ -98,12 +106,9 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
   const [parentLoadError, setParentLoadError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [nameTouched, setNameTouched] = React.useState(false);
-  const [itemsTouched, setItemsTouched] = React.useState(false);
   const [rowErrors, setRowErrors] = React.useState<Record<string, GroupCompositeRowError>>({});
 
   const nameInvalid = nameTouched && name.trim().length === 0;
-  const hasAtLeastOneItem = rows.some((r) => r.item.trim().length > 0);
-  const itemsInvalid = itemsTouched && !hasAtLeastOneItem;
   const compositeSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
     () => compositeOptions.map((opt) => ({ value: String(opt.id), label: opt.name })),
     [compositeOptions],
@@ -184,7 +189,6 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
       setRows([{ id: nextRowId(), item: "", abbreviation: "" }]);
     }
     setNameTouched(false);
-    setItemsTouched(false);
     setRowErrors({});
   }, [open, mode, group]);
 
@@ -208,12 +212,7 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setNameTouched(true);
-    setItemsTouched(true);
     if (!name.trim()) return;
-    if (!hasAtLeastOneItem) {
-      setRowErrors({});
-      return;
-    }
 
     const { items: compositeItems, errors } = validateGroupCompositeRows(rows, {
       compositeItemRequired: t("compositeItemRequired"),
@@ -241,7 +240,9 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
       toastSuccess(mode === "edit" ? t("updatedToast") : t("createdToast"));
       onSaved();
       onClose();
-      router.push(buildEntityDetailHrefAfterSave(routes.dashboard.groups, saved.id, routes.dashboard.groups));
+      if (navigateAfterSave) {
+        router.push(buildEntityDetailHrefAfterSave(routes.dashboard.groups, saved.id, routes.dashboard.groups));
+      }
     } catch (error) {
       toastApiError(error);
     } finally {
@@ -324,7 +325,6 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
             <div className={COMPOSITE_ITEMS_GRID}>
               <span className={compositeHeaderCellClassName}>
                 {t("compositeItem")}
-                <RequiredMark alwaysVisible />
               </span>
               <span className={compositeHeaderCellClassName}>
                 {t("abbreviation")}
@@ -420,7 +420,6 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
               })}
             </div>
           </div>
-          {itemsInvalid ? <p className={fieldErrorTextClassName}>{t("atLeastOneCompositeItemError")}</p> : null}
         </div>
       </form>
     </AppModal>

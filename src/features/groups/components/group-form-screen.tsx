@@ -45,7 +45,6 @@ import {
   type CheckmarkSelectOption,
   FieldGroup,
   FormFieldRow,
-  RequiredMark,
   fieldErrorTextClassName,
   SurfaceShell,
   surfaceInputClassName,
@@ -108,7 +107,6 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   const [parentLoadError, setParentLoadError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [nameTouched, setNameTouched] = React.useState(false);
-  const [itemsTouched, setItemsTouched] = React.useState(false);
   const [rowErrors, setRowErrors] = React.useState<Record<string, GroupCompositeRowError>>({});
   const [loadingExisting, setLoadingExisting] = React.useState(isEdit);
   const [screenError, setScreenError] = React.useState<string | null>(null);
@@ -117,8 +115,6 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   const nameInvalid = (nameTouched && name.trim().length === 0) || Boolean(serverErrors.name);
   const nameError =
     nameTouched && name.trim().length === 0 ? tModal("nameError") : serverErrors.name;
-  const hasAtLeastOneItem = rows.some((r) => r.item.trim().length > 0);
-  const itemsInvalid = itemsTouched && !hasAtLeastOneItem;
   const compositeSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
     () => compositeOptions.map((opt) => ({ value: String(opt.id), label: opt.name })),
     [compositeOptions],
@@ -279,13 +275,8 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setNameTouched(true);
-    setItemsTouched(true);
     setServerErrors({});
     if (!name.trim()) return;
-    if (!hasAtLeastOneItem) {
-      setRowErrors({});
-      return;
-    }
 
     const { items: compositeItems, errors } = validateGroupCompositeRows(rows, {
       compositeItemRequired: tModal("compositeItemRequired"),
@@ -427,7 +418,6 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                 <div className={COMPOSITE_ITEMS_GRID}>
                   <span className={compositeHeaderCellClassName}>
                     {tModal("compositeItem")}
-                    <RequiredMark alwaysVisible />
                   </span>
                   <span className={compositeHeaderCellClassName}>
                     {tModal("abbreviation")}
@@ -522,7 +512,6 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                   })}
                 </div>
               </div>
-              {itemsInvalid ? <p className={fieldErrorTextClassName}>{tModal("atLeastOneCompositeItemError")}</p> : null}
             </div>
           </form>
         )}
