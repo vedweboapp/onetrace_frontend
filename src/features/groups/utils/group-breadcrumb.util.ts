@@ -61,14 +61,31 @@ export function pushGroupNavTrail(entry: GroupNavTrailEntry): void {
   writeTrail([...trail, nextEntry]);
 }
 
+function resolveParentTrailEntry(
+  parent: number | { id: number; name?: string | null } | null | undefined,
+): GroupNavTrailEntry | null {
+  if (typeof parent === "number" && Number.isFinite(parent) && parent > 0) {
+    return { id: parent, name: `#${parent}` };
+  }
+  if (parent && typeof parent === "object" && typeof parent.id === "number" && parent.id > 0) {
+    const name = typeof parent.name === "string" ? parent.name.trim() : "";
+    return { id: parent.id, name: name || `#${parent.id}` };
+  }
+  return null;
+}
+
 /**
  * Resolve breadcrumb trail for the group currently on screen.
  * - If this group is already in the visit trail, keep ancestors above it.
- * - If opened fresh (list / deep link / unknown), trail is only this group.
+ * - Else if its parent is already in the trail, append under that parent
+ *   (Catalogue / group1 / subgroup1).
+ * - Else if parent is known on the detail payload, seed [parent, current].
+ * - Else trail is only this group (top-level / unknown deep link).
  */
 export function syncGroupNavTrailForDetail(detail: {
   id: number;
   name: string;
+  parent?: number | { id: number; name?: string | null } | null;
 }): GroupNavTrailEntry[] {
   const current = { id: detail.id, name: detail.name.trim() || `#${detail.id}` };
   const trail = readTrailRaw();
@@ -78,8 +95,39 @@ export function syncGroupNavTrailForDetail(detail: {
     writeTrail(next);
     return next;
   }
+
+  const parentEntry = resolveParentTrailEntry(detail.parent);
+  if (parentEntry) {
+    const parentIdx = trail.findIndex((row) => row.id === parentEntry.id);
+    if (parentIdx >= 0) {
+      const parent = {
+        ...trail[parentIdx]!,
+        name:
+          parentEntry.name.startsWith("#") && trail[parentIdx]!.name
+            ? trail[parentIdx]!.name
+            : parentEntry.name,
+      };
+      const next = [...trail.slice(0, parentIdx), parent, current];
+      writeTrail(next);
+      return next;
+    }
+    const next = [parentEntry, current];
+    writeTrail(next);
+    return next;
+  }
+
   writeTrail([current]);
   return [current];
+}
+
+/** Replace a trail entry's display name (e.g. hydrate parent name after fetch). */
+export function renameGroupNavTrailEntry(id: number, name: string): GroupNavTrailEntry[] {
+  const nextName = name.trim() || `#${id}`;
+  const trail = readTrailRaw().map((row) =>
+    row.id === id ? { ...row, name: nextName } : row,
+  );
+  writeTrail(trail);
+  return trail;
 }
 
 export function buildGroupNavBreadcrumbSegments(
