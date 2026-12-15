@@ -355,9 +355,17 @@ export function CompositeItemsPanel({
   }, [t, tList, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay, rowMenuItems]);
 
   return (
-    <div className={listPageRootClassName()}>
+    <div className={listPageRootClassName({ embedded })}>
       {embedded ? null : <MaterialsCatalogueTabs />}
-      {!hideListChrome ? (
+      {embedded ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <ListPageSearchField
+            value={search}
+            onCommit={commitSearch}
+            className="min-w-0 flex-1 sm:max-w-sm"
+          />
+        </div>
+      ) : !hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}
           viewMode={listViewMode}
@@ -379,8 +387,6 @@ export function CompositeItemsPanel({
               <ListPageSearchField
                 value={search}
                 onCommit={commitSearch}
-
-
                 className="sm:max-w-sm"
               />
             </div>
@@ -397,7 +403,7 @@ export function CompositeItemsPanel({
         />
       ) : null}
 
-      <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome)}>
+      <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome, { embedded })}>
         {loadError ? (
           <DashboardLoadErrorState
             message={loadError}
@@ -464,6 +470,7 @@ export function CompositeItemsPanel({
           <EntityDataTable
             columns={tableColumns}
             rows={items}
+            fillHeight={!embedded}
             onRowClick={(row) => openCompositeDetail(row.id)}
             getRowClassName={(row) => highlightClassName(row.id)}
           />

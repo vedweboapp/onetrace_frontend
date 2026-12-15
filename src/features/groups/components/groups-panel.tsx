@@ -247,9 +247,17 @@ export function GroupsPanel({
   }, [t, dateFmt, massSel.tableColumn, resourcePath, listHref, onOpenDetail, openGroupDetail]);
 
   return (
-    <div className={listPageRootClassName()}>
+    <div className={listPageRootClassName({ embedded })}>
       {embedded ? null : <MaterialsCatalogueTabs />}
-      {!hideListChrome ? (
+      {embedded ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <ListPageSearchField
+            value={search}
+            onCommit={commitSearch}
+            className="min-w-0 flex-1 sm:max-w-sm"
+          />
+        </div>
+      ) : !hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}
           viewMode={listViewMode}
@@ -287,7 +295,7 @@ export function GroupsPanel({
         />
       ) : null}
 
-      <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome)}>
+      <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome, { embedded })}>
         {loadError ? (
           <DashboardLoadErrorState
             message={loadError}
@@ -295,7 +303,6 @@ export function GroupsPanel({
           />
         ) : listLoading ? (
           listViewMode === "list" ? (
-            
             <div className="p-4 sm:p-6">
               <ListPageCardGrid>
                 {Array.from({ length: 6 }, (_, i) => (
@@ -374,6 +381,7 @@ export function GroupsPanel({
           <EntityDataTable
             columns={tableColumns}
             rows={items}
+            fillHeight={!embedded}
             onRowClick={(row) => openGroupDetail(row.id, row.name)}
             getRowClassName={(row) => highlightClassName(row.id)}
           />

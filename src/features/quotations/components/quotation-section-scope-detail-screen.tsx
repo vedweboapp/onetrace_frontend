@@ -181,7 +181,7 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col pb-12">
+    <div className="w-full shrink-0 pb-12">
       <DetailPageHeader
         title={section.name?.trim() || t("newSectionPlaceholder")}
         backHref={backHref}
@@ -194,7 +194,7 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
         }
       />
 
-      <DetailPagePadding className="flex-1">
+      <DetailPagePadding>
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div>
