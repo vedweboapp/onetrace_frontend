@@ -431,7 +431,6 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                   </span>
                   <span className={compositeHeaderCellClassName}>
                     {tModal("abbreviation")}
-                    <RequiredMark alwaysVisible />
                   </span>
                   <span className={compositeHeaderCellClassName} aria-hidden />
                   {rows.map((row, idx) => {

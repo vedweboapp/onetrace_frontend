@@ -49,6 +49,9 @@ type Props = {
 
 type CompositeRow = { id: string; item: string; abbreviation: string };
 
+/** Above AppModal (`z-[9999999]`) so parent/item lists stay clickable. */
+const MODAL_DROPDOWN_Z_INDEX = 10_000_001;
+
 function nextRowId(): string {
   return `group-comp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
@@ -298,6 +301,7 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
               clearable
               clearAriaLabel={t("parentClearAria")}
               portaled
+              portalZIndex={MODAL_DROPDOWN_Z_INDEX}
               searchable
               className="w-full"
             />
@@ -324,7 +328,6 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
               </span>
               <span className={compositeHeaderCellClassName}>
                 {t("abbreviation")}
-                <RequiredMark alwaysVisible />
               </span>
               <span className={compositeHeaderCellClassName} aria-hidden />
               {rows.map((row, idx) => {
@@ -345,6 +348,7 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
                       disabled={submitting}
                       invalid={Boolean(errors?.item)}
                       portaled
+                      portalZIndex={MODAL_DROPDOWN_Z_INDEX}
                       searchable
                       className="w-full"
                       onAdd={

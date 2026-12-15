@@ -77,7 +77,10 @@ export function SnackbarHost() {
 
   return createPortal(
     <div
-      className="pointer-events-none fixed inset-x-0 top-0 z-[2147483647] flex flex-col items-stretch gap-2 p-4 sm:items-end sm:p-5"
+      className="pointer-events-none fixed inset-x-0 top-0 flex flex-col items-stretch gap-2 p-4 sm:items-end sm:p-5"
+      // Inline z-index: must sit above AppModal (`z-[9999999]`) and modal dropdowns.
+      // Arbitrary Tailwind max values are unreliable across builds/browsers.
+      style={{ zIndex: 100_000_000 }}
       aria-live="polite"
       aria-relevant="additions text"
     >

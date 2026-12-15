@@ -2030,7 +2030,6 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
               className={cn(formTab !== "pricing" && "hidden")}
             >
               <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-                <p className="mb-3 text-sm font-medium text-slate-800 dark:text-slate-100">{t("levels.sectionsTitle")}</p>
                 {isEdit && (!existingDetail?.quote_sections || existingDetail.quote_sections.length === 0) ? (
                   <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">{t("page.editQuoteScopeEmpty")}</p>
                 ) : null}
