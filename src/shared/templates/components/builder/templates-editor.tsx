@@ -11,6 +11,7 @@ import type { Template } from "../../types/template.types";
 import {
   buildTemplateSavePayload,
   buildTemplateSaveObject,
+  formatFieldLabel,
   hydrateTablesFromKeys,
 } from "../../api/template-variables.api";
 import TemplateDocEditor, { preserveSpacesInHtml } from "./editor";
@@ -73,9 +74,32 @@ function hydrateContentWithAttachments(
 ): string {
   if (!content) return content;
 
+  const withLabelContent = content.replace(
+    /\$\{key:"([^"]+)",type:"[^"]*",with_label:true\}/g,
+    (variable, key: string, offset: number, source: string) => {
+      const precedingContent = source.slice(0, offset);
+      if (/<strong\b[^>]*>[\s\S]*?<\/strong><br\s*\/?>\s*$/.test(precedingContent)) {
+        return variable;
+      }
+
+      const label = formatFieldLabel(key.split(".").pop() || key).replace(
+        /[&<>"']/g,
+        (character) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[character]!,
+      );
+      return `<strong>${label}</strong><br>${variable}`;
+    },
+  );
+
   // 1. Dynamic rendering system: Detect items table signature (e.g. <!-- items_table -->)
   // and fetch the configured columns from the keys array to render the table preview
-  let hydrated = preserveSpacesInHtml(hydrateTablesFromKeys(content, keys));
+  const hydrated = preserveSpacesInHtml(hydrateTablesFromKeys(withLabelContent, keys));
 
   if (!attachments?.length) return hydrated;
 
@@ -134,6 +158,11 @@ function findDeletedAttachmentIds(
   return deletedIds;
 }
 
+function getDynamicFormId(dynamicForm: Template["dynamic_form"]): string | number | null {
+  if (dynamicForm && typeof dynamicForm === "object") return dynamicForm.id;
+  return dynamicForm ?? null;
+}
+
 export default function TemplatesEditor({
   template,
   onSave,
@@ -151,7 +180,11 @@ export default function TemplatesEditor({
     searchParams?.get("id");
   const urlModule = searchParams?.get("module_name") || searchParams?.get("module");
   const effectiveFormId =
-    propFormId || urlFormId || template?.dynamic_form || template?.form_id || null;
+    propFormId ??
+    urlFormId ??
+    getDynamicFormId(template?.dynamic_form) ??
+    template?.form_id ??
+    null;
 
   const resolvedModuleName = (
     urlModule ||

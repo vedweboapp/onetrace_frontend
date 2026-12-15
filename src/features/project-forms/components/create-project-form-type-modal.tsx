@@ -8,6 +8,8 @@ import { fetchProjectTypesPage } from "@/features/project-types/api/project-type
 import type { ProjectType } from "@/features/project-types/types/project-type.types";
 import { AppButton, AppModal, CheckmarkSelect, type CheckmarkSelectOption } from "@/shared/ui";
 
+const MODAL_DROPDOWN_Z_INDEX = 10_000_000;
+
 export type CreateProjectFormTypeContinue = {
   projectTypeId: number;
   installationTypeId: number;
@@ -174,6 +176,7 @@ export function CreateProjectFormTypeModal({
           searchPlaceholder={t("modal.searchProjectTypes")}
           fallbackLabel={defaultProjectTypeLabel?.trim() || undefined}
           className="w-full"
+          portalZIndex={MODAL_DROPDOWN_Z_INDEX}
         />
         <CheckmarkSelect
           label={t("table.installationType")}
@@ -192,6 +195,7 @@ export function CreateProjectFormTypeModal({
           searchable
           searchPlaceholder={t("modal.searchInstallationTypes")}
           className="w-full"
+          portalZIndex={MODAL_DROPDOWN_Z_INDEX}
         />
         {!projectTypesLoading && !projectTypesError && projectTypeOptions.length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-slate-400">{t("modal.noProjectTypes")}</p>

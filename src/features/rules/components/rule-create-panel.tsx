@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Plus } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
+import { useSearchParams } from "next/navigation";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
 import {
   createFormRenderRuleGroup,

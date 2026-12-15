@@ -3,15 +3,21 @@
 import * as React from "react";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { DetailEntityLink, DetailSystemMetadataSection } from "@/shared/components/entity";
+import {
+  DetailEntityLink,
+  DetailSystemMetadataSection,
+  entityNameLinkClassName,
+} from "@/shared/components/entity";
 import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import { updateGroup } from "@/features/groups/api/group.api";
 import { GroupAddItemsModal } from "@/features/groups/components/group-add-items-modal";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
 import type { Group } from "@/features/groups/types/group.types";
+import { pushGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
 import { useRouter } from "@/i18n/navigation";
 import { routes } from "@/shared/config/routes";
+import { cn } from "@/core/utils/http.util";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
@@ -143,24 +149,24 @@ export function GroupDetailBody({
           {subgroups.length > 0 ? (
             <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
               {subgroups.map((subgroup) => (
-                <li
-                  key={subgroup.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-4"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
-                      {subgroup.name}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {t("detail.subgroupItemCount", { count: subgroup.items?.length ?? 0 })}
-                    </p>
-                  </div>
-                  <DetailEntityLink
-                    href={`${routes.dashboard.groups}/${subgroup.id}`}
-                    className="shrink-0 text-xs font-medium text-blue-600 hover:underline"
+                <li key={subgroup.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pushGroupNavTrail({ id: subgroup.id, name: subgroup.name });
+                      router.push(`${routes.dashboard.groups}/${subgroup.id}`);
+                    }}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-900/40 sm:px-4"
                   >
-                    {t("detail.openSubgroup")}
-                  </DetailEntityLink>
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate text-sm font-semibold",
+                        entityNameLinkClassName,
+                      )}
+                    >
+                      {subgroup.name}
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -312,8 +318,9 @@ export function GroupDetailBody({
         open={addSubgroupOpen}
         parentId={detail.id}
         onClose={() => setAddSubgroupOpen(false)}
-        onSaved={(createdId) => {
+        onSaved={(createdId, createdName) => {
           onSaved?.();
+          pushGroupNavTrail({ id: createdId, name: createdName });
           router.push(`${routes.dashboard.groups}/${createdId}`);
         }}
       />

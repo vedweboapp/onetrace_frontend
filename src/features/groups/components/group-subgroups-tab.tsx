@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { DetailEntityLink } from "@/shared/components/entity";
+import { DetailEntityLink, entityNameLinkClassName } from "@/shared/components/entity";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
 import type { Group, GroupItemRef, GroupSubgroup } from "@/features/groups/types/group.types";
 import { pushGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
@@ -199,41 +199,38 @@ export function GroupSubgroupsTab({
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
             {subgroups.map((subgroup: GroupSubgroup) => {
               const open = openId === subgroup.id;
-              const itemCount = subgroup.items?.length ?? 0;
               return (
                 <li key={subgroup.id}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 px-3 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-900/50 sm:px-4"
-                    onClick={() => setOpenId(open ? null : subgroup.id)}
-                    aria-expanded={open}
-                  >
-                    <ChevronRight
+                  <div className="flex w-full items-center gap-2 px-3 py-3 sm:px-4">
+                    <button
+                      type="button"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      onClick={() => setOpenId(open ? null : subgroup.id)}
+                      aria-expanded={open}
+                      aria-label={subgroup.name}
+                    >
+                      <ChevronRight
+                        className={cn(
+                          "size-4 transition-transform",
+                          open && "rotate-90",
+                        )}
+                        aria-hidden
+                      />
+                    </button>
+                    <button
+                      type="button"
                       className={cn(
-                        "size-4 shrink-0 text-slate-400 transition-transform",
-                        open && "rotate-90",
+                        "min-w-0 flex-1 truncate text-left text-sm font-semibold",
+                        entityNameLinkClassName,
                       )}
-                      aria-hidden
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
-                        {subgroup.name}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {t("detail.subgroupItemCount", { count: itemCount })}
-                      </p>
-                    </div>
-                    <DetailEntityLink
-                      href={`${routes.dashboard.groups}/${subgroup.id}`}
-                      className="shrink-0 text-xs font-medium text-blue-600 hover:underline"
-                      onClick={(event) => {
-                        event.stopPropagation();
+                      onClick={() => {
                         pushGroupNavTrail({ id: subgroup.id, name: subgroup.name });
+                        router.push(`${routes.dashboard.groups}/${subgroup.id}`);
                       }}
                     >
-                      {t("detail.openSubgroup")}
-                    </DetailEntityLink>
-                  </button>
+                      {subgroup.name}
+                    </button>
+                  </div>
                   {open ? (
                     <div className="border-t border-slate-100 px-3 py-3 dark:border-slate-800 sm:px-4">
                       <ItemsTable items={subgroup.items ?? []} t={t} moneyDisplay={moneyDisplay} />

@@ -9,9 +9,11 @@ import { GroupDetailBody } from "@/features/groups/components/group-detail-body"
 import type { Group } from "@/features/groups/types/group.types";
 import {
   buildGroupNavBreadcrumbSegments,
+  renameGroupNavTrailEntry,
   syncGroupNavTrailForDetail,
   type GroupNavTrailEntry,
 } from "@/features/groups/utils/group-breadcrumb.util";
+import { resolveParentGroupId } from "@/features/groups/utils/group-parent-payload.util";
 import { GroupAttachmentsTab } from "./group-attachments-tab";
 import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
 import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
@@ -47,6 +49,7 @@ export function GroupDetailScreen({ groupId }: Props) {
   const [pathSegments, setPathSegments] = React.useState<EntityPathSegment[]>([
     { label: tMaterials("tabs.groups"), href: routes.dashboard.groups },
   ]);
+  const [navDetail, setNavDetail] = React.useState<Group | null>(null);
 
   const catalogueLabel = tMaterials("tabs.groups");
 
@@ -61,9 +64,34 @@ export function GroupDetailScreen({ groupId }: Props) {
     (detail: Group | null) => {
       if (!detail) return;
       applyTrail(syncGroupNavTrailForDetail(detail));
+      setNavDetail(detail);
     },
     [applyTrail],
   );
+
+  // Deep link / refresh on a subgroup: hydrate parent name so crumbs stay
+  // Catalogue / group1 / subgroup1 instead of Catalogue / #id / subgroup1.
+  React.useEffect(() => {
+    if (!navDetail) return;
+    const parentIdRaw = resolveParentGroupId(navDetail.parent);
+    const parentId = Number(parentIdRaw);
+    if (!Number.isFinite(parentId) || parentId <= 0) return;
+    const trail = syncGroupNavTrailForDetail(navDetail);
+    const parentRow = trail.find((row) => row.id === parentId);
+    if (!parentRow || !parentRow.name.startsWith("#")) return;
+    let cancelled = false;
+    void fetchGroup(parentId)
+      .then((parent) => {
+        if (cancelled) return;
+        applyTrail(renameGroupNavTrailEntry(parent.id, parent.name));
+      })
+      .catch(() => {
+        /* keep placeholder name */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [navDetail, applyTrail]);
 
   async function confirmDelete() {
     if (!detailForDelete) return;

@@ -210,7 +210,7 @@ export const ImageLayoutExtension = Node.create({
       mergeAttributes(HTMLAttributes, {
         "data-image-layout-block": "true",
         class: "image-layout-block",
-        style: "width:100%;margin:14px 0;box-sizing:border-box;page-break-inside:avoid;",
+        style: "width:100%;max-width:min(100%,calc(var(--rm-page-width,794px) - var(--rm-margin-left,64px) - var(--rm-margin-right,64px)));margin:14px 0;box-sizing:border-box;page-break-inside:avoid;",
       }),
       [
         "div",
