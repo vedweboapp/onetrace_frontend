@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronDown, Copy, Pencil, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, Check, ChevronDown, Copy, Pencil, Trash2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -713,6 +713,18 @@ export function QuotationDraftComposer({
 
   function deleteSection(si: number) {
     patchDraft((d) => ({ sections: d.sections.filter((_, i) => i !== si) }));
+  }
+
+  /** Move a service section between Primary and Optional scope buckets. */
+  function moveSectionKind(si: number, nextKind: "primary" | "optional") {
+    patchDraft((d) => {
+      const section = d.sections[si];
+      if (!section) return d;
+      return {
+        sections: d.sections.map((s, i) => (i === si ? { ...s, kind: nextKind } : s)),
+      };
+    });
+    setScopeKindTab(nextKind);
   }
 
   function duplicatePlotAt(si: number, pi: number, count: number) {
@@ -1450,6 +1462,19 @@ export function QuotationDraftComposer({
                           <DataTableRowActionsMenu
                             menuAriaLabel={t("rowActions")}
                             items={[
+                              {
+                                id: "move-sec-kind",
+                                label:
+                                  scopeKindTab === "optional"
+                                    ? t("moveToPrimary")
+                                    : t("moveToOptional"),
+                                icon: ArrowRightLeft,
+                                onSelect: () =>
+                                  moveSectionKind(
+                                    si,
+                                    scopeKindTab === "optional" ? "primary" : "optional",
+                                  ),
+                              },
                               {
                                 id: "dup-sec",
                                 label: t("duplicateSection"),

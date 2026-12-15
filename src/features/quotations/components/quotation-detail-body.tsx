@@ -616,7 +616,7 @@ export function QuotationDetailBody({
   if (panel === "pricing") {
     return (
       <DetailPagePadding>
-        <DetailPanelCard title={t("levels.sectionsTitle")}>
+        <DetailPanelCard>
           {scopeDraft ? (
             <QuotationDraftComposer
               draft={scopeDraft}

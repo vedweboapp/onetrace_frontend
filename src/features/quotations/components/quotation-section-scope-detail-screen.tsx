@@ -1,17 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import type { QuotationDraft, QuotationDraftSection } from "@/features/quotations/types/quotation-draft.types";
-import { QuotationDraftSectionServices } from "@/features/quotations/components/quotation-draft-section-services";
-import {
-  QuotationDraftSectionMaterials,
-  type MaterialsPickerTrail,
-} from "@/features/quotations/components/quotation-draft-section-materials";
-import { QuotationDraftPriceTotalBar } from "@/features/quotations/components/quotation-draft-composite-lines";
-import { draftSectionTotal } from "@/features/quotations/utils/quotation-draft-compute.util";
+import { QuotationSectionPartsLabourPanel } from "@/features/quotations/components/quotation-section-parts-labour-panel";
 import { normalizeQuotationScopeBackHref } from "@/features/quotations/utils/quotation-block-scope.util";
 import {
   readQuotationSectionScopeSession,
@@ -21,7 +15,7 @@ import { EntityDetailLoadingSkeleton } from "@/shared/components/entity";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
 import { DetailPagePadding, DetailPanelCard } from "@/shared/components/layout/detail-metric-card";
 import { mergeUrlQueryParam } from "@/shared/utils/detail-from-list.util";
-import { AppButton, AppTabs, SurfaceShell, surfaceTextareaClassName } from "@/shared/ui";
+import { AppButton, SurfaceShell, surfaceTextareaClassName } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 
 type Props = {
@@ -29,13 +23,9 @@ type Props = {
 };
 
 type LeaveIntent = "idle" | "done" | "quickcreate";
-type ScopeInnerTab = "labour" | "materials";
 
 export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
   const t = useTranslations("Dashboard.quotations.draft");
-  const tFormTabs = useTranslations("Dashboard.quotations.formTabs");
-  const locale = useLocale();
-  const loc = locale === "es" ? "es" : "en";
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -53,8 +43,6 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
   const [draft, setDraft] = React.useState<QuotationDraft | null>(null);
   const [sectionId, setSectionId] = React.useState("");
   const [readOnly, setReadOnly] = React.useState(false);
-  const [innerTab, setInnerTab] = React.useState<ScopeInnerTab>("labour");
-  const [materialsTrail, setMaterialsTrail] = React.useState<MaterialsPickerTrail>(null);
 
   const draftRef = React.useRef(draft);
   draftRef.current = draft;
@@ -192,8 +180,6 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
     );
   }
 
-  const sectionTotal = draftSectionTotal(section);
-
   return (
     <div className="flex min-h-0 flex-1 flex-col pb-12">
       <DetailPageHeader
@@ -238,93 +224,16 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
           </div>
 
           <DetailPanelCard title={t("sectionLabourMaterials")}>
-            {innerTab === "materials" && materialsTrail ? (
-              <nav
-                aria-label={t("groupPickerBreadcrumbAria")}
-                className="mb-3 flex flex-wrap items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
-              >
-                <button
-                  type="button"
-                  onClick={materialsTrail.onGoRoot}
-                  className="truncate transition hover:text-slate-800 hover:underline dark:hover:text-slate-100"
-                >
-                  {tFormTabs("pricing")}
-                </button>
-                <span className="text-slate-400" aria-hidden>
-                  /
-                </span>
-                {materialsTrail.onGoGroup ? (
-                  <button
-                    type="button"
-                    onClick={materialsTrail.onGoGroup}
-                    className="truncate transition hover:text-slate-800 hover:underline dark:hover:text-slate-100"
-                  >
-                    {materialsTrail.groupName}
-                  </button>
-                ) : (
-                  <span
-                    className="truncate font-medium text-slate-700 dark:text-slate-200"
-                    aria-current="page"
-                  >
-                    {materialsTrail.groupName}
-                  </span>
-                )}
-                {materialsTrail.subgroupName ? (
-                  <>
-                    <span className="text-slate-400" aria-hidden>
-                      /
-                    </span>
-                    <span
-                      className="truncate font-medium text-slate-700 dark:text-slate-200"
-                      aria-current="page"
-                    >
-                      {materialsTrail.subgroupName}
-                    </span>
-                  </>
-                ) : null}
-              </nav>
-            ) : null}
-            <AppTabs
-              tabs={[
-                { id: "labour", label: t("sectionLabourTab") },
-                { id: "materials", label: t("sectionMaterialsTab") },
-              ]}
-              value={innerTab}
-              onValueChange={(id) => {
-                const next = id === "materials" ? "materials" : "labour";
-                setInnerTab(next);
-                if (next !== "materials") setMaterialsTrail(null);
-              }}
-              ariaLabel={t("sectionInnerTabsAria")}
-              panelIdPrefix="quotation-section-scope"
+            <QuotationSectionPartsLabourPanel
+              pins={section.section_pins ?? []}
+              services={section.services ?? []}
+              readOnly={readOnly}
+              onPinsChange={(section_pins) => patchSection({ section_pins })}
+              onServicesChange={(services) => patchSection({ services })}
+              getFormDraft={readOnly ? undefined : getFormDraft}
+              restoreFormDraft={readOnly ? undefined : restoreFormDraft}
+              sectionForTotal={section}
             />
-            <div className="mt-4 space-y-3">
-              {innerTab === "labour" ? (
-                <QuotationDraftSectionServices
-                  services={section.services ?? []}
-                  readOnly={readOnly}
-                  showAddForm
-                  onChange={(services) => patchSection({ services })}
-                  getFormDraft={readOnly ? undefined : getFormDraft}
-                  restoreFormDraft={readOnly ? undefined : restoreFormDraft}
-                />
-              ) : (
-                <QuotationDraftSectionMaterials
-                  pins={section.section_pins ?? []}
-                  readOnly={readOnly}
-                  showAddForm
-                  onChange={(section_pins) => patchSection({ section_pins })}
-                  onTrailChange={setMaterialsTrail}
-                />
-              )}
-              <QuotationDraftPriceTotalBar
-                label={t("sectionTotal")}
-                amount={sectionTotal}
-                locale={loc}
-                showMenuSpacer={innerTab === "materials" && !readOnly}
-                className="border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
-              />
-            </div>
           </DetailPanelCard>
         </div>
       </DetailPagePadding>

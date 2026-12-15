@@ -57,8 +57,9 @@ export function validateGroupCompositeRows(
 
     const rowError: GroupCompositeRowError = {};
     if (id == null) rowError.item = messages.compositeItemRequired;
-    if (abbreviation.length === 0) {
-      rowError.abbreviation = messages.abbreviationRequired;
+    // Abbreviation is optional; only enforce max length when provided.
+    if (abbreviation.length > GROUP_ABBREVIATION_MAX_LENGTH) {
+      rowError.abbreviation = messages.abbreviationMaxLength;
     }
 
     if (id != null) {

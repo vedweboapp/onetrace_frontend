@@ -719,7 +719,6 @@ export function QuotationFormModal({ open, onClose, onSaved }: Props) {
           className={cn(formTab !== "pricing" && "hidden")}
         >
           <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-            <p className="mb-3 text-sm font-medium text-slate-800 dark:text-slate-100">{t("levels.sectionsTitle")}</p>
             <QuotationDraftComposer
               draft={quoteDraft}
               onDraftChange={setQuoteDraft}

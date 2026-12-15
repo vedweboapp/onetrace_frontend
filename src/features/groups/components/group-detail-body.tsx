@@ -176,15 +176,13 @@ export function GroupDetailBody({
               iconName="groups"
               title={t("detail.subgroupsEmptyTitle")}
               description={t("detail.subgroupsEmptyDescription")}
-              action={addSubgroupButton}
             />
           )}
         </DetailPanelCard>
 
         <DetailPanelCard title={t("detail.sectionItems")} headerRight={addItemButton}>
           {linkedItems.length > 0 ? (
-            <>
-              <DetailLinkedTable
+            <DetailLinkedTable
                 rowNumberHeader={t("detail.colNo")}
                 columns={[
                   { id: "item", header: t("detail.colItem"), widthClass: "w-[38%]" },
@@ -284,15 +282,12 @@ export function GroupDetailBody({
                   );
                 })}
               </DetailLinkedTable>
-              <div className="mt-3">{addItemButton}</div>
-            </>
           ) : (
             <DashboardEmptyState
               compact
               iconName="compositeItems"
               title={t("detail.itemsEmptyTitle")}
               description={t("detail.itemsEmptyDescription")}
-              action={addItemButton}
             />
           )}
         </DetailPanelCard>

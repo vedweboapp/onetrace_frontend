@@ -24,6 +24,9 @@ import {
   surfaceInputClassName,
 } from "@/shared/ui";
 
+/** Above AppModal (`z-[9999999]`) so the item list is clickable. */
+const MODAL_DROPDOWN_Z_INDEX = 10_000_001;
+
 type CompositeRow = { id: string; item: string; abbreviation: string };
 
 function nextRowId(): string {
@@ -204,6 +207,7 @@ export function GroupAddItemsModal({
                     emptyLabel={t("compositeItemPlaceholder")}
                     disabled={busy}
                     portaled
+                    portalZIndex={MODAL_DROPDOWN_Z_INDEX}
                     searchable
                     className="w-full"
                   />

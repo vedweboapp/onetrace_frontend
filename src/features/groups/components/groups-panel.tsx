@@ -1,17 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { deleteGroup, fetchAllGroupIds, fetchGroupsPage } from "@/features/groups/api/group.api";
 import type { Group } from "@/features/groups/types/group.types";
-import {
-  groupLinkedItemsNamesSummary,
-  groupLinkedItemsSummaryText,
-} from "@/features/groups/utils/group-linked-item-display.util";
-import { EntityDataTable, entityCol } from "@/shared/components/entity";
+import { DetailEntityLink, EntityDataTable, entityCol } from "@/shared/components/entity";
+import { settingsDetailUserLabel } from "@/shared/components/settings/settings-detail-view";
 import { toastSuccess, getApiErrorDisplayMessage } from "@/shared/feedback/app-toast";
 import { ListPageActionGroup, ModuleImportControl } from "@/shared/import";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
@@ -35,7 +32,6 @@ import {
   ListPageSearchField,
   SurfaceShell,
 } from "@/shared/ui";
-import { cn } from "@/core/utils/http.util";
 import { buildDetailHrefWithListReturn, buildPathWithStoredBack } from "@/shared/utils/detail-from-list.util";
 import { getListPageRange } from "@/shared/utils/list-pagination-range.util";
 import { listPageSizeSelectOptions } from "@/shared/utils/list-page-size.util";
@@ -47,8 +43,6 @@ import {
 } from "@/shared/mass-actions";
 import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
 import { startGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
-
-const EMPTY_COMPOSITE_BY_ID = new Map<number, never>();
 
 export function GroupsPanel() {
   const t = useTranslations("Dashboard.groups");
@@ -199,55 +193,30 @@ export function GroupsPanel() {
     const c = entityCol<Group>();
     return [
       massSel.tableColumn,
-      c.primary("name", t("table.name"), (r) => r.name),
-      c.tabular("itemCount", t("table.itemCount"), (r) => r.items?.length ?? 0, {
-        cellClassName: "text-slate-600 dark:text-slate-400",
-      }),
-      c.truncate(
-        "composite",
-        t("table.compositeItems"),
-        (r) => groupLinkedItemsNamesSummary(r.items ?? [], EMPTY_COMPOSITE_BY_ID),
-        {
-          maxWidth: "lg",
-          title: (r) =>
-            r.items?.length ? groupLinkedItemsSummaryText(r.items, EMPTY_COMPOSITE_BY_ID) : undefined,
-        },
+      c.custom(
+        "name",
+        t("table.name"),
+        (r) => (
+          <DetailEntityLink
+            href={buildDetailHrefWithListReturn(`${pathname}/${r.id}`, listHref, r.id)}
+            className="font-semibold"
+            onClick={(event) => {
+              event.stopPropagation();
+              startGroupNavTrail({ id: r.id, name: r.name });
+            }}
+          >
+            {r.name}
+          </DetailEntityLink>
+        ),
       ),
       c.date("created", t("table.created"), (r) => r.created_at, dateFmt, {
-        responsive: "lg",
         cellClassName: "text-slate-600 dark:text-slate-400",
       }),
-    
-      // c.actions(
-      //   "actions",
-      //   t("table.actions"),
-      //   (row) => (
-      //     <DataTableRowActionsMenu
-      //       menuAriaLabel={tList("openRowActions")}
-      //       items={[
-      //         {
-      //           id: "edit",
-      //           label: t("edit"),
-      //           icon: Pencil,
-      //           onSelect: () => void openEdit(row),
-      //         },
-      //         {
-      //           id: "delete",
-      //           label: t("delete"),
-      //           icon: Trash2,
-      //           tone: "danger",
-      //           onSelect: () => {
-      //             setDeletingGroup(row);
-      //             setDeleteOpen(true);
-      //           },
-      //         },
-      //       ]}
-      //     />
-      //   ),
-      //   { headerSrOnly: false },
-      // ),
+      c.text("createdBy", t("table.createdBy"), (r) => settingsDetailUserLabel(r.created_by), {
+        cellClassName: "text-slate-600 dark:text-slate-400",
+      }),
     ];
-  }, [t, tList, dateFmt, massSel.tableColumn]);
+  }, [t, dateFmt, massSel.tableColumn, pathname, listHref]);
 
   return (
     <div className={listPageRootClassName()}>
@@ -333,16 +302,7 @@ export function GroupsPanel() {
                   className={highlightClassName(row.id)}
                   leading={massSel.cardLeading(row)}
                   title={row.name}
-                  subtitle={
-                    row.items && row.items.length > 0
-                      ? t("compositeCount", { count: row.items.length })
-                      : t("noCompositeLinked")
-                  }
-                  description={
-                    row.items && row.items.length > 0
-                      ? groupLinkedItemsSummaryText(row.items, EMPTY_COMPOSITE_BY_ID, 2)
-                      : undefined
-                  }
+                  subtitle={settingsDetailUserLabel(row.created_by)}
                   footer={
                     <div className="flex w-full flex-wrap items-center justify-between gap-3">
                       <ActiveStatusBadge
