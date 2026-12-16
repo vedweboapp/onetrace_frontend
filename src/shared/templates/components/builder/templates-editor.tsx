@@ -287,6 +287,8 @@ export default function TemplatesEditor({
       );
 
     const isProjectForms = resolvedModuleName.toLowerCase().trim() === "project_forms";
+    const hasTakeoffSnap =
+      isProjectForms && /\bhas_takeoff_snap\s*=\s*["']true["']/i.test(contentRef.current);
 
     const templateData: any = {
       name: name.trim(),
@@ -301,6 +303,7 @@ export default function TemplatesEditor({
       ...(template?.description ? { description: template.description } : {}),
       ...(template?.id ? { id: template.id } : {}),
       ...(isProjectForms && effectiveFormId ? { dynamic_form: effectiveFormId } : {}),
+      ...(isProjectForms ? { has_takeoff_snap: hasTakeoffSnap } : {}),
     };
 
     const payload = buildTemplateSavePayload(templateData);

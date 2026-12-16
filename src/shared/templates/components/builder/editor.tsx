@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } 
 import { createPortal } from "react-dom";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { mergeAttributes, Extension, Node as TiptapNode } from "@tiptap/core";
-import type { Selection } from "@tiptap/pm/state";
+import { NodeSelection, type Selection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import TextAlign from "@tiptap/extension-text-align";
@@ -27,6 +27,7 @@ import { DocumentFooterExtension } from "./document-footer-extension";
 import { ImageLayoutExtension } from "./image-layout-extension";
 import { SubformTableExtension } from "./subform-table-extension";
 import { RulesBlockExtension } from "./rules-block-extension";
+import { TakeoffPinSnapsBlockExtension } from "./takeoff-pin-snaps-block-extension";
 import { PaginationPlus, PAGE_SIZES } from "tiptap-pagination-plus";
 import { ImageUploaderModal } from "./image-uploader-modal";
 import { PinsListModal } from "./pins-list-modal";
@@ -2688,6 +2689,8 @@ export default function TemplateDocEditor({
 }: TemplateEditorProps) {
   const uploadedFilesRef = useRef<Map<string, File>>(new Map());
   const imageSelectionRef = useRef<Selection | null>(null);
+  const imageVariableEditRef = useRef(false);
+  const [editingImageVariableKey, setEditingImageVariableKey] = useState<string | null>(null);
   const updateTimerRef = useRef<NodeJS.Timeout | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -2776,6 +2779,7 @@ export default function TemplateDocEditor({
       ImageLayoutExtension,
       SubformTableExtension,
       RulesBlockExtension,
+      TakeoffPinSnapsBlockExtension,
       TemplateVariablePillExtension,
       GenericDivExtension,
       Placeholder.configure({ placeholder }),
@@ -2827,6 +2831,21 @@ export default function TemplateDocEditor({
         },
       },
       handleDrop: (view, event) => {
+        const isTakeoffPinSnapsBlock = event.dataTransfer?.getData(
+          "application/x-takeoff-pin-snaps-block",
+        );
+        if (isTakeoffPinSnapsBlock) {
+          event.preventDefault();
+          const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (coordinates) {
+            const node = view.state.schema.nodes.takeoffPinSnapsBlock?.create();
+            if (node) {
+              view.dispatch(view.state.tr.insert(coordinates.pos, node).scrollIntoView());
+            }
+          }
+          return true;
+        }
+
         const isRulesBlock = event.dataTransfer?.getData("application/x-rules-block");
         if (isRulesBlock) {
           event.preventDefault();
@@ -3035,6 +3054,25 @@ export default function TemplateDocEditor({
     }
   }, [editor, templateVariables]);
 
+  useEffect(() => {
+    if (!editor) return;
+    const handleEditImageVariable = () => {
+      const selection = editor.state.selection;
+      if (!(selection instanceof NodeSelection) || selection.node.type.name !== "imageVariable") {
+        return;
+      }
+      imageSelectionRef.current = selection;
+      imageVariableEditRef.current = true;
+      setEditingImageVariableKey(String(selection.node.attrs.imageKey || ""));
+      setImageModalOpen(true);
+    };
+
+    window.addEventListener("template-image-variable-edit", handleEditImageVariable);
+    return () => {
+      window.removeEventListener("template-image-variable-edit", handleEditImageVariable);
+    };
+  }, [editor]);
+
   const handleInsertImage = useCallback(
     (url: string, alt?: string, file?: File) => {
       if (!editor) return;
@@ -3051,6 +3089,20 @@ export default function TemplateDocEditor({
         url.match(/^<!image\s+key=([^>]+)>$/i);
       if (varMatch) {
         const key = varMatch[1].replace(/^[<]|>$|^&lt;|&gt;$/g, "").trim();
+        if (imageVariableEditRef.current) {
+          imageVariableEditRef.current = false;
+          const selection = editor.state.selection;
+          if (selection instanceof NodeSelection && selection.node.type.name === "imageVariable") {
+            editor.view.dispatch(
+              editor.state.tr.setNodeMarkup(selection.from, undefined, {
+                ...selection.node.attrs,
+                imageKey: key,
+              }),
+            );
+            flushChange(editor);
+          }
+          return;
+        }
         editor
           .chain()
           .insertContent({
@@ -3104,6 +3156,8 @@ export default function TemplateDocEditor({
   }, [editor]);
   const handleCloseImageModal = useCallback(() => {
     imageSelectionRef.current = null;
+    imageVariableEditRef.current = false;
+    setEditingImageVariableKey(null);
     setImageModalOpen(false);
   }, []);
   const handleOpenPinsModal = useCallback(() => setPinsModalOpen(true), []);
@@ -3165,6 +3219,8 @@ export default function TemplateDocEditor({
         onClose={handleCloseImageModal}
         onInsert={handleInsertImage}
         variables={templateVariables}
+        initialVariableKey={editingImageVariableKey}
+        replaceVariable={imageVariableEditRef.current}
       />
 
       {/* Pins List Configurator Modal */}

@@ -12,6 +12,8 @@ interface ImageUploaderModalProps {
   onInsert: (url: string, alt?: string, file?: File) => void;
   /** Optional list of template variables to pick from for variable-based image insertion */
   variables?: VariableItem[];
+  initialVariableKey?: string | null;
+  replaceVariable?: boolean;
 }
 
 const TABS: AppTabItem[] = [
@@ -40,6 +42,8 @@ export function ImageUploaderModal({
   onClose,
   onInsert,
   variables = [],
+  initialVariableKey,
+  replaceVariable = false,
 }: ImageUploaderModalProps) {
   const [activeTab, setActiveTab] = useState<string>("upload");
   const [altText, setAltText] = useState("");
@@ -161,12 +165,18 @@ export function ImageUploaderModal({
     return Array.from(map.entries());
   }, [filteredVars]);
 
-  const effectiveVarKey = (customKey.trim() || selectedVarKey || "").replace(/^[<]|>$|^&lt;|&gt;$/g, "").trim();
+  const effectiveVarKey = (
+    customKey.trim() ||
+    selectedVarKey ||
+    (replaceVariable ? initialVariableKey : "") ||
+    ""
+  ).replace(/^[<]|>$|^&lt;|&gt;$/g, "").trim();
+  const currentTab = replaceVariable ? "variable" : activeTab;
 
   const canInsert =
-    activeTab === "upload"
+    currentTab === "upload"
       ? Boolean(fileDataUrl)
-      : activeTab === "variable"
+      : currentTab === "variable"
         ? Boolean(effectiveVarKey)
         : false;
 
@@ -174,9 +184,9 @@ export function ImageUploaderModal({
     e?.preventDefault();
     if (!canInsert) return;
 
-    if (activeTab === "upload" && fileDataUrl) {
+    if (currentTab === "upload" && fileDataUrl) {
       onInsert(fileDataUrl, altText.trim() || fileName || undefined, selectedFile || undefined);
-    } else if (activeTab === "variable" && effectiveVarKey) {
+    } else if (currentTab === "variable" && effectiveVarKey) {
       // Dynamic image placeholder: <!--Image key="key" -->
       onInsert(`<!--Image key="${effectiveVarKey}" -->`, altText.trim() || effectiveVarKey);
     }
@@ -187,9 +197,11 @@ export function ImageUploaderModal({
     <AppModal
       open={open}
       onClose={handleClose}
-      title="Insert Image"
+      title={replaceVariable ? "Change Image Variable" : "Insert Image"}
       description={
-        activeTab === "variable"
+        replaceVariable
+          ? "Select a different variable for this image."
+          : currentTab === "variable"
           ? "Select a variable — it will be rendered as an image when the template is generated."
           : "Upload an image file from your device."
       }
@@ -205,7 +217,7 @@ export function ImageUploaderModal({
             onClick={handleSubmit}
             disabled={!canInsert}
           >
-            Insert Image
+            {replaceVariable ? "Replace Variable" : "Insert Image"}
           </AppButton>
         </div>
       }
@@ -213,15 +225,15 @@ export function ImageUploaderModal({
       <div className="space-y-4 pt-1">
         {/* Tabs */}
         <AppTabs
-          tabs={TABS}
-          value={activeTab}
+          tabs={replaceVariable ? TABS.filter((tab) => tab.id === "variable") : TABS}
+          value={currentTab}
           onValueChange={(v) => { setActiveTab(v); setSelectedVarKey(null); setVarSearch(""); }}
           ariaLabel="Image source tabs"
           panelIdPrefix="image-modal-tab"
         />
 
         {/* Tab 1: Upload */}
-        {activeTab === "upload" && (
+        {currentTab === "upload" && (
           <div className="space-y-3">
             <input
               ref={fileInputRef}
@@ -296,7 +308,7 @@ export function ImageUploaderModal({
         )}
 
         {/* Tab 2: Variable Image */}
-        {activeTab === "variable" && (
+        {currentTab === "variable" && (
           <div className="space-y-3">
             {/* Search */}
             <div className="relative">
@@ -328,7 +340,9 @@ export function ImageUploaderModal({
                       {cat}
                     </div>
                     {items.map((v) => {
-                      const isSelected = selectedVarKey === v.key;
+                      const isSelected =
+                        selectedVarKey === v.key ||
+                        (!selectedVarKey && replaceVariable && initialVariableKey === v.key);
                       return (
                         <button
                           key={v.key}
@@ -393,7 +407,7 @@ export function ImageUploaderModal({
         )}
 
         {/* Optional Alt text (upload tab only) */}
-        {activeTab === "upload" && (
+        {currentTab === "upload" && (
           <div>
             <label
               htmlFor="image-alt-input"
