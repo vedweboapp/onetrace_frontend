@@ -1574,7 +1574,8 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         word-break: break-all !important;
       }
 
-      .template-doc-editor .ProseMirror p.is-editor-empty:first-child::before {
+      .template-doc-editor .ProseMirror p.is-editor-empty:first-child::before,
+      .template-doc-editor .ProseMirror div[data-template-paragraph].is-editor-empty:first-child::before {
         color: #94a3b8;
         content: attr(data-placeholder);
         float: left;
@@ -2677,6 +2678,26 @@ const GenericDivExtension = TiptapNode.create({
   },
 });
 
+const TemplateParagraphExtension = TiptapNode.create({
+  name: "paragraph",
+  group: "block",
+  content: "inline*",
+  priority: 60,
+  parseHTML() {
+    return [{ tag: "div[data-template-paragraph]" }, { tag: "p" }];
+  },
+  renderHTML({ HTMLAttributes }: { HTMLAttributes: Record<string, unknown> }) {
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, {
+        "data-template-paragraph": "true",
+        style: "display: block; margin: 0.375rem 0; white-space: pre-wrap;",
+      }),
+      0,
+    ];
+  },
+});
+
 export default function TemplateDocEditor({
   value = "",
   onChange,
@@ -2750,9 +2771,11 @@ export default function TemplateDocEditor({
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
+        paragraph: false,
         bulletList: { keepMarks: false, keepAttributes: false },
         orderedList: { keepMarks: false, keepAttributes: false },
       }),
+      TemplateParagraphExtension,
       Underline,
       TextStyleKit,
       LetterSpacingExtension,
