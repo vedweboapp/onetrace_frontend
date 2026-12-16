@@ -14,6 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
   GripVertical,
+  Variable,
 } from "lucide-react";
 import { cn } from "@/core/utils/http.util";
 
@@ -22,6 +23,8 @@ export function ImageVariableNodeView({
   updateAttributes,
   deleteNode,
   selected,
+  editor,
+  getPos,
 }: NodeViewProps) {
   const imageKey = (node.attrs.imageKey as string) || "image_key";
   const alignment = (node.attrs.alignment as string) || "left";
@@ -56,6 +59,13 @@ export function ImageVariableNodeView({
 
   const handlePresetWidth = (preset: "25%" | "50%" | "75%" | "100%" | "360px") => {
     updateAttributes({ width: preset });
+  };
+
+  const handleReplaceVariable = () => {
+    const position = getPos();
+    if (typeof position !== "number") return;
+    editor.chain().focus().setNodeSelection(position).run();
+    window.dispatchEvent(new Event("template-image-variable-edit"));
   };
 
   // Pointer drag resize (supports horizontal, vertical, and diagonal corner resizing)
@@ -189,6 +199,17 @@ export function ImageVariableNodeView({
           >
             <GripVertical size={13} />
           </div>
+
+          <div className="w-px h-3 bg-slate-200 dark:bg-slate-700 mx-0.5" />
+
+          <button
+            type="button"
+            title="Change image variable"
+            onClick={handleReplaceVariable}
+            className="p-1 rounded text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+          >
+            <Variable size={13} />
+          </button>
 
           <div className="w-px h-3 bg-slate-200 dark:bg-slate-700 mx-0.5" />
 

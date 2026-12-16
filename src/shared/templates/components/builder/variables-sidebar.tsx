@@ -28,6 +28,7 @@ import {
   GripVertical,
   PanelTop,
   Image as ImageIcon,
+  Map,
   Columns2,
   Columns3,
   SquareCheck,
@@ -906,6 +907,44 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                 </div>
               )}
             </div>
+
+            {activeModule.toLowerCase() === "project_forms" && (
+              <>
+                <div className="border-t border-slate-100 dark:border-slate-800" />
+                <div className="space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                    Project Form Components
+                  </p>
+                  <button
+                    type="button"
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData("application/x-takeoff-pin-snaps-block", "true");
+                      event.dataTransfer.effectAllowed = "copy";
+                    }}
+                    onClick={() =>
+                      editor?.chain().focus().insertContent({ type: "takeoffPinSnapsBlock" }).run()
+                    }
+                    className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                        <Map className="size-4" />
+                      </div>
+                      <div className="min-w-0 text-left">
+                        <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                          Takeoff Pin Snaps
+                        </div>
+                        <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                          Drag or click to insert
+                        </div>
+                      </div>
+                    </div>
+                    <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
+                  </button>
+                </div>
+              </>
+            )}
 
             {/* Divider */}
             <div className="border-t border-slate-100 dark:border-slate-800" />
