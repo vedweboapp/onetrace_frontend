@@ -69,7 +69,7 @@ export function DetailPageHeader({
         <div
           className={cn(
             dashboardContentHorizontalGutterClassName,
-            "flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-1",
+            "flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-1.5",
           )}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -83,7 +83,7 @@ export function DetailPageHeader({
               </Link>
             ) : null}
             <div className="min-w-0 flex-1">
-              <h1 className="min-w-0 truncate text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100">
+              <h1 className="min-w-0 truncate text-[15px] font-semibold leading-tight tracking-tight text-slate-900 dark:text-slate-100">
                 {titleLoading ? <DetailPageHeaderTitleSkeleton /> : title}
               </h1>
               {titleLoading && title ? <span className="sr-only">{title}</span> : null}

@@ -35,6 +35,7 @@ import {
   FieldErrorText,
   FormFieldRow,
   fieldErrorTextClassName,
+  RequiredMark,
   surfaceInputClassName,
 } from "@/shared/ui";
 
@@ -325,9 +326,11 @@ export function GroupFormModal({
             <div className={COMPOSITE_ITEMS_GRID}>
               <span className={compositeHeaderCellClassName}>
                 {t("compositeItem")}
+                <RequiredMark alwaysVisible />
               </span>
               <span className={compositeHeaderCellClassName}>
                 {t("abbreviation")}
+                <RequiredMark alwaysVisible />
               </span>
               <span className={compositeHeaderCellClassName} aria-hidden />
               {rows.map((row, idx) => {

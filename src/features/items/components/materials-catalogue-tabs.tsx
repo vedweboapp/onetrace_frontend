@@ -40,7 +40,7 @@ export function MaterialsCatalogueTabs() {
       storageKey={tabsStorageKey}
       ariaLabel={t("tabs.aria")}
       panelIdPrefix="materials-catalogue-tab"
-      className="mb-1"
+      className="mb-0 border-b-0"
       onValueChange={(id) => {
         if (id === "composite") router.push(routes.dashboard.compositeItems);
         else if (id === "groups") router.push(routes.dashboard.groups);

@@ -7,10 +7,9 @@ import type { CheckmarkSelectOption } from "@/shared/ui/checkmark-select";
 import { DetailEditableField, detailFieldLabelClassName, detailValueSurfaceClassName } from "./detail-editable-field";
 import { DetailCollapsibleSection } from "./detail-collapsible-section";
 
-/** Soft canvas behind a single flat detail surface (avoid card-in-card). */
+/** Continuous detail surface — flush with page canvas (no floating child card). */
 export const detailRecordSurfaceShellClassName = cn(
-  "overflow-visible rounded-none border border-slate-200/90 bg-white shadow-none ring-0",
-  "dark:border-slate-800 dark:bg-slate-950",
+  "overflow-visible rounded-none border-0 bg-transparent shadow-none ring-0",
 );
 
 /** Detail record shell — full width, left-aligned (matches create/edit forms). */

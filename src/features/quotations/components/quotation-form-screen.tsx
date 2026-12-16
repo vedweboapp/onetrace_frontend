@@ -137,6 +137,7 @@ import {
   SurfaceShell,
   surfaceInputClassName,
   surfaceTextareaClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 const AddressMultiMiniMap = dynamic(
@@ -1666,7 +1667,7 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />

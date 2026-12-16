@@ -46,7 +46,7 @@ export function DashboardShellLayout({ children }: Props) {
   );
 
   const main = (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-slate-950">
       {/*
         Scroll host picks mode from page markers (CSS :has):
         - list / fill pages: lock height, scroll inside the table only

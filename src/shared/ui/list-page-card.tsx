@@ -119,13 +119,13 @@ export function ListPageCard({
         }
       }}
       className={cn(
-        "group/card relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl",
-        "border border-slate-200/90 bg-white",
+        "group/card relative flex h-full min-w-0 flex-col overflow-hidden rounded-md",
+        "border border-slate-200 bg-white shadow-none",
         "dark:border-slate-800 dark:bg-slate-950",
         onCardClick &&
-          "cursor-pointer transition-[border-color,box-shadow,background-color] duration-150",
+          "cursor-pointer transition-[border-color,background-color] duration-150",
         onCardClick &&
-          "hover:border-slate-300 hover:bg-slate-50/80 hover:shadow-sm dark:hover:border-slate-600 dark:hover:bg-slate-900/60",
+          "hover:border-slate-300 hover:bg-slate-50/90 dark:hover:border-slate-600 dark:hover:bg-slate-900/60",
         className,
       )}
     >

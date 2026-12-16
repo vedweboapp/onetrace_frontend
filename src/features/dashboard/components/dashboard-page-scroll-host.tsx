@@ -39,8 +39,10 @@ export function DashboardPageScrollHost({ children }: { children: ReactNode }) {
           dashboardPageContainerClassName,
           dashboardMainGutterClassName,
           "flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overscroll-y-contain",
+          // One continuous surface with header/sidebar — no gray “frame” around child cards.
+          "bg-white dark:bg-slate-950",
           // Default: natural-height pages scroll here. Fill pages override in globals.css.
-          "overflow-y-auto pt-4 pb-4 sm:pt-5 sm:pb-5",
+          "overflow-y-auto pt-0 pb-0",
         )}
       >
         {children}

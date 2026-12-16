@@ -238,7 +238,7 @@ export function ListPageHeader({
           <div
             className={cn(
               dashboardContentHorizontalGutterClassName,
-              "flex h-11 items-center justify-between gap-3",
+              "flex h-12 items-center justify-between gap-3 bg-white dark:bg-slate-950",
             )}
           >
             <div className="flex min-w-0 items-center gap-2">
@@ -256,9 +256,9 @@ export function ListPageHeader({
             role="region"
             aria-label={tList("filterMenu")}
             className={cn(
-              "border-t border-slate-200 dark:border-slate-800",
+              "border-t border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-900/40",
               dashboardContentHorizontalGutterClassName,
-              "py-2.5",
+              "py-3",
               controlsClassName,
             )}
           >

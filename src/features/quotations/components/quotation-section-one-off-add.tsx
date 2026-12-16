@@ -9,6 +9,7 @@ import {
   parseItemSellingPrice,
 } from "@/features/items/utils/item-selling-price.util";
 import { resolveItemType } from "@/features/items/utils/item-type.util";
+import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/quotation-draft-line-catalog.util";
 import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
 import {
   AppButton,
@@ -23,6 +24,10 @@ export type OneOffAddPayload = {
   name: string;
   unitPrice: number;
   quantity: number;
+  costPrice?: number;
+  markupPercentage?: number;
+  defaultMarkup?: number;
+  installationHours?: number;
   isComposite: boolean;
 };
 
@@ -94,11 +99,17 @@ export function QuotationSectionOneOffAdd({ readOnly = false, onAdd }: Props) {
     if (!pickedId) return;
     const row = items.find((x) => String(x.id) === pickedId);
     if (!row) return;
+    const sell = parseItemSellingPrice(unitPrice) || catalogSellingPriceNumber(row);
+    const pricing = quotationDraftLineCatalogPricing(row, sell);
     onAdd({
       itemId: row.id,
       name: row.name?.trim() || `#${row.id}`,
-      unitPrice: parseItemSellingPrice(unitPrice) || catalogSellingPriceNumber(row),
+      unitPrice: pricing.sellingPrice,
       quantity: qty,
+      costPrice: pricing.costPrice,
+      markupPercentage: pricing.markupPercentage,
+      defaultMarkup: pricing.defaultMarkup,
+      installationHours: pricing.installationHours,
       isComposite: Boolean(row.is_composite),
     });
     setPickedId("");
@@ -108,16 +119,16 @@ export function QuotationSectionOneOffAdd({ readOnly = false, onAdd }: Props) {
 
   if (readOnly) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-6 text-center dark:border-slate-700 dark:bg-slate-900/40">
+      <div className="rounded-none border border-slate-200 bg-slate-50/80 px-4 py-6 text-center dark:border-slate-700 dark:bg-slate-900/40">
         <p className="text-sm text-slate-500 dark:text-slate-400">{t("partsLabourOneOffReadonly")}</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-950/40 sm:p-5">
+    <div className="space-y-4">
       <div>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+        <h3 className="text-[13px] font-semibold tracking-tight text-slate-800 dark:text-slate-100">
           {t("partsLabourTabOneOff")}
         </h3>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("partsLabourOneOffHint")}</p>

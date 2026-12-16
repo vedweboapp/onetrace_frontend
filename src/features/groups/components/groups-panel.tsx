@@ -24,6 +24,7 @@ import {
   ListPageEmptyStates,
   listPageSurfaceShellClassName,
   listPageRootClassName,
+  listPageEmbeddedToolbarClassName,
   DataTableRowActionsMenu,
   ListPageCard,
   ListPageCardGrid,
@@ -249,15 +250,7 @@ export function GroupsPanel({
   return (
     <div className={listPageRootClassName({ embedded })}>
       {embedded ? null : <MaterialsCatalogueTabs />}
-      {embedded ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <ListPageSearchField
-            value={search}
-            onCommit={commitSearch}
-            className="min-w-0 flex-1 sm:max-w-sm"
-          />
-        </div>
-      ) : !hideListChrome ? (
+      {embedded ? null : !hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}
           viewMode={listViewMode}
@@ -296,6 +289,16 @@ export function GroupsPanel({
       ) : null}
 
       <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome, { embedded })}>
+        {embedded ? (
+          <div className={listPageEmbeddedToolbarClassName()}>
+            <ListPageSearchField
+              value={search}
+              onCommit={commitSearch}
+              density="compact"
+              className="min-w-0 flex-1 sm:max-w-xs"
+            />
+          </div>
+        ) : null}
         {loadError ? (
           <DashboardLoadErrorState
             message={loadError}

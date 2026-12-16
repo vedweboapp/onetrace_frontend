@@ -65,9 +65,9 @@ function TableTruncatedCell({
 }
 
 const TRUNCATE_MAX = {
-  sm: "max-w-[14rem]",
-  md: "max-w-[16rem]",
-  lg: "max-w-[20rem]",
+  sm: "min-w-[10rem] max-w-[18rem]",
+  md: "min-w-[12rem] max-w-[22rem]",
+  lg: "min-w-[14rem] max-w-[28rem]",
 } as const;
 
 function formatEntityTableDate(
@@ -168,30 +168,34 @@ function entityTableTdClassName<T>(column: EntityTableColumn<T>, wrap: boolean):
   switch (column.variant) {
     case "primary":
       return cn(
-        "font-semibold",
+        "min-w-[12rem] max-w-[24rem] font-semibold",
         entityNameLinkClassName,
-        wrap ? "whitespace-normal break-words" : "truncate",
+        wrap ? "whitespace-normal break-words" : "overflow-hidden",
       );
     case "truncate": {
       if (wrap) return "whitespace-normal break-words";
-      const max = column.maxWidth ? TRUNCATE_MAX[column.maxWidth] : TRUNCATE_MAX.sm;
-      return cn(max, "truncate");
+      const max = column.maxWidth ? TRUNCATE_MAX[column.maxWidth] : TRUNCATE_MAX.md;
+      return cn(max, "overflow-hidden");
     }
     case "link": {
       if (wrap) return "whitespace-normal break-words";
-      const max = column.maxWidth ? TRUNCATE_MAX[column.maxWidth] : TRUNCATE_MAX.sm;
-      return cn(max, "truncate");
+      const max = column.maxWidth ? TRUNCATE_MAX[column.maxWidth] : TRUNCATE_MAX.md;
+      return cn(max, "overflow-hidden");
     }
     case "text":
     case "muted":
     case "phone":
-      return wrap ? "whitespace-normal break-words" : "truncate";
+      return wrap
+        ? "min-w-[8rem] max-w-[20rem] whitespace-normal break-words"
+        : "min-w-[8rem] max-w-[20rem] overflow-hidden";
     case "mono":
-      return "font-mono text-xs";
+      return "whitespace-nowrap font-mono text-xs";
     case "tabular":
-      return "tabular-nums";
+      return "whitespace-nowrap tabular-nums";
     case "date":
       return "overflow-hidden tabular-nums whitespace-nowrap";
+    case "actions":
+      return "w-12 min-w-12 max-w-12 overflow-visible";
     default:
       return undefined;
   }
@@ -240,7 +244,7 @@ export function EntityDataTable<T extends { id: number | string }>({
   const showEmptyMessage = rows.length === 0 && Boolean(emptyMessage);
 
   const table = (
-    <DataTable className={cn("[&_thead_th:last-child]:pr-12", className)} textWrap={wrap}>
+    <DataTable className={cn("[&_thead_th:last-child]:pr-10 [&_tbody_td:last-child]:pr-10", className)} textWrap={wrap}>
       <DataTableHead>
         <tr>
           {columns.map((col) => (
@@ -295,8 +299,8 @@ export function EntityDataTable<T extends { id: number | string }>({
   );
 
   const textModeToggle = !hideTextModeToggle ? (
-    <div className="pointer-events-none absolute right-4 top-1.5 z-30 sm:right-5 sm:top-2">
-      <div className="pointer-events-auto rounded-md bg-slate-100/95 shadow-sm ring-1 ring-slate-200/80 backdrop-blur-sm dark:bg-slate-800/95 dark:ring-slate-700">
+    <div className="pointer-events-none absolute right-2 top-1.5 z-30 sm:right-3">
+      <div className="pointer-events-auto rounded-md border border-slate-200/90 bg-white/95 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95">
         <DataTableTextModeToggle variant="header" className="shrink-0" />
       </div>
     </div>

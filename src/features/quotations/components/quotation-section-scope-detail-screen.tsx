@@ -195,35 +195,38 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
       />
 
       <DetailPagePadding>
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-6">
+          <div className="grid gap-4 rounded-none border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 sm:p-5 md:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {t("sectionDescription")}
               </label>
               <textarea
                 value={section.description ?? ""}
                 disabled={readOnly}
                 rows={8}
-                className={cn(surfaceTextareaClassName, "min-h-[12rem] w-full")}
+                className={cn(surfaceTextareaClassName, "min-h-[10rem] w-full rounded-md")}
                 onChange={(e) => patchSection({ description: e.target.value })}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {t("sectionNotes")}
               </label>
               <textarea
                 value={section.notes ?? ""}
                 disabled={readOnly}
                 rows={8}
-                className={cn(surfaceTextareaClassName, "min-h-[12rem] w-full")}
+                className={cn(surfaceTextareaClassName, "min-h-[10rem] w-full rounded-md")}
                 onChange={(e) => patchSection({ notes: e.target.value })}
               />
             </div>
           </div>
 
-          <DetailPanelCard title={t("sectionLabourMaterials")}>
+          <DetailPanelCard
+            title={t("sectionLabourMaterials")}
+            bodyClassName="!px-0 !pb-0 sm:!px-0 sm:!pb-0"
+          >
             <QuotationSectionPartsLabourPanel
               pins={section.section_pins ?? []}
               services={section.services ?? []}

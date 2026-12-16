@@ -46,7 +46,7 @@ export function ListViewModeToggle({
       role="group"
       aria-label="View mode"
       className={cn(
-        "inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-200/90 bg-slate-100 p-0.5",
+        "inline-flex shrink-0 items-center gap-0.5 rounded-md border border-slate-200 bg-slate-100 p-0.5",
         "dark:border-slate-700 dark:bg-slate-800/90",
         className,
       )}

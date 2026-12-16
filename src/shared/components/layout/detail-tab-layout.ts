@@ -34,7 +34,7 @@ export const detailTabTableBodyClassName = cn(
 export const detailTabScrollFrameClassName = cn(
   // Fixed viewport height so the table scrolls inside the frame (not the page).
   "flex h-[min(36rem,calc(100dvh-13.5rem))] w-full min-w-0 flex-col overflow-hidden",
-  "rounded-xl border border-slate-200/90 bg-white shadow-sm",
+  "rounded-none border border-slate-200 bg-white shadow-none",
   "dark:border-slate-800 dark:bg-slate-950",
 );
 
@@ -62,7 +62,7 @@ export const detailTabErrorClassName =
 export const entityDetailPageClassName = cn("w-full min-w-0 shrink-0");
 
 /** White record shell — grows with content; no nested overflow scroll. */
-export const entityDetailSurfaceClassName = cn("mt-2 min-w-0 overflow-visible");
+export const entityDetailSurfaceClassName = cn("mt-0 w-full min-w-0 overflow-visible");
 
 export const entityDetailSurfaceInnerClassName = "min-w-0 w-full";
 

@@ -21,6 +21,7 @@ import {
   CheckmarkSelect,
   type CheckmarkSelectOption,
   fieldErrorTextClassName,
+  RequiredMark,
   surfaceInputClassName,
 } from "@/shared/ui";
 
@@ -105,6 +106,20 @@ export function GroupAddItemsModal({
     );
   }
 
+  function clearRowError(rowId: string, field: keyof GroupCompositeRowError) {
+    setFormError(null);
+    setRowErrors((prev) => {
+      const current = prev[rowId];
+      if (!current?.[field]) return prev;
+      const next = { ...current, [field]: undefined };
+      if (!next.item && !next.abbreviation) {
+        const { [rowId]: _, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [rowId]: next };
+    });
+  }
+
   async function handleSave() {
     setFormError(null);
     const { items: newItems, errors } = validateGroupCompositeRows(rows, {
@@ -114,11 +129,11 @@ export function GroupAddItemsModal({
       duplicateCompositeItem: t("duplicateCompositeItemError"),
     });
     setRowErrors(errors);
+    if (Object.keys(errors).length > 0) return;
     if (!newItems || newItems.length === 0) {
       setFormError(t("addItemsEmptyError"));
       return;
     }
-    if (Object.keys(errors).length > 0) return;
 
     setBusy(true);
     try {
@@ -177,9 +192,11 @@ export function GroupAddItemsModal({
           <div className="hidden grid-cols-[minmax(0,1fr)_11rem_auto] border-b border-slate-100 bg-slate-50/95 dark:border-slate-800 dark:bg-slate-900/95 sm:grid">
             <div className="px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300">
               {t("compositeItem")}
+              <RequiredMark alwaysVisible />
             </div>
             <div className="px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300">
               {t("abbreviation")}
+              <RequiredMark alwaysVisible />
             </div>
             <div className="px-3 py-2" />
           </div>
@@ -199,6 +216,7 @@ export function GroupAddItemsModal({
                     buttonAriaLabel={t("compositeItem")}
                     value={row.item}
                     onChange={(value) => {
+                      clearRowError(row.id, "item");
                       setRows((prev) =>
                         prev.map((r) => (r.id === row.id ? { ...r, item: value } : r)),
                       );
@@ -206,6 +224,7 @@ export function GroupAddItemsModal({
                     options={optionsForRow(row.id)}
                     emptyLabel={t("compositeItemPlaceholder")}
                     disabled={busy}
+                    invalid={Boolean(err?.item)}
                     portaled
                     portalZIndex={MODAL_DROPDOWN_Z_INDEX}
                     searchable
@@ -221,12 +240,16 @@ export function GroupAddItemsModal({
                     disabled={busy}
                     onChange={(e) => {
                       const next = normalizeGroupAbbreviation(e.target.value);
+                      clearRowError(row.id, "abbreviation");
                       setRows((prev) =>
                         prev.map((r) => (r.id === row.id ? { ...r, abbreviation: next } : r)),
                       );
                     }}
                     placeholder={t("abbreviationPlaceholder")}
-                    className={surfaceInputClassName}
+                    className={cn(
+                      surfaceInputClassName,
+                      err?.abbreviation && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
+                    )}
                   />
                   {err?.abbreviation ? (
                     <p className={fieldErrorTextClassName}>{err.abbreviation}</p>
@@ -239,7 +262,14 @@ export function GroupAddItemsModal({
                       variant="secondary"
                       size="sm"
                       disabled={busy}
-                      onClick={() => setRows((prev) => prev.filter((r) => r.id !== row.id))}
+                      onClick={() => {
+                        setFormError(null);
+                        setRowErrors((prev) => {
+                          const { [row.id]: _, ...rest } = prev;
+                          return rest;
+                        });
+                        setRows((prev) => prev.filter((r) => r.id !== row.id));
+                      }}
                     >
                       {t("removeCompositeItem")}
                     </AppButton>

@@ -15,8 +15,12 @@ export type AppTabsProps = {
   className?: string;
   /** Accessible name for the tab list (e.g. "Project sections"). */
   ariaLabel?: string;
-
   panelIdPrefix?: string;
+  /**
+   * `underline` — page-level CRM tabs (default).
+   * `module` — denser tabs for in-panel workspaces (quote Parts & Labour, etc.).
+   */
+  variant?: "underline" | "module";
 };
 
 export function AppTabs({
@@ -26,6 +30,7 @@ export function AppTabs({
   className,
   ariaLabel,
   panelIdPrefix,
+  variant = "underline",
 }: AppTabsProps) {
   const listRef = React.useRef<HTMLDivElement>(null);
 
@@ -61,6 +66,8 @@ export function AppTabs({
     }
   }
 
+  const module = variant === "module";
+
   return (
     <div
       ref={listRef}
@@ -68,8 +75,10 @@ export function AppTabs({
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
       className={cn(
-        "flex gap-0.5 overflow-x-auto border-b border-slate-200/90 [-ms-overflow-style:none] [scrollbar-width:none] dark:border-slate-800",
-        "[&::-webkit-scrollbar]:hidden",
+        "flex overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        module
+          ? "gap-0 border-b border-slate-200 dark:border-slate-800"
+          : "gap-0.5 border-b border-slate-200 dark:border-slate-800",
         className,
       )}
     >
@@ -89,17 +98,24 @@ export function AppTabs({
             tabIndex={selected ? 0 : -1}
             onClick={() => onValueChange(tab.id)}
             className={cn(
-              "relative shrink-0 whitespace-nowrap px-2.5 py-1.5 text-sm font-medium outline-none transition-colors",
+              "relative shrink-0 whitespace-nowrap outline-none transition-colors",
               "focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-slate-600 dark:focus-visible:ring-offset-slate-950",
+              module
+                ? "px-4 py-2.5 text-[13px] font-semibold tracking-tight"
+                : "px-3.5 py-2.5 text-[13px] font-semibold tracking-tight",
               selected
                 ? "text-[color:var(--dash-accent,#111111)]"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
+                : cn(
+                    "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100",
+                    module && "hover:bg-slate-50/80 dark:hover:bg-slate-900/60",
+                  ),
             )}
           >
             {tab.label}
             <span
               className={cn(
-                "pointer-events-none absolute inset-x-1.5 -bottom-px h-0.5 rounded-full transition-opacity",
+                "pointer-events-none absolute inset-x-0 -bottom-px h-[2px] transition-opacity",
+                !module && "inset-x-2 rounded-full",
                 "bg-[color:var(--dash-accent,#111111)]",
                 selected ? "opacity-100" : "opacity-0",
               )}

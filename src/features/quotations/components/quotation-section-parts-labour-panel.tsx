@@ -9,15 +9,16 @@ import type { CompositeItem } from "@/features/composite-items/types/composite-i
 import { GroupDetailScreen } from "@/features/groups/components/group-detail-screen";
 import { GroupsPanel } from "@/features/groups/components/groups-panel";
 import type { GroupLinkedItemAddPayload } from "@/features/groups/components/group-detail-body";
-import { catalogSellingPriceNumber } from "@/features/items/utils/item-selling-price.util";
 import type {
   QuotationDraftLine,
   QuotationDraftServiceLine,
 } from "@/features/quotations/types/quotation-draft.types";
+import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/quotation-draft-line-catalog.util";
 import {
   QuotationDraftCompositeLines,
   QuotationDraftPriceTotalBar,
   type CompositeLineLabels,
+  type CompositeLinePricingPatch,
 } from "@/features/quotations/components/quotation-draft-composite-lines";
 import { QuotationDraftSectionServices } from "@/features/quotations/components/quotation-draft-section-services";
 import { QuotationAddQuantityModal } from "@/features/quotations/components/quotation-add-quantity-modal";
@@ -57,6 +58,10 @@ type PendingAdd = {
   itemId: number;
   name: string;
   unitPrice: number;
+  costPrice?: number;
+  markupPercentage?: number;
+  defaultMarkup?: number;
+  installationHours?: number;
   isComposite?: boolean;
   groupId?: number | null;
   groupName?: string | null;
@@ -67,10 +72,31 @@ function lineFromAdd(payload: {
   name: string;
   unitPrice: number;
   quantity: number;
+  costPrice?: number;
+  markupPercentage?: number;
+  defaultMarkup?: number;
+  installationHours?: number;
   isComposite?: boolean;
   groupId?: number | null;
   groupName?: string | null;
 }): QuotationDraftLine {
+  const markup =
+    typeof payload.markupPercentage === "number" && Number.isFinite(payload.markupPercentage)
+      ? Math.max(0, payload.markupPercentage)
+      : 0;
+  const defaultMarkup =
+    typeof payload.defaultMarkup === "number" && Number.isFinite(payload.defaultMarkup)
+      ? Math.max(0, payload.defaultMarkup)
+      : markup;
+  const cost =
+    typeof payload.costPrice === "number" && Number.isFinite(payload.costPrice)
+      ? Math.max(0, payload.costPrice)
+      : 0;
+  const hours =
+    typeof payload.installationHours === "number" && Number.isFinite(payload.installationHours)
+      ? Math.max(0, payload.installationHours)
+      : 0;
+
   return {
     id: newQuotationDraftId("line"),
     pin_id: null,
@@ -78,6 +104,10 @@ function lineFromAdd(payload: {
     name: payload.name,
     quantity: payload.quantity > 0 ? payload.quantity : 1,
     selling_price: payload.unitPrice >= 0 ? payload.unitPrice : 0,
+    cost_price: cost,
+    markup_percentage: markup,
+    default_markup: defaultMarkup,
+    installation_hours: hours,
     is_composite: Boolean(payload.isComposite),
     group_id: payload.groupId ?? null,
     group_name: payload.groupName ?? null,
@@ -139,7 +169,11 @@ export function QuotationSectionPartsLabourPanel({
       duplicateLine: t("duplicateLine"),
       removeLine: t("removeLine"),
       rowActions: t("rowActions"),
-      unitPrice: t("unitPrice"),
+      description: t("partsLabourColDescription"),
+      time: t("partsLabourColTime"),
+      costPrice: t("partsLabourColCostPrice"),
+      markup: t("partsLabourColMarkup"),
+      unitPrice: t("partsLabourColSellPrice"),
       lineTotal: t("lineTotal"),
       quantity: t("qty"),
     }),
@@ -179,52 +213,81 @@ export function QuotationSectionPartsLabourPanel({
     onPinsChange(next);
   }
 
-  function queuePrebuildAdd(row: CompositeItem) {
+  function handlePricingChange(lineIndices: number[], patch: CompositeLinePricingPatch) {
+    const touch = new Set(lineIndices);
+    onPinsChange(
+      pinsRef.current.map((line, index) => (touch.has(index) ? { ...line, ...patch } : line)),
+    );
+  }
+
+  function voidPrebuildAdd(row: CompositeItem) {
     if (readOnly) return;
+    const pricing = quotationDraftLineCatalogPricing(row);
     setPendingAdd({
       itemId: row.id,
       name: row.name?.trim() || `#${row.id}`,
-      unitPrice: catalogSellingPriceNumber(row),
+      unitPrice: pricing.sellingPrice,
+      costPrice: pricing.costPrice,
+      markupPercentage: pricing.markupPercentage,
+      defaultMarkup: pricing.defaultMarkup,
+      installationHours: pricing.installationHours,
       isComposite: true,
     });
   }
 
-  function queueCatalogueAdd(payload: GroupLinkedItemAddPayload) {
+  function voidCatalogueAdd(payload: GroupLinkedItemAddPayload) {
     if (readOnly) return;
     setPendingAdd({
       itemId: payload.itemId,
       name: payload.name,
       unitPrice: payload.unitPrice,
+      costPrice: payload.costPrice,
+      markupPercentage: payload.markupPercentage,
+      defaultMarkup: payload.defaultMarkup,
+      installationHours: payload.installationHours,
       isComposite: payload.isComposite,
       groupId: payload.groupId,
       groupName: payload.groupName,
     });
   }
 
-  return (
-    <div className="w-full shrink-0 space-y-4">
-      <AppTabs
-        tabs={[
-          { id: "billable", label: t("partsLabourTabBillable") },
-          { id: "prebuild", label: t("partsLabourTabPrebuild") },
-          { id: "catalogue", label: t("partsLabourTabCatalogue") },
-          { id: "oneoff", label: t("partsLabourTabOneOff") },
-        ]}
-        value={tab}
-        onValueChange={(id) => {
-          if (id === "prebuild" || id === "catalogue" || id === "oneoff" || id === "billable") {
-            setPartsLabourTab(id);
-          }
-        }}
-        ariaLabel={t("partsLabourTabsAria")}
-        panelIdPrefix="quotation-parts-labour"
-      />
+  const isListTab = tab === "prebuild" || tab === "catalogue";
+  const catalogueDetailOpen = tab === "catalogue" && catalogueGroupId != null;
 
-      <div className="min-w-0 space-y-4">
+  return (
+    <div className="w-full shrink-0 overflow-hidden rounded-none border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+      <div className="border-b border-slate-200 bg-slate-50/90 px-1 dark:border-slate-800 dark:bg-slate-900/50">
+        <AppTabs
+          variant="module"
+          tabs={[
+            { id: "billable", label: t("partsLabourTabBillable") },
+            { id: "prebuild", label: t("partsLabourTabPrebuild") },
+            { id: "catalogue", label: t("partsLabourTabCatalogue") },
+            { id: "oneoff", label: t("partsLabourTabOneOff") },
+          ]}
+          value={tab}
+          onValueChange={(id) => {
+            if (id === "prebuild" || id === "catalogue" || id === "oneoff" || id === "billable") {
+              setPartsLabourTab(id);
+            }
+          }}
+          ariaLabel={t("partsLabourTabsAria")}
+          panelIdPrefix="quotation-parts-labour"
+          className="border-b-0"
+        />
+      </div>
+
+      <div
+        className={
+          isListTab && !catalogueDetailOpen
+            ? "min-w-0"
+            : "min-w-0 space-y-5 px-4 py-4 sm:px-5 sm:py-5"
+        }
+      >
         {tab === "billable" ? (
           <div className="space-y-6">
             <section className="space-y-3">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+              <h3 className="text-[13px] font-semibold tracking-tight text-slate-800 dark:text-slate-100">
                 {t("partsLabourBillableParts")}
               </h3>
               <QuotationDraftCompositeLines
@@ -249,6 +312,7 @@ export function QuotationSectionPartsLabourPanel({
                   onPinsChange(pinsRef.current.filter((_, i) => !drop.has(i)));
                 }}
                 onQuantityChange={handleQuantityChange}
+                onPricingChange={handlePricingChange}
                 readOnly={readOnly}
               />
               {pins.length > 0 ? (
@@ -262,7 +326,7 @@ export function QuotationSectionPartsLabourPanel({
             </section>
 
             <section className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-800">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+              <h3 className="text-[13px] font-semibold tracking-tight text-slate-800 dark:text-slate-100">
                 {t("partsLabourBillableLabour")}
               </h3>
               <QuotationDraftSectionServices
@@ -291,7 +355,7 @@ export function QuotationSectionPartsLabourPanel({
             basePath={routes.dashboard.compositeItems}
             returnHref={returnHref}
             addActionLabel={readOnly ? undefined : t("partsLabourAddItem")}
-            onAdd={readOnly ? undefined : queuePrebuildAdd}
+            onAdd={readOnly ? undefined : voidPrebuildAdd}
           />
         ) : null}
 
@@ -309,7 +373,7 @@ export function QuotationSectionPartsLabourPanel({
               embedded
               listBackHref={returnHref}
               addActionLabel={readOnly ? undefined : t("partsLabourAddItem")}
-              onAddLinkedItem={readOnly ? undefined : queueCatalogueAdd}
+              onAddLinkedItem={readOnly ? undefined : voidCatalogueAdd}
               onOpenGroup={(id) => setCatalogueGroupId(id)}
               onBackToList={() => setCatalogueGroupId(null)}
             />
@@ -326,6 +390,10 @@ export function QuotationSectionPartsLabourPanel({
                   name: payload.name,
                   unitPrice: payload.unitPrice,
                   quantity: payload.quantity,
+                  costPrice: payload.costPrice,
+                  markupPercentage: payload.markupPercentage,
+                  defaultMarkup: payload.defaultMarkup,
+                  installationHours: payload.installationHours,
                   isComposite: payload.isComposite,
                 }),
               )
@@ -346,6 +414,10 @@ export function QuotationSectionPartsLabourPanel({
               name: pendingAdd.name,
               unitPrice: pendingAdd.unitPrice,
               quantity,
+              costPrice: pendingAdd.costPrice,
+              markupPercentage: pendingAdd.markupPercentage,
+              defaultMarkup: pendingAdd.defaultMarkup,
+              installationHours: pendingAdd.installationHours,
               isComposite: pendingAdd.isComposite,
               groupId: pendingAdd.groupId,
               groupName: pendingAdd.groupName,

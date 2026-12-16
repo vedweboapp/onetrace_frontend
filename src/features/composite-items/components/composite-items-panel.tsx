@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -31,6 +31,7 @@ import {
   ListPageEmptyStates,
   listPageSurfaceShellClassName,
   listPageRootClassName,
+  listPageEmbeddedToolbarClassName,
   ListPageCard,
   ListPageCardGrid,
   ListPageCardSkeleton,
@@ -285,6 +286,7 @@ export function CompositeItemsPanel({
         items.unshift({
           id: "add",
           label: addLabel,
+          icon: Plus,
           onSelect: () => onAdd(row),
         });
       }
@@ -357,15 +359,7 @@ export function CompositeItemsPanel({
   return (
     <div className={listPageRootClassName({ embedded })}>
       {embedded ? null : <MaterialsCatalogueTabs />}
-      {embedded ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <ListPageSearchField
-            value={search}
-            onCommit={commitSearch}
-            className="min-w-0 flex-1 sm:max-w-sm"
-          />
-        </div>
-      ) : !hideListChrome ? (
+      {embedded ? null : !hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}
           viewMode={listViewMode}
@@ -404,6 +398,16 @@ export function CompositeItemsPanel({
       ) : null}
 
       <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome, { embedded })}>
+        {embedded ? (
+          <div className={listPageEmbeddedToolbarClassName()}>
+            <ListPageSearchField
+              value={search}
+              onCommit={commitSearch}
+              density="compact"
+              className="min-w-0 flex-1 sm:max-w-xs"
+            />
+          </div>
+        ) : null}
         {loadError ? (
           <DashboardLoadErrorState
             message={loadError}
