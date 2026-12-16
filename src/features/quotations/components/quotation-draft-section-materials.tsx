@@ -18,9 +18,11 @@ import {
   QuotationDraftCompositeLines,
   QuotationDraftPriceTotalBar,
   type CompositeLineLabels,
+  type CompositeLinePricingPatch,
 } from "@/features/quotations/components/quotation-draft-composite-lines";
 import { draftPinTotal } from "@/features/quotations/utils/quotation-draft-compute.util";
 import { resolveQuotationDraftLineGroup } from "@/features/quotations/utils/quotation-draft-line-group.util";
+import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/quotation-draft-line-catalog.util";
 import { newQuotationDraftId } from "@/features/quotations/utils/quotation-draft-id.util";
 import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
 import { AppButton, CheckmarkSelect, MoneyInput, NumericInput } from "@/shared/ui";
@@ -213,8 +215,13 @@ export function QuotationDraftSectionMaterials({
       duplicateLine: t("duplicateLine"),
       removeLine: t("removeLine"),
       rowActions: t("rowActions"),
-      unitPrice: t("unitPrice"),
+      description: t("partsLabourColDescription"),
+      time: t("partsLabourColTime"),
+      costPrice: t("partsLabourColCostPrice"),
+      markup: t("partsLabourColMarkup"),
+      unitPrice: t("partsLabourColSellPrice"),
       lineTotal: t("lineTotal"),
+      quantity: t("qty"),
     }),
     [t],
   );
@@ -363,6 +370,7 @@ export function QuotationDraftSectionMaterials({
       ],
       optionLabelById: Object.fromEntries(path.map((n) => [String(n.id), n.name])),
     });
+    const pricing = quotationDraftLineCatalogPricing(catalog, unit);
 
     onChangeRef.current([
       ...pinsRef.current,
@@ -372,7 +380,11 @@ export function QuotationDraftSectionMaterials({
         composite_item_id: id,
         name,
         quantity: qty,
-        selling_price: unit,
+        selling_price: pricing.sellingPrice,
+        cost_price: pricing.costPrice,
+        markup_percentage: pricing.markupPercentage,
+        default_markup: pricing.defaultMarkup,
+        installation_hours: pricing.installationHours,
         is_composite: isComposite,
         ...groupLookup,
         pin_count: 1,
@@ -643,6 +655,24 @@ export function QuotationDraftSectionMaterials({
         onRemoveLines={(indices) => {
           const drop = new Set(indices);
           onChangeRef.current(pinsRef.current.filter((_, i) => !drop.has(i)));
+        }}
+        onQuantityChange={(lineIndices, quantity) => {
+          const qty = quantity > 0 ? quantity : 1;
+          const current = pinsRef.current;
+          const first = lineIndices[0];
+          if (first == null || !current[first]) return;
+          const drop = new Set(lineIndices.slice(1));
+          onChangeRef.current(
+            current
+              .map((line, index) => (index === first ? { ...line, quantity: qty } : line))
+              .filter((_, index) => !drop.has(index)),
+          );
+        }}
+        onPricingChange={(lineIndices: number[], patch: CompositeLinePricingPatch) => {
+          const touch = new Set(lineIndices);
+          onChangeRef.current(
+            pinsRef.current.map((line, index) => (touch.has(index) ? { ...line, ...patch } : line)),
+          );
         }}
         readOnly={readOnly}
       />

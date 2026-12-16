@@ -26,7 +26,22 @@ import {
 } from "@/shared/utils/quick-create-navigation.util";
 import { sanitizeTitleInput } from "@/shared/form/field-input.util";
 import type { InputWithEndSelectOption } from "@/shared/ui";
-import { AppButton, CheckmarkSelect, DimensionsLwhInput, FieldErrorText, FieldGroup, FormFieldRow, FormSubsection, InputWithEndSelect, MoneyInput, MultiCheckSelect, NumericInput, SurfaceShell, surfaceInputClassName } from "@/shared/ui";
+import {
+  AppButton,
+  CheckmarkSelect,
+  DimensionsLwhInput,
+  FieldErrorText,
+  FieldGroup,
+  FormFieldRow,
+  FormSubsection,
+  InputWithEndSelect,
+  MoneyInput,
+  MultiCheckSelect,
+  NumericInput,
+  SurfaceShell,
+  surfaceInputClassName,
+  dashboardPageSurfaceClassName,
+} from "@/shared/ui";
 import { fetchUnitTypesPage } from "@/features/unit-types/api/unit-type.api";
 import { UnitTypeFormModal } from "@/features/unit-types/components/unit-type-form-modal";
 import type { UnitType } from "@/features/unit-types/types/unit-type.types";
@@ -476,7 +491,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />

@@ -33,13 +33,24 @@ export function listPageSurfaceShellClassName(
   return cn(
     "flex flex-col bg-white dark:bg-slate-950",
     opts?.embedded
-      ? // Quote / nested hosts: natural height so the dashboard page scrolls (no nested table scroll).
-        "w-full shrink-0 overflow-visible"
-      : // Fill remaining viewport: table body scrolls; pagination stays pinned at the foot.
-        "min-h-0 flex-1 overflow-hidden",
-    hideListChrome
-      ? "rounded-none border-dashed"
-      : "rounded-none border border-slate-200 shadow-none ring-0 dark:border-slate-800",
+      ? // Nested in a module frame: flush, no second border/radius.
+        "w-full shrink-0 overflow-visible rounded-none border-0 shadow-none ring-0"
+        : cn(
+          // Fill remaining viewport: table body scrolls; pagination stays pinned at the foot.
+          // Stay inside gutters — negative -mx + parent overflow-x-hidden clipped both table sides.
+          "min-h-0 w-full min-w-0 flex-1 overflow-hidden rounded-none bg-white shadow-none ring-0 dark:bg-slate-950",
+          hideListChrome
+            ? "border border-dashed border-slate-200 dark:border-slate-800"
+            : "border border-slate-200 dark:border-slate-800",
+        ),
+  );
+}
+
+/** Toolbar row above an embedded list table (search inside the module). */
+export function listPageEmbeddedToolbarClassName(): string {
+  return cn(
+    "flex min-w-0 items-center gap-2 border-b border-slate-200 bg-slate-50/80 px-3 py-2.5",
+    "dark:border-slate-800 dark:bg-slate-900/40",
   );
 }
 
@@ -53,7 +64,7 @@ export function listPageRootClassName(opts?: { embedded?: boolean }): string {
   return cn(
     // `dashboard-list-page` marks fill height for DashboardPageScrollHost
     // (no outer page scroll / no empty strip when the sidebar collapses).
-    "dashboard-list-page flex min-h-0 flex-1 flex-col gap-2 overflow-hidden sm:gap-3",
+    "dashboard-list-page flex min-h-0 min-w-0 w-full flex-1 flex-col gap-0 overflow-hidden",
   );
 }
 
@@ -62,9 +73,22 @@ export function listPageCardScrollClassName(): string {
   return "min-h-0 flex-1 overflow-y-auto p-5 sm:p-6 lg:p-8";
 }
 
-/** Scrollable pages (forms) — parent shell already scrolls; keep bottom padding. */
+/** Scrollable pages (forms/details) — flush under chrome; parent pane scrolls. */
 export function dashboardScrollablePageClassName(): string {
-  return "min-h-0 w-full pb-8";
+  return "w-full shrink-0 pb-12";
+}
+
+/**
+ * One continuous page surface (no floating child card).
+ * Width stays inside dashboard gutters so nothing is clipped by overflow-x-hidden.
+ */
+export function dashboardPageSurfaceClassName(): string {
+  return "w-full min-w-0 overflow-visible rounded-none border-0 bg-transparent shadow-none ring-0";
+}
+
+/** Standard create/edit form body padding inside {@link dashboardPageSurfaceClassName}. */
+export function dashboardFormBodyClassName(): string {
+  return "w-full max-w-none space-y-6 px-0 py-5 sm:py-6";
 }
 
 /** Shared empty states for dashboard list panels and detail tabs. */

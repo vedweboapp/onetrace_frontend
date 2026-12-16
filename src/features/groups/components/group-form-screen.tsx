@@ -46,8 +46,10 @@ import {
   FieldGroup,
   FormFieldRow,
   fieldErrorTextClassName,
+  RequiredMark,
   SurfaceShell,
   surfaceInputClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 type Props = {
@@ -343,7 +345,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -417,9 +419,11 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                 <div className={COMPOSITE_ITEMS_GRID}>
                   <span className={compositeHeaderCellClassName}>
                     {tModal("compositeItem")}
+                    <RequiredMark alwaysVisible />
                   </span>
                   <span className={compositeHeaderCellClassName}>
                     {tModal("abbreviation")}
+                    <RequiredMark alwaysVisible />
                   </span>
                   <span className={compositeHeaderCellClassName} aria-hidden />
                   {rows.map((row, idx) => {

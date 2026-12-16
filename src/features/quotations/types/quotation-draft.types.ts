@@ -15,6 +15,14 @@ export type QuotationDraftLine = {
   name: string;
   quantity: number;
   selling_price: number;
+  /** Catalog cost when the line was added (billable parts table). */
+  cost_price?: number;
+  /** Markup % over cost (from catalog `default_markup`, editable on quote later). */
+  markup_percentage?: number;
+  /** Catalog floor markup; quote markup should not go below this. */
+  default_markup?: number;
+  /** Install / fit time from catalog `installation_hours`. */
+  installation_hours?: number;
   /** Selected product group when the line was added (service quote manual lines). */
   group_id?: number | null;
   group_name?: string | null;

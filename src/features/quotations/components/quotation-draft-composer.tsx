@@ -30,9 +30,11 @@ import {
 } from "@/features/quotations/utils/quotation-draft-compute.util";
 import { reorderArray } from "@/features/quotations/utils/quotation-draft-ops.util";
 import { resolveQuotationDraftLineGroup } from "@/features/quotations/utils/quotation-draft-line-group.util";
+import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/quotation-draft-line-catalog.util";
 import {
   QuotationDraftCompositeLines,
   type CompositeLineLabels,
+  type CompositeLinePricingPatch,
 } from "@/features/quotations/components/quotation-draft-composite-lines";
 import {
   buildQuotationSectionScopeHref,
@@ -479,8 +481,13 @@ export function QuotationDraftComposer({
       duplicateLine: t("duplicateLine"),
       removeLine: t("removeLine"),
       rowActions: t("rowActions"),
-      unitPrice: t("unitPrice"),
+      description: t("partsLabourColDescription"),
+      time: t("partsLabourColTime"),
+      costPrice: t("partsLabourColCostPrice"),
+      markup: t("partsLabourColMarkup"),
+      unitPrice: t("partsLabourColSellPrice"),
       lineTotal: t("lineTotal"),
+      quantity: t("qty"),
     }),
     [t],
   );
@@ -907,6 +914,20 @@ export function QuotationDraftComposer({
     }));
   }
 
+  function patchSectionLines(si: number, lineIndices: number[], patch: CompositeLinePricingPatch | Partial<QuotationDraftLine>) {
+    const touch = new Set(lineIndices);
+    patchDraft((d) => ({
+      sections: d.sections.map((s, i) =>
+        i === si
+          ? {
+              ...s,
+              section_pins: (s.section_pins ?? []).map((ln, k) => (touch.has(k) ? { ...ln, ...patch } : ln)),
+            }
+          : s,
+      ),
+    }));
+  }
+
   function updateLine(si: number, pi: number, li: number, patch: Partial<QuotationDraftLine>) {
     patchDraft((d) => ({
       sections: d.sections.map((s, i) =>
@@ -925,6 +946,43 @@ export function QuotationDraftComposer({
           : s,
       ),
     }));
+  }
+
+  function patchPlotLines(
+    si: number,
+    pi: number,
+    lineIndices: number[],
+    patch: CompositeLinePricingPatch | Partial<QuotationDraftLine>,
+  ) {
+    const touch = new Set(lineIndices);
+    patchDraft((d) => ({
+      sections: d.sections.map((s, i) =>
+        i === si
+          ? {
+              ...s,
+              plots: s.plots.map((p, j) =>
+                j === pi
+                  ? { ...p, pins: p.pins.map((ln, k) => (touch.has(k) ? { ...ln, ...patch } : ln)) }
+                  : p,
+              ),
+            }
+          : s,
+      ),
+    }));
+  }
+
+  function setAggregatedQuantity(
+    pins: QuotationDraftLine[],
+    lineIndices: number[],
+    quantity: number,
+  ): QuotationDraftLine[] {
+    const qty = quantity > 0 ? quantity : 1;
+    const first = lineIndices[0];
+    if (first == null || !pins[first]) return pins;
+    const drop = new Set(lineIndices.slice(1));
+    return pins
+      .map((line, index) => (index === first ? { ...line, quantity: qty } : line))
+      .filter((_, index) => !drop.has(index));
   }
 
   function updatePlotName(si: number, pi: number, name: string) {
@@ -1084,13 +1142,18 @@ export function QuotationDraftComposer({
       groups,
       optionLabelById: Object.fromEntries(groupOptions.filter((o) => o.value).map((o) => [o.value, o.label])),
     });
+    const pricing = quotationDraftLineCatalogPricing(picked, unit);
     const newLine: QuotationDraftLine = {
       id: newQuotationDraftId("line"),
       pin_id: null,
       composite_item_id: id,
       name: label,
       quantity,
-      selling_price: unit,
+      selling_price: pricing.sellingPrice,
+      cost_price: pricing.costPrice,
+      markup_percentage: pricing.markupPercentage,
+      default_markup: pricing.defaultMarkup,
+      installation_hours: pricing.installationHours,
       is_composite: false,
       ...group,
       pin_count: 1,
@@ -1897,6 +1960,19 @@ export function QuotationDraftComposer({
                     labels={compositeLineLabels}
                     onDuplicateLine={(li) => openDuplicatePrompt({ kind: "section-line", si, li })}
                     onRemoveLines={(indices) => removeSectionCompositeLines(si, indices)}
+                    onQuantityChange={(lineIndices, quantity) => {
+                      patchDraft((d) => ({
+                        sections: d.sections.map((s, i) =>
+                          i === si
+                            ? {
+                                ...s,
+                                section_pins: setAggregatedQuantity(s.section_pins ?? [], lineIndices, quantity),
+                              }
+                            : s,
+                        ),
+                      }));
+                    }}
+                    onPricingChange={(lineIndices, patch) => patchSectionLines(si, lineIndices, patch)}
                     onCompositeClick={({ compositeItemId, displayName, lineIndices }) => {
                       const fallbackCompositeId = lineIndices
                         .map((lineIndex) => section.section_pins?.[lineIndex]?.composite_item_id ?? null)
@@ -1990,6 +2066,23 @@ export function QuotationDraftComposer({
                           compositeLineLabels={compositeLineLabels}
                           onDuplicateLine={(li) => openDuplicatePrompt({ kind: "line", si, pi, li })}
                           onRemoveLines={(indices) => removePlotCompositeLines(si, pi, indices)}
+                          onQuantityChange={(lineIndices, quantity) => {
+                            patchDraft((d) => ({
+                              sections: d.sections.map((s, i) =>
+                                i === si
+                                  ? {
+                                      ...s,
+                                      plots: s.plots.map((p, j) =>
+                                        j === pi
+                                          ? { ...p, pins: setAggregatedQuantity(p.pins, lineIndices, quantity) }
+                                          : p,
+                                      ),
+                                    }
+                                  : s,
+                              ),
+                            }));
+                          }}
+                          onPricingChange={(lineIndices, patch) => patchPlotLines(si, pi, lineIndices, patch)}
                           onCompositeClick={({ compositeItemId, displayName, lineIndices }) => {
                             const fallbackCompositeId = lineIndices
                               .map((lineIndex) => plot.pins?.[lineIndex]?.composite_item_id ?? null)
@@ -2090,6 +2183,8 @@ type PlotBlockProps = {
   compositeLineLabels: CompositeLineLabels;
   onDuplicateLine: (li: number) => void;
   onRemoveLines: (lineIndices: number[]) => void;
+  onQuantityChange?: (lineIndices: number[], quantity: number) => void;
+  onPricingChange?: (lineIndices: number[], patch: CompositeLinePricingPatch) => void;
   onCompositeClick?: (args: {
     compositeItemId: number;
     repeatCount: number;
@@ -2116,6 +2211,8 @@ function PlotBlock({
   compositeLineLabels,
   onDuplicateLine,
   onRemoveLines,
+  onQuantityChange,
+  onPricingChange,
   onCompositeClick,
   onSummaryClick,
   readOnly = false,
@@ -2350,6 +2447,8 @@ function PlotBlock({
             labels={compositeLineLabels}
             onDuplicateLine={onDuplicateLine}
             onRemoveLines={onRemoveLines}
+            onQuantityChange={onQuantityChange}
+            onPricingChange={onPricingChange}
             onCompositeClick={onCompositeClick}
             readOnly={readOnly}
           />

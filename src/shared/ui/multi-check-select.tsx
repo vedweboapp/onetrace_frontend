@@ -220,7 +220,7 @@ export function MultiCheckSelect({
   const canOpen = !disabled || showAdd;
 
   const triggerClass = cn(
-    "field-control field-control--grow flex min-h-[var(--form-control-height,2.5rem)] w-full min-w-0 items-start rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-left text-slate-900 outline-none transition",
+    "field-control field-control--grow flex min-h-[var(--form-control-height,2.5rem)] w-full min-w-0 items-start rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-slate-900 outline-none transition shadow-none",
     "text-[length:var(--dash-body-size,0.875rem)]",
     "hover:border-[color:var(--dash-accent,#111111)] hover:bg-slate-50",
     "focus-visible:border-[color:var(--dash-accent,#111111)] focus-visible:ring-2 focus-visible:ring-[color:var(--dash-accent,#111111)]/20",

@@ -401,11 +401,16 @@ export function DashboardHeader() {
 
   return (
     <header className="flex h-auto shrink-0 flex-col bg-white dark:bg-slate-950">
-      <div className="flex h-14 items-center justify-between gap-2 px-4 lg:px-6">
+      <div
+        className={cn(
+          "flex h-14 items-center justify-between gap-2",
+          dashboardContentHorizontalGutterClassName,
+        )}
+      >
         <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
           {!isBoron ? sidebarToggle : null}
           <div className="min-w-0 flex-1">
-            <div className="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="min-w-0 truncate text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
               {sectionTitle}
             </div>
           </div>

@@ -11,6 +11,7 @@ import {
 import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import { updateGroup } from "@/features/groups/api/group.api";
+import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/quotation-draft-line-catalog.util";
 import { GroupAddItemsModal } from "@/features/groups/components/group-add-items-modal";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
 import type { Group } from "@/features/groups/types/group.types";
@@ -51,6 +52,10 @@ export type GroupLinkedItemAddPayload = {
   itemId: number;
   name: string;
   unitPrice: number;
+  costPrice?: number;
+  markupPercentage?: number;
+  defaultMarkup?: number;
+  installationHours?: number;
   isComposite: boolean;
   groupId: number;
   groupName: string;
@@ -205,34 +210,34 @@ export function GroupDetailBody({
             <DetailLinkedTable
                 rowNumberHeader={t("detail.colNo")}
                 columns={[
-                  { id: "item", header: t("detail.colItem"), widthClass: onAddLinkedItem ? "w-[34%]" : "w-[38%]" },
+                  { id: "item", header: t("detail.colItem"), widthClass: "min-w-0 w-auto" },
                   {
                     id: "components",
                     header: t("detail.colComponentCount"),
                     narrow: true,
                     align: "right",
-                    widthClass: "w-[12%]",
+                    widthClass: "w-28",
                   },
                   {
                     id: "qty",
                     header: t("detail.colQuantity"),
                     narrow: true,
                     align: "right",
-                    widthClass: "w-[10%]",
+                    widthClass: "w-20",
                   },
                   {
                     id: "cost",
                     header: t("detail.colCost"),
                     narrow: true,
                     align: "right",
-                    widthClass: "w-[16%]",
+                    widthClass: "w-28",
                   },
                   {
                     id: "sell",
                     header: t("detail.colSell"),
                     narrow: true,
                     align: "right",
-                    widthClass: "w-[16%]",
+                    widthClass: "w-28",
                   },
                   ...(onAddLinkedItem
                     ? [
@@ -241,7 +246,7 @@ export function GroupDetailBody({
                           header: "",
                           narrow: true as const,
                           align: "right" as const,
-                          widthClass: "w-[8%]",
+                          widthClass: "w-12",
                         },
                       ]
                     : []),
@@ -327,15 +332,22 @@ export function GroupDetailBody({
                               {
                                 id: "add",
                                 label: addActionLabel ?? "Add",
-                                onSelect: () =>
+                                icon: Plus,
+                                onSelect: () => {
+                                  const pricing = quotationDraftLineCatalogPricing(composite, sellNum);
                                   onAddLinkedItem({
                                     itemId: entry.item,
                                     name: itemName === "—" ? `#${entry.item}` : itemName,
-                                    unitPrice: sellNum,
+                                    unitPrice: pricing.sellingPrice,
+                                    costPrice: pricing.costPrice,
+                                    markupPercentage: pricing.markupPercentage,
+                                    defaultMarkup: pricing.defaultMarkup,
+                                    installationHours: pricing.installationHours,
                                     isComposite: Boolean(composite?.is_composite),
                                     groupId: detail.id,
                                     groupName: detail.name?.trim() || `#${detail.id}`,
-                                  }),
+                                  });
+                                },
                               },
                             ]}
                           />

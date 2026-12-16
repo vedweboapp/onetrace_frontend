@@ -42,6 +42,7 @@ export function CustomizableAppTabs({
   className,
   ariaLabel,
   panelIdPrefix,
+  variant,
 }: CustomizableAppTabsProps) {
   const t = useTranslations("Dashboard.common.customizeTabs");
   const labels: CustomizableAppTabsLabels = {
@@ -222,14 +223,15 @@ export function CustomizableAppTabs({
       : null;
 
   return (
-    <div ref={rootRef} className={cn("flex min-w-0 items-end gap-1", className)}>
+    <div ref={rootRef} className={cn("flex min-w-0 items-stretch gap-1 border-b border-slate-200 dark:border-slate-800", className)}>
       <AppTabs
         tabs={visibleTabs}
         value={value}
         onValueChange={onValueChange}
         ariaLabel={ariaLabel}
         panelIdPrefix={panelIdPrefix}
-        className="min-w-0 flex-1"
+        variant={variant}
+        className="min-w-0 flex-1 border-b-0"
       />
       <button
         ref={buttonRef}
@@ -239,7 +241,7 @@ export function CustomizableAppTabs({
         aria-haspopup="dialog"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "mb-px flex size-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-slate-500 transition",
+          "mb-0 flex size-9 shrink-0 items-center justify-center self-center rounded-md border border-transparent text-slate-500 transition",
           "hover:border-slate-200 hover:bg-slate-50 hover:text-slate-800",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:ring-offset-2",
           "dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:focus-visible:ring-slate-600",
