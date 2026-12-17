@@ -17,6 +17,7 @@ import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { TransformableImageExtension } from "./transformable-image-extension";
+import { normalizeTableCellStyle } from "./table-cell-styles";
 import { PinsTableExtension } from "./pins-table-extension";
 import { SignatureExtension } from "./signature-extension";
 import { TemplateVariablePillExtension } from "./template-variable-pill-extension";
@@ -1348,12 +1349,18 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
                   borderless,
                 });
                 targetTableNode.descendants((node, position) => {
+                  const nodePosition = targetTablePosition + 1 + position;
                   if (node.type.name === "tableCell") {
                     transaction = transaction.setNodeMarkup(
-                      targetTablePosition + 1 + position,
+                      nodePosition,
                       undefined,
                       { ...node.attrs, borderless },
                     );
+                  } else if (node.type.name === "tableRow" && borderless) {
+                    transaction = transaction.setNodeMarkup(nodePosition, undefined, {
+                      ...node.attrs,
+                      rowHeight: null,
+                    });
                   }
                 });
                 view.dispatch(transaction);
@@ -1377,7 +1384,7 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
           </div>
         </div>
       )}
-      {coords.rowHandle && (
+      {coords.rowHandle && !coords.isColumns && (
         <div
           role="separator"
           aria-label="Resize table row height"
@@ -1663,7 +1670,7 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
       .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table) td,
       .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table) th {
         border: 1px solid #cbd5e1;
-        padding: 6px 8px;
+        padding: 0 !important;
         min-width: 24px;
         max-width: 0;
         vertical-align: top;
@@ -1673,8 +1680,10 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         word-break: break-word;
       }
       .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table) td > p,
-      .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table) th > p {
-        margin: 0;
+      .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table) th > p,
+      .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table) td > div[data-template-paragraph],
+      .template-doc-editor .ProseMirror table:not(.pins-preview-table):not(.subform-preview-table) th > div[data-template-paragraph] {
+        margin: 0 !important;
         max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1748,6 +1757,11 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         display: table-row !important;
         min-width: unset !important;
       }
+      .template-doc-editor .ProseMirror table.borderless-table tr,
+      .template-doc-editor .ProseMirror table[data-borderless="true"] tr,
+      .template-doc-editor .ProseMirror table:has(td.borderless-cell) tr {
+        height: auto !important;
+      }
 
       /* 4. Restore td as standard table cell with proper width */
       .template-doc-editor .ProseMirror table.borderless-table td,
@@ -1761,7 +1775,8 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         position: relative !important;
         border: none !important;
         outline: none !important;
-        padding: 2px 6px !important;
+        padding: 0 !important;
+        vertical-align: top !important;
         background: transparent !important;
         overflow: visible !important;
         word-break: normal !important;
@@ -2400,10 +2415,10 @@ export function preserveSpacesInHtml(html: string): string {
     const isBorderless = attrs.includes("borderless");
 
     const defaultCellStyles = isBorderless
-      ? "border: none; outline: none; padding: 4px 10px; vertical-align: middle;"
+      ? "border: none; outline: none; padding: 0; vertical-align: top;"
       : isHeader
-      ? "border: 1px solid #cbd5e1; padding: 6px 10px; background-color: #f1f5f9; font-weight: 600; text-align: left; color: #475569; vertical-align: top;"
-      : "border: 1px solid #cbd5e1; padding: 6px 10px; vertical-align: top;";
+      ? "border: 1px solid #cbd5e1; padding: 0; background-color: #f1f5f9; font-weight: 600; text-align: left; color: #475569; vertical-align: top;"
+      : "border: 1px solid #cbd5e1; padding: 0; vertical-align: top;";
 
     const colMatch = attrs.match(/\bcolwidth="([^"]+)"/i);
     let totalWidth = 0;
@@ -2415,13 +2430,14 @@ export function preserveSpacesInHtml(html: string): string {
 
     if (attrs.includes("style=")) {
       return match.replace(/style="([^"]*)"/i, (_sMatch: string, styleVal: string) => {
-        let updated = styleVal;
+        let updated = normalizeTableCellStyle(styleVal);
         if (totalWidth > 0 && !/width\s*:/i.test(updated)) {
           updated = `width: ${totalWidth}px; ${updated}`.trim();
         }
         if (!/border\s*:/i.test(updated)) {
           updated = `${defaultCellStyles} ${updated}`.trim();
         }
+        updated = `${updated}; padding: 0; vertical-align: top`;
         return `style="${updated}"`;
       });
     } else {
@@ -2601,10 +2617,12 @@ const CustomTableCell = TableCell.extend({
       HTMLAttributes["data-borderless"] === "true";
 
     const baseStyle = isBorderless
-      ? "border: none; outline: none; padding: 4px 10px; vertical-align: middle; box-sizing: border-box; overflow: hidden; word-break: break-word;"
-      : "border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; box-sizing: border-box; overflow: hidden; word-break: break-word;";
+      ? "border: none; outline: none; padding: 0; vertical-align: top; box-sizing: border-box; overflow: hidden; word-break: break-word;"
+      : "border: 1px solid #cbd5e1; padding: 0; vertical-align: top; box-sizing: border-box; overflow: hidden; word-break: break-word;";
 
-    const finalStyle = style ? `${baseStyle} ${style}`.trim() : baseStyle;
+    const finalStyle = style
+      ? `${baseStyle} ${normalizeTableCellStyle(style)}; padding: 0; vertical-align: top;`.trim()
+      : baseStyle;
 
     return [
       "td",
@@ -2635,10 +2653,12 @@ const CustomTableHeader = TableHeader.extend({
       HTMLAttributes["data-borderless"] === "true";
 
     const baseStyle = isBorderless
-      ? "border: none; outline: none; padding: 4px 10px; vertical-align: middle; box-sizing: border-box; overflow: hidden; word-break: break-word;"
-      : "border: 1px solid #cbd5e1; padding: 6px 8px; background-color: #f1f5f9; font-weight: 600; text-align: left; color: #475569; vertical-align: top; box-sizing: border-box; overflow: hidden; word-break: break-word;";
+      ? "border: none; outline: none; padding: 0; vertical-align: top; box-sizing: border-box; overflow: hidden; word-break: break-word;"
+      : "border: 1px solid #cbd5e1; padding: 0; background-color: #f1f5f9; font-weight: 600; text-align: left; color: #475569; vertical-align: top; box-sizing: border-box; overflow: hidden; word-break: break-word;";
 
-    const finalStyle = style ? `${baseStyle} ${style}`.trim() : baseStyle;
+    const finalStyle = style
+      ? `${baseStyle} ${normalizeTableCellStyle(style)}; padding: 0; vertical-align: top;`.trim()
+      : baseStyle;
 
     return [
       "th",
@@ -2682,7 +2702,7 @@ const TemplateParagraphExtension = TiptapNode.create({
   name: "paragraph",
   group: "block",
   content: "inline*",
-  priority: 60,
+  priority: 110,
   parseHTML() {
     return [{ tag: "div[data-template-paragraph]" }, { tag: "p" }];
   },
