@@ -9,10 +9,12 @@ import { createGroup, fetchGroup, fetchGroupsPage, updateGroup } from "@/feature
 import {
   validateGroupCompositeRows,
   normalizeGroupAbbreviation,
+  fillGroupRowWithItem,
   GROUP_ABBREVIATION_MAX_LENGTH,
   type GroupCompositeRowError,
 } from "@/features/groups/utils/group-composite-rows.util";
 import { fetchItemsPage } from "@/features/items/api/item.api";
+import { ItemSourceSearch } from "@/features/items/components/item-source-search";
 import type { Item } from "@/features/items/types/item.types";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import {
@@ -47,7 +49,6 @@ import {
   FormFieldRow,
   fieldErrorTextClassName,
   LineItemsAddBar,
-  LineItemsAddButton,
   LineItemsCard,
   LineItemsCell,
   LineItemsRemoveCell,
@@ -231,6 +232,11 @@ export function GroupFormScreen({ mode, groupId }: Props) {
       cancelled = true;
     };
   }, [groupId, isEdit, t]);
+
+  const pickedItemIds = React.useMemo(
+    () => new Set(rows.map((r) => Number(r.item)).filter((n) => Number.isFinite(n) && n > 0)),
+    [rows],
+  );
 
   function normalizeRows(next: CompositeRow[]): CompositeRow[] {
     return next.length > 0 ? next : [{ id: nextRowId(), item: "", abbreviation: "" }];
@@ -451,7 +457,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                           placeholder={tModal("abbreviationPlaceholder")}
                           className={cn(
                             surfaceInputClassName,
-                            "h-8 w-full rounded-lg text-sm",
+                            "h-8 w-full text-sm",
                             errors?.abbreviation && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
                           )}
                         />
@@ -461,7 +467,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                       </LineItemsCell>
                       <LineItemsRemoveCell
                         label={tModal("removeCompositeItem")}
-                        disabled={submitting || rows.length <= 1}
+                        disabled={submitting || (rows.length <= 1 && !row.item && !row.abbreviation)}
                         onRemove={() => {
                           setRowErrors((prev) => {
                             const { [row.id]: _, ...rest } = prev;
@@ -475,12 +481,20 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                   })}
                 </LineItemsTable>
                 <LineItemsAddBar>
-                  <LineItemsAddButton
+                  <ItemSourceSearch
+                    sources={["prebuild", "item"]}
                     disabled={submitting}
-                    onClick={() => setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "" }])}
-                  >
-                    {tModal("addCompositeItem")}
-                  </LineItemsAddButton>
+                    excludeIds={pickedItemIds}
+                    onPick={(pick) => {
+                      if (pick.item) {
+                        const picked = pick.item;
+                        setCompositeOptions((prev) =>
+                          prev.some((o) => o.id === picked.id) ? prev : [...prev, picked],
+                        );
+                      }
+                      setRows((prev) => fillGroupRowWithItem(prev, String(pick.itemId), nextRowId));
+                    }}
+                  />
                 </LineItemsAddBar>
               </LineItemsCard>
             </div>

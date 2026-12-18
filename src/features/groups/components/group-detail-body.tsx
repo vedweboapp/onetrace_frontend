@@ -67,6 +67,7 @@ export function GroupDetailBody({
   onSaved,
   onOpenSubgroup,
   onAddLinkedItem,
+  onAddManyLinkedItems,
   addActionLabel,
   embedded = false,
 }: {
@@ -79,11 +80,13 @@ export function GroupDetailBody({
   /** When set, subgroup open stays in-host (quote embed) instead of router.push. */
   onOpenSubgroup?: (id: number, name: string) => void;
   onAddLinkedItem?: (payload: GroupLinkedItemAddPayload) => void;
+  onAddManyLinkedItems?: (payloads: GroupLinkedItemAddPayload[]) => void;
   addActionLabel?: string;
 }) {
   const t = useTranslations("Dashboard.groups");
   const tMeta = useTranslations("Dashboard.common.detail");
   const tActions = useTranslations("Dashboard.common.actions");
+  const tDraft = useTranslations("Dashboard.quotations.draft");
   const router = useRouter();
   const { formatMoneyValue: moneyDisplay } = useOrgCurrency();
   const linkedItems = detail.items ?? [];
@@ -91,6 +94,11 @@ export function GroupDetailBody({
   const [compositeById, setCompositeById] = React.useState<Map<number, CompositeItem>>(new Map());
   const [addSubgroupOpen, setAddSubgroupOpen] = React.useState(false);
   const [addItemsOpen, setAddItemsOpen] = React.useState(false);
+  const [selectedLinkedIds, setSelectedLinkedIds] = React.useState<Set<number>>(() => new Set());
+
+  React.useEffect(() => {
+    setSelectedLinkedIds(new Set());
+  }, [detail.id]);
 
   const patchField = useDetailPatch(
     (body: Parameters<typeof updateGroup>[1]) => updateGroup(detail.id, body),
@@ -210,11 +218,99 @@ export function GroupDetailBody({
           )}
         </DetailPanelCard>
 
-        <DetailPanelCard title={t("detail.sectionItems")} headerRight={addItemButton}>
+        <DetailPanelCard
+          title={t("detail.sectionItems")}
+          headerRight={
+            embedded && onAddManyLinkedItems && selectedLinkedIds.size > 0 ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  {tDraft("partsLabourSelectedCount", { count: selectedLinkedIds.size })}
+                </span>
+                <AppButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  className="gap-1"
+                  onClick={() => {
+                    const payloads: GroupLinkedItemAddPayload[] = [];
+                    for (const entry of linkedItems) {
+                      if (!selectedLinkedIds.has(entry.item)) continue;
+                      const composite = compositeById.get(entry.item);
+                      const itemName = entry.item_name ?? composite?.name ?? `#${entry.item}`;
+                      const sellPrice =
+                        entry.item_selling_price ?? entry.selling_price ?? composite?.selling_price;
+                      const sellNum =
+                        typeof sellPrice === "number"
+                          ? sellPrice
+                          : Number.parseFloat(String(sellPrice ?? "")) || 0;
+                      const pricing = quotationDraftLineCatalogPricing(composite, sellNum);
+                      payloads.push({
+                        itemId: entry.item,
+                        name: itemName === "—" ? `#${entry.item}` : itemName,
+                        unitPrice: pricing.sellingPrice,
+                        costPrice: pricing.costPrice,
+                        markupPercentage: pricing.markupPercentage,
+                        defaultMarkup: pricing.defaultMarkup,
+                        installationHours: pricing.installationHours,
+                        isComposite: Boolean(composite?.is_composite),
+                        groupId: detail.id,
+                        groupName: detail.name?.trim() || `#${detail.id}`,
+                      });
+                    }
+                    if (payloads.length > 0) {
+                      onAddManyLinkedItems(payloads);
+                      setSelectedLinkedIds(new Set());
+                    }
+                  }}
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                  {tDraft("partsLabourAddSelected")}
+                </AppButton>
+                <AppButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setSelectedLinkedIds(new Set())}
+                >
+                  {tDraft("partsLabourClearSelection")}
+                </AppButton>
+              </div>
+            ) : (
+              addItemButton
+            )
+          }
+        >
           {linkedItems.length > 0 ? (
             <DetailLinkedTable
                 rowNumberHeader={t("detail.colNo")}
                 columns={[
+                  ...(embedded && onAddManyLinkedItems
+                    ? [
+                        {
+                          id: "select",
+                          header: (
+                            <input
+                              type="checkbox"
+                              aria-label={tDraft("partsLabourAddSelected")}
+                              checked={
+                                linkedItems.length > 0 &&
+                                linkedItems.every((e) => selectedLinkedIds.has(e.item))
+                              }
+                              onChange={() => {
+                                setSelectedLinkedIds((prev) => {
+                                  if (linkedItems.every((e) => prev.has(e.item))) return new Set();
+                                  return new Set(linkedItems.map((e) => e.item));
+                                });
+                              }}
+                              className="size-4 cursor-pointer rounded border-slate-300 accent-blue-600"
+                            />
+                          ),
+                          narrow: true as const,
+                          align: "center" as const,
+                          widthClass: "w-10",
+                        },
+                      ]
+                    : []),
                   { id: "item", header: t("detail.colItem"), widthClass: "min-w-0 w-auto" },
                   {
                     id: "components",
@@ -270,6 +366,30 @@ export function GroupDetailBody({
                       : Number.parseFloat(String(sellPrice ?? "")) || 0;
                   return (
                     <DetailLinkedTableRow key={`${entry.id ?? index}-${entry.item}`} index={index}>
+                      {embedded && onAddManyLinkedItems ? (
+                        <DetailLinkedTableTd
+                          narrow
+                          className={detailLinkedTableCellClassName({
+                            align: "center",
+                            narrow: true,
+                          })}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={itemName}
+                            checked={selectedLinkedIds.has(entry.item)}
+                            onChange={() => {
+                              setSelectedLinkedIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(entry.item)) next.delete(entry.item);
+                                else next.add(entry.item);
+                                return next;
+                              });
+                            }}
+                            className="size-4 cursor-pointer rounded border-slate-300 accent-blue-600"
+                          />
+                        </DetailLinkedTableTd>
+                      ) : null}
                       <DetailLinkedTableTd
                         className={detailLinkedTableCellClassName({
                           align: "left",
@@ -377,6 +497,7 @@ export function GroupDetailBody({
           )}
         </DetailPanelCard>
 
+        {embedded ? null : (
         <DetailSystemMetadataSection
           createdAt={detail.created_at}
           modifiedAt={detail.modified_at}
@@ -392,6 +513,7 @@ export function GroupDetailBody({
             notModifiedYet: tMeta("notModifiedYet"),
           }}
         />
+        )}
       </div>
 
       <GroupAddSubgroupModal
