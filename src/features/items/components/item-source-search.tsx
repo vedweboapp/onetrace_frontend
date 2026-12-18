@@ -8,6 +8,8 @@ import { fetchGroup, fetchGroupsPage } from "@/features/groups/api/group.api";
 import type { Group, GroupItemRef } from "@/features/groups/types/group.types";
 import { fetchItemsPage } from "@/features/items/api/item.api";
 import type { Item } from "@/features/items/types/item.types";
+import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
+import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import { parseItemNumber } from "@/features/items/utils/item-pricing.util";
 import { cn } from "@/core/utils/http.util";
 
@@ -74,20 +76,25 @@ export function ItemSourceSearch({
   const [query, setQuery] = React.useState("");
   const [source, setSource] = React.useState<ItemSource>(sources[0] ?? "item");
   const [items, setItems] = React.useState<Item[]>([]);
+  const [prebuilds, setPrebuilds] = React.useState<CompositeItem[]>([]);
   const [catalogue, setCatalogue] = React.useState<CatalogueRow[]>([]);
   const [loaded, setLoaded] = React.useState(false);
   const wantsCatalogue = sources.includes("catalogue");
+  const wantsPrebuild = sources.includes("prebuild") || wantsCatalogue;
+  const wantsItem = sources.includes("item") || wantsCatalogue;
 
   React.useEffect(() => {
     if (!open || loaded) return;
     let cancelled = false;
     (async () => {
-      const [itemsRes, groupsRes] = await Promise.allSettled([
-        fetchItemsPage(1, 200, { isActive: true, dropdown: true }),
+      const [itemsRes, prebuildsRes, groupsRes] = await Promise.allSettled([
+        wantsItem ? fetchItemsPage(1, 200, { isActive: true, isComposite: false, dropdown: true }) : Promise.resolve(null),
+        wantsPrebuild ? fetchCompositeItemsPage(1, 200, { is_active: true, dropdown: true }) : Promise.resolve(null),
         wantsCatalogue ? fetchGroupsPage(1, 200, { dropdown: true }) : Promise.resolve(null),
       ]);
       if (cancelled) return;
-      if (itemsRes.status === "fulfilled") setItems(itemsRes.value.items);
+      if (itemsRes.status === "fulfilled" && itemsRes.value) setItems(itemsRes.value.items);
+      if (prebuildsRes.status === "fulfilled" && prebuildsRes.value) setPrebuilds(prebuildsRes.value.items);
       if (wantsCatalogue && groupsRes.status === "fulfilled" && groupsRes.value) {
         let groups = groupsRes.value.items;
         // List payloads may omit linked items; load details for those groups.
@@ -108,7 +115,7 @@ export function ItemSourceSearch({
     return () => {
       cancelled = true;
     };
-  }, [open, loaded, wantsCatalogue]);
+  }, [open, loaded, wantsCatalogue, wantsItem, wantsPrebuild]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -147,7 +154,12 @@ export function ItemSourceSearch({
     };
   }, [open]);
 
-  const itemById = React.useMemo(() => new Map(items.map((row) => [row.id, row])), [items]);
+  const itemById = React.useMemo(() => {
+    const map = new Map<number, Item>();
+    for (const row of items) map.set(row.id, row);
+    for (const row of prebuilds) map.set(row.id, row as unknown as Item);
+    return map;
+  }, [items, prebuilds]);
 
   const options = React.useMemo<Option[]>(() => {
     const q = query.trim().toLowerCase();
@@ -183,10 +195,9 @@ export function ItemSourceSearch({
       return out;
     }
 
-    for (const row of items) {
+    const list: Item[] = source === "prebuild" ? (prebuilds as unknown as Item[]) : items;
+    for (const row of list) {
       if (excludeIds?.has(row.id)) continue;
-      const isPrebuild = Boolean(row.is_composite);
-      if (source === "prebuild" ? !isPrebuild : isPrebuild) continue;
       const name = row.name?.trim() || `#${row.id}`;
       if (!match(name, row.sku != null ? String(row.sku) : "")) continue;
       out.push({
@@ -201,7 +212,7 @@ export function ItemSourceSearch({
       if (out.length >= MAX_RESULTS) break;
     }
     return out;
-  }, [catalogue, excludeIds, itemById, items, query, source]);
+  }, [catalogue, excludeIds, itemById, items, prebuilds, query, source]);
 
   const labels: Record<ItemSource, string> = {
     catalogue: t("catalogue"),

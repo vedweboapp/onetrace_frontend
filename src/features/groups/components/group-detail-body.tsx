@@ -12,9 +12,11 @@ import { fetchCompositeItemsPage } from "@/features/composite-items/api/composit
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import { updateGroup } from "@/features/groups/api/group.api";
 import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/quotation-draft-line-catalog.util";
-import { GroupAddItemsModal } from "@/features/groups/components/group-add-items-modal";
+import { ItemSourceSearch, type ItemSourcePick } from "@/features/items/components/item-source-search";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
-import type { Group } from "@/features/groups/types/group.types";
+import type { Group, GroupItemRef } from "@/features/groups/types/group.types";
+import { normalizeGroupAbbreviation } from "@/features/groups/utils/group-composite-rows.util";
+import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { pushGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
 import { useRouter } from "@/i18n/navigation";
 import { routes } from "@/shared/config/routes";
@@ -93,7 +95,7 @@ export function GroupDetailBody({
   const subgroups = detail.subgroups ?? [];
   const [compositeById, setCompositeById] = React.useState<Map<number, CompositeItem>>(new Map());
   const [addSubgroupOpen, setAddSubgroupOpen] = React.useState(false);
-  const [addItemsOpen, setAddItemsOpen] = React.useState(false);
+  const [addingPart, setAddingPart] = React.useState(false);
   const [selectedLinkedIds, setSelectedLinkedIds] = React.useState<Set<number>>(() => new Set());
 
   React.useEffect(() => {
@@ -139,17 +141,50 @@ export function GroupDetailBody({
     </AppButton>
   );
 
-  const addItemButton = (
-    <AppButton
-      type="button"
-      variant="secondary"
-      size="sm"
-      className="gap-1.5"
-      onClick={() => setAddItemsOpen(true)}
-    >
-      <Plus className="size-3.5" aria-hidden />
-      {t("detail.addItem")}
-    </AppButton>
+  const linkedItemIds = React.useMemo(
+    () => new Set(linkedItems.map((entry) => entry.item)),
+    [linkedItems],
+  );
+
+  const handlePickPart = React.useCallback(
+    async (pick: ItemSourcePick) => {
+      if (addingPart || linkedItemIds.has(pick.itemId)) return;
+      const words = pick.name.trim().split(/\s+/).filter(Boolean);
+      const rawAbbr =
+        words.length >= 2
+          ? words.map((w) => w[0] ?? "").join("")
+          : pick.name.replace(/[^a-zA-Z0-9]/g, "").slice(0, 3);
+      const abbreviation = normalizeGroupAbbreviation(rawAbbr) || "IT";
+
+      setAddingPart(true);
+      try {
+        const merged: GroupItemRef[] = [
+          ...linkedItems.map((entry) => ({
+            item: entry.item,
+            abbreviation: entry.abbreviation,
+          })),
+          { item: pick.itemId, abbreviation },
+        ];
+        await updateGroup(detail.id, { items: merged });
+        toastSuccess(t("modal.updatedToast"));
+        onSaved?.();
+      } catch (error) {
+        toastApiError(error, t("modal.compositeLoadError"));
+      } finally {
+        setAddingPart(false);
+      }
+    },
+    [addingPart, detail.id, linkedItemIds, linkedItems, onSaved, t],
+  );
+
+  const addItemSearch = (
+    <ItemSourceSearch
+      sources={["prebuild", "item"]}
+      excludeIds={linkedItemIds}
+      disabled={addingPart}
+      onPick={(pick) => void handlePickPart(pick)}
+      className="w-64 sm:w-72"
+    />
   );
 
   return (
@@ -230,7 +265,6 @@ export function GroupDetailBody({
                   type="button"
                   variant="primary"
                   size="sm"
-                  className="gap-1"
                   onClick={() => {
                     const payloads: GroupLinkedItemAddPayload[] = [];
                     for (const entry of linkedItems) {
@@ -263,7 +297,6 @@ export function GroupDetailBody({
                     }
                   }}
                 >
-                  <Plus className="size-3.5" aria-hidden />
                   {tDraft("partsLabourAddSelected")}
                 </AppButton>
                 <AppButton
@@ -276,7 +309,7 @@ export function GroupDetailBody({
                 </AppButton>
               </div>
             ) : (
-              addItemButton
+              addItemSearch
             )
           }
         >
@@ -365,7 +398,11 @@ export function GroupDetailBody({
                       ? sellPrice
                       : Number.parseFloat(String(sellPrice ?? "")) || 0;
                   return (
-                    <DetailLinkedTableRow key={`${entry.id ?? index}-${entry.item}`} index={index}>
+                    <DetailLinkedTableRow
+                      key={`${entry.id ?? index}-${entry.item}`}
+                      index={index}
+                      className="group"
+                    >
                       {embedded && onAddManyLinkedItems ? (
                         <DetailLinkedTableTd
                           narrow
@@ -459,9 +496,9 @@ export function GroupDetailBody({
                         >
                           <AppButton
                             type="button"
-                            variant="secondary"
+                            variant="primary"
                             size="sm"
-                            className="gap-1"
+                            className="whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                             onClick={() => {
                               const pricing = quotationDraftLineCatalogPricing(composite, sellNum);
                               onAddLinkedItem({
@@ -478,8 +515,7 @@ export function GroupDetailBody({
                               });
                             }}
                           >
-                            <Plus className="size-3.5" aria-hidden />
-                            {addActionLabel ?? "Add"}
+                            {tDraft("partsLabourAddSelected")}
                           </AppButton>
                         </DetailLinkedTableTd>
                       ) : null}
@@ -529,13 +565,6 @@ export function GroupDetailBody({
           }
           router.push(`${routes.dashboard.groups}/${createdId}`);
         }}
-      />
-      <GroupAddItemsModal
-        open={addItemsOpen}
-        groupId={detail.id}
-        existingItems={linkedItems}
-        onClose={() => setAddItemsOpen(false)}
-        onSaved={() => onSaved?.()}
       />
     </DetailPagePadding>
   );

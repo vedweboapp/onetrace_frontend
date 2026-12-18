@@ -3675,7 +3675,7 @@
         "partsLabourAddedToast": "{name} añadido a piezas facturables",
         "partsLabourAddedManyToast": "{count} piezas añadidas a piezas facturables",
         "partsLabourSelectedCount": "{count} seleccionados",
-        "partsLabourAddSelected": "Añadir seleccionados",
+        "partsLabourAddSelected": "Añadir",
         "partsLabourClearSelection": "Limpiar",
         "partsLabourBillableLabour": "Mano de obra",
         "partsLabourColDescription": "Descripción",
@@ -6139,7 +6139,11 @@
         "addAttachments": "Añadir archivos",
         "removeAttachment": "Quitar",
         "createdToast": "Ítem creado",
-        "updatedToast": "Ítem actualizado"
+        "updatedToast": "Ítem actualizado",
+        "vendorColumn": "Proveedor",
+        "addVendor": "Añadir proveedor",
+        "removeVendor": "Quitar proveedor",
+        "vendorCount": "{count, plural, one {# proveedor} other {# proveedores}}"
       },
       "page": {
         "createTitle": "Crear ítem",

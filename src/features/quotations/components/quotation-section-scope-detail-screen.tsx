@@ -234,34 +234,34 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
 
       <DetailPagePadding>
         {view === "summary" ? (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
-          <div className="space-y-5">
+        <div className="grid items-start gap-6 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+          <div className="space-y-6">
             <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {t("sectionDescription")}
               </label>
               <textarea
                 value={section.description ?? ""}
                 disabled={readOnly}
                 rows={7}
-                className={cn(surfaceTextareaClassName, "min-h-[9rem] w-full")}
+                className={cn(surfaceTextareaClassName, "!h-40 min-h-[10rem] w-full")}
                 onChange={(e) => patchSection({ description: e.target.value })}
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {t("sectionNotes")}
               </label>
               <textarea
                 value={section.notes ?? ""}
                 disabled={readOnly}
                 rows={7}
-                className={cn(surfaceTextareaClassName, "min-h-[9rem] w-full")}
+                className={cn(surfaceTextareaClassName, "!h-40 min-h-[10rem] w-full")}
                 onChange={(e) => patchSection({ notes: e.target.value })}
               />
             </div>
           </div>
-          <div className="pt-0 lg:pt-5">
+          <div className="pt-0 lg:pt-6">
             <QuotationSectionPriceSummary section={section} locale={loc} />
           </div>
         </div>

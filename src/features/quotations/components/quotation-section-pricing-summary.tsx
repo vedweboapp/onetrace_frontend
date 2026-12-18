@@ -36,7 +36,6 @@ export function QuotationBillableSummary({ section, locale }: { section: Section
         <h3 className="text-[13px] font-semibold tracking-tight text-slate-800 dark:text-slate-100">
           {t("billableSummaryTitle")}
         </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">{t("billableSummaryHint")}</p>
       </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_1fr_minmax(16rem,22rem)]">
         <div className="divide-y divide-slate-100 dark:divide-slate-800">

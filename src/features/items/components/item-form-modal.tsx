@@ -33,11 +33,11 @@ import {
   FormSubsection,
   InputWithEndSelect,
   MoneyInput,
-  MultiCheckSelect,
   NumericInput,
   surfaceInputClassName,
 } from "@/shared/ui";
 import { getItemVendorIds, itemVendorFallbackLabels, vendorIdsPayload } from "@/features/items/utils/item-vendors.util";
+import { ItemSuppliersTable } from "@/features/items/components/item-suppliers-table";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 
 type Props = {
@@ -278,7 +278,6 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
       cost_price: costN,
       default_markup: markupN,
       selling_price: sellN,
-      installation_hours: installationHours.trim() ? numOrNull(installationHours) : null,
     };
 
     const goodsExtras = isService
@@ -296,6 +295,7 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
           const weightFields = weightPayload(weight, weightUnit);
           const vendorsPayload = vendorIdsPayload(vendorIds);
           return {
+            installation_hours: installationHours.trim() ? numOrNull(installationHours) : null,
             ...unitTypePayload,
             ...dimensionsUnitPayload,
             ...weightFields,
@@ -464,37 +464,41 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
               disabled={submitting}
             />
           </FieldGroup>
-          <FieldGroup label={t("installationHours")} htmlFor="modal-item-installation-hours">
-            <NumericInput
-              id="modal-item-installation-hours"
-              maxDecimals={2}
-              value={installationHours}
-              onChange={setInstallationHours}
-              placeholder={t("installationHoursPlaceholder")}
-              disabled={submitting}
-            />
-          </FieldGroup>
+          {!isService ? (
+            <FieldGroup label={t("installationHours")} htmlFor="modal-item-installation-hours">
+              <NumericInput
+                id="modal-item-installation-hours"
+                maxDecimals={2}
+                value={installationHours}
+                onChange={setInstallationHours}
+                placeholder={t("installationHoursPlaceholder")}
+                disabled={submitting}
+              />
+            </FieldGroup>
+          ) : null}
         </FormFieldRow>
 
         {!isService ? (
           <>
             <FormFieldRow cols="2" from="md" className="gap-4">
-              <FieldGroup label={t("vendors")} htmlFor="modal-item-vendors">
-                <MultiCheckSelect
-                  id="modal-item-vendors"
-                  options={vendorOptions}
-                  values={vendorIds}
+              <div className="space-y-2">
+                <ItemSuppliersTable
+                  value={vendorIds}
                   onChange={setVendorIds}
-                  disabled={submitting}
-                  placeholder={t("vendorsPlaceholder")}
-                  listLabel={t("vendors")}
-                  searchable
+                  options={vendorOptions}
                   fallbackLabels={vendorFallbackLabels}
+                  disabled={submitting}
+                  title={t("vendors")}
+                  countLabel={t("vendorCount", { count: vendorIds.filter(Boolean).length })}
+                  columnLabel={t("vendorColumn")}
+                  placeholder={t("vendorsPlaceholder")}
+                  addLabel={t("addVendor")}
+                  removeLabel={t("removeVendor")}
                 />
                 {vendorsError ? (
                   <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
                 ) : null}
-              </FieldGroup>
+              </div>
             </FormFieldRow>
 
             <FormSubsection title={t("fulfilmentDetails")}>

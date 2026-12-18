@@ -383,7 +383,6 @@ export function QuotationSectionPartsLabourPanel({
                 <h3 className="text-[13px] font-semibold tracking-tight text-slate-800 dark:text-slate-100">
                   {t("partsLabourBillableParts")}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{t("pricesExcludeVat")}</p>
               </div>
               <QuotationDraftCompositeLines
                 hideWhenEmpty={false}
@@ -418,7 +417,6 @@ export function QuotationSectionPartsLabourPanel({
                 <h3 className="text-[13px] font-semibold tracking-tight text-slate-800 dark:text-slate-100">
                   {t("partsLabourBillableLabour")}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{t("pricesExcludeVat")}</p>
               </div>
               <QuotationDraftSectionServices
                 services={services}

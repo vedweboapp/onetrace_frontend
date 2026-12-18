@@ -407,19 +407,18 @@ export function CompositeItemsPanel({
         }),
         ...(onAdd
           ? [
-              c.actions("add", addLabel, (row) => (
+              c.actions("add", tDraft("partsLabourAddSelected"), (row) => (
                 <AppButton
                   type="button"
                   variant="primary"
                   size="sm"
-                  className="gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  className="whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
                     onAdd(row);
                   }}
                 >
-                  <Plus className="size-3.5" aria-hidden />
-                  {addLabel}
+                  {tDraft("partsLabourAddSelected")}
                 </AppButton>
               )),
             ]
@@ -515,10 +514,8 @@ export function CompositeItemsPanel({
                   type="button"
                   variant="primary"
                   size="sm"
-                  className="gap-1"
                   onClick={handleAddSelectedEmbedded}
                 >
-                  <Plus className="size-3.5" aria-hidden />
                   {tDraft("partsLabourAddSelected")}
                 </AppButton>
                 <AppButton
