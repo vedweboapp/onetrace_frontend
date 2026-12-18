@@ -26,7 +26,7 @@ declare module "@tiptap/core" {
 export const ContainerBoxExtension = Node.create({
   name: "containerBox",
   group: "block",
-  content: "block+",
+  content: "paragraph block*",
   defining: true,
   isolating: true,
   draggable: true,
