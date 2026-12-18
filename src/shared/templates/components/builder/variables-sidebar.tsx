@@ -972,38 +972,42 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
               </>
             )}
 
-            {/* ─── Action Plane Section ─── */}
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
-                Action Plane
-              </p>
-              <div
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.setData("text/html", ACTION_PLANE_HTML);
-                  event.dataTransfer.effectAllowed = "copy";
-                }}
-                onClick={() =>
-                  editor?.chain().focus().insertContent(ACTION_PLANE_HTML).run()
-                }
-                className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
-                    <PanelTop className="size-4" />
-                  </div>
-                  <div className="min-w-0 text-left">
-                    <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
-                      Action Plane
+            {activeModule.toLowerCase() === "project_forms" && (
+              <>
+                {/* ─── Action Plane Section ─── */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                    Action Plane
+                  </p>
+                  <div
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData("text/html", ACTION_PLANE_HTML);
+                      event.dataTransfer.effectAllowed = "copy";
+                    }}
+                    onClick={() =>
+                      editor?.chain().focus().insertContent(ACTION_PLANE_HTML).run()
+                    }
+                    className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                        <PanelTop className="size-4" />
+                      </div>
+                      <div className="min-w-0 text-left">
+                        <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                          Action Plane
+                        </div>
+                        <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                          Drag into document or click to insert
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
-                      Drag into document or click to insert
-                    </div>
+                    <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
                   </div>
                 </div>
-                <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
-              </div>
-            </div>
+              </>
+            )}
 
             {/* Divider */}
             <div className="border-t border-slate-100 dark:border-slate-800" />
