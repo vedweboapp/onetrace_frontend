@@ -37,7 +37,11 @@ import {
   surfaceInputClassName,
 } from "@/shared/ui";
 import { getItemVendorIds, itemVendorFallbackLabels, vendorIdsPayload } from "@/features/items/utils/item-vendors.util";
-import { ItemSuppliersTable } from "@/features/items/components/item-suppliers-table";
+import {
+  ItemSuppliersTable,
+  vendorToSupplierOption,
+  type ItemSupplierOption,
+} from "@/features/items/components/item-suppliers-table";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 
 type Props = {
@@ -137,7 +141,7 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
   const [vendorIds, setVendorIds] = React.useState<string[]>(() =>
     mode === "edit" && item ? getItemVendorIds(item).map(String) : [],
   );
-  const [vendorOptions, setVendorOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [vendorOptions, setVendorOptions] = React.useState<ItemSupplierOption[]>([]);
   const [vendorFallbackLabels, setVendorFallbackLabels] = React.useState<Record<string, string>>({});
   const [vendorsError, setVendorsError] = React.useState<string | null>(null);
 
@@ -233,7 +237,7 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
       try {
         const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
         if (!cancelled) {
-          setVendorOptions(items.map((v) => ({ value: String(v.id), label: v.name })));
+          setVendorOptions(items.map(vendorToSupplierOption));
         }
       } catch {
         if (!cancelled) setVendorsError(t("vendorsLoadError"));
@@ -480,26 +484,27 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
 
         {!isService ? (
           <>
-            <FormFieldRow cols="2" from="md" className="gap-4">
-              <div className="space-y-2">
-                <ItemSuppliersTable
-                  value={vendorIds}
-                  onChange={setVendorIds}
-                  options={vendorOptions}
-                  fallbackLabels={vendorFallbackLabels}
-                  disabled={submitting}
-                  title={t("vendors")}
-                  countLabel={t("vendorCount", { count: vendorIds.filter(Boolean).length })}
-                  columnLabel={t("vendorColumn")}
-                  placeholder={t("vendorsPlaceholder")}
-                  addLabel={t("addVendor")}
-                  removeLabel={t("removeVendor")}
-                />
-                {vendorsError ? (
-                  <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
-                ) : null}
-              </div>
-            </FormFieldRow>
+            <div className="space-y-2">
+              <ItemSuppliersTable
+                value={vendorIds}
+                onChange={setVendorIds}
+                options={vendorOptions}
+                fallbackLabels={vendorFallbackLabels}
+                disabled={submitting}
+                title={t("vendors")}
+                countLabel={t("vendorCount", { count: vendorIds.filter(Boolean).length })}
+                columnLabel={t("vendorColumn")}
+                typeColumnLabel={t("vendorTypeColumn")}
+                emailColumnLabel={t("vendorEmailColumn")}
+                phoneColumnLabel={t("vendorPhoneColumn")}
+                placeholder={t("vendorsPlaceholder")}
+                addLabel={t("addVendor")}
+                removeLabel={t("removeVendor")}
+              />
+              {vendorsError ? (
+                <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
+              ) : null}
+            </div>
 
             <FormSubsection title={t("fulfilmentDetails")}>
               <FormFieldRow cols="2" from="md" className="gap-4">

@@ -307,12 +307,41 @@ export function QuotationDraftSectionServices({
             );
           })}
         </LineItemsTable>
-      ) : showAddForm ? (
-        <p className="px-4 py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t("serviceEmpty")}</p>
       ) : null}
 
-      {!readOnly && showAddForm ? (
-        <LineItemsAddBar className={services.length === 0 ? "border-t-0" : undefined}>
+      {!readOnly && showAddForm && services.length === 0 ? (
+        <LineItemsAddBar className="border-t-0">
+          <div className="w-full sm:w-72">
+            <CheckmarkSelect
+              listLabel={t("serviceItem")}
+              buttonAriaLabel={t("serviceItem")}
+              options={selectOptions}
+              value={pickId}
+              disabled={saving}
+              searchable
+              size="sm"
+              className="w-full"
+              emptyLabel={t("serviceSelect")}
+              onChange={setPickId}
+              onAdd={itemQuickCreate.onAdd}
+              addAriaLabel={itemQuickCreate.addAriaLabel}
+              addLabel={itemQuickCreate.addLabel}
+            />
+          </div>
+          <LineItemsAddButton disabled={saving || !pickId} onClick={addService}>
+            {t("serviceAdd")}
+          </LineItemsAddButton>
+        </LineItemsAddBar>
+      ) : null}
+
+      {services.length === 0 && showAddForm ? (
+        <p className="border-t border-slate-100 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          {t("serviceEmpty")}
+        </p>
+      ) : null}
+
+      {!readOnly && showAddForm && services.length > 0 ? (
+        <LineItemsAddBar>
           <div className="w-full sm:w-72">
             <CheckmarkSelect
               listLabel={t("serviceItem")}

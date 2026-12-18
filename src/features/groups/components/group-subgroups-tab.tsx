@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { DetailEntityLink, entityNameLinkClassName } from "@/shared/components/entity";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
@@ -140,10 +140,8 @@ export function GroupSubgroupsTab({
       type="button"
       variant="primary"
       size="sm"
-      className="gap-1.5"
       onClick={() => setAddSubgroupOpen(true)}
     >
-      <Plus className="size-3.5" aria-hidden />
       {t("detail.addSubgroup")}
     </AppButton>
   );
@@ -188,10 +186,8 @@ export function GroupSubgroupsTab({
               type="button"
               variant="secondary"
               size="sm"
-              className="gap-1.5"
               onClick={() => setAddSubgroupOpen(true)}
             >
-              <Plus className="size-3.5" aria-hidden />
               {t("detail.addSubgroup")}
             </AppButton>
           }

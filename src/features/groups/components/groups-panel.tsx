@@ -279,7 +279,7 @@ export function GroupsPanel({
         />
       ) : null}
 
-      {mass.selectedCount > 0 && !listLoading && !loadError ? (
+      {!embedded && mass.selectedCount > 0 && !listLoading && !loadError ? (
         <MassActionBar
           selectedIds={mass.selectedIds}
           config={mass.config}

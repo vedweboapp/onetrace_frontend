@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   DetailEntityLink,
@@ -133,10 +132,8 @@ export function GroupDetailBody({
       type="button"
       variant="secondary"
       size="sm"
-      className="gap-1.5"
       onClick={() => setAddSubgroupOpen(true)}
     >
-      <Plus className="size-3.5" aria-hidden />
       {t("detail.addSubgroup")}
     </AppButton>
   );
@@ -380,7 +377,7 @@ export function GroupDetailBody({
                           header: "",
                           narrow: true as const,
                           align: "right" as const,
-                          widthClass: "w-12",
+                          widthClass: "w-20",
                         },
                       ]
                     : []),
@@ -498,7 +495,7 @@ export function GroupDetailBody({
                             type="button"
                             variant="primary"
                             size="sm"
-                            className="whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                            className="!h-7 !px-2.5 text-xs whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                             onClick={() => {
                               const pricing = quotationDraftLineCatalogPricing(composite, sellNum);
                               onAddLinkedItem({
