@@ -35,4 +35,28 @@ describe("ContainerBoxExtension", () => {
     expect(containerBox).not.toBeNull();
     expect(containerBox?.firstChild?.type.name).toBe("paragraph");
   });
+
+  it("preserves the Action Plane marker on container boxes", () => {
+    const paragraph = Node.create({
+      name: "paragraph",
+      group: "block",
+      content: "inline*",
+      priority: 110,
+    });
+    const schema = getSchema([
+      StarterKit.configure({ paragraph: false }),
+      paragraph,
+      ContainerBoxExtension,
+    ]);
+    const actionPlane = schema.nodes.containerBox.create({
+      action_plane: "true",
+    });
+
+    expect(actionPlane.attrs.action_plane).toBe("true");
+    const rendered = schema.nodes.containerBox.spec.toDOM?.(actionPlane);
+    expect(Array.isArray(rendered)).toBe(true);
+    if (Array.isArray(rendered)) {
+      expect(rendered[1]).toMatchObject({ action_plane: "true" });
+    }
+  });
 });

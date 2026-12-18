@@ -89,7 +89,7 @@ export function ItemSourceSearch({
     (async () => {
       const [itemsRes, prebuildsRes, groupsRes] = await Promise.allSettled([
         wantsItem ? fetchItemsPage(1, 200, { isActive: true, isComposite: false, dropdown: true }) : Promise.resolve(null),
-        wantsPrebuild ? fetchCompositeItemsPage(1, 200, { is_active: true, dropdown: true }) : Promise.resolve(null),
+        wantsPrebuild ? fetchCompositeItemsPage(1, 200, { dropdown: true }) : Promise.resolve(null),
         wantsCatalogue ? fetchGroupsPage(1, 200, { dropdown: true }) : Promise.resolve(null),
       ]);
       if (cancelled) return;
