@@ -515,11 +515,13 @@ interface FontCategoryGroup {
 }
 
 // ── Font Family Groups (Microsoft Word + Modern Typography) ───────────────────
+const DEFAULT_FONT_FAMILY = "Calibri, Carlito, 'Segoe UI', Candara, sans-serif";
+
 const FONT_GROUPS: FontCategoryGroup[] = [
   {
     category: "Microsoft Word Standard",
     fonts: [
-      { label: "Calibri", value: "Calibri, Carlito, 'Segoe UI', Candara, sans-serif" },
+      { label: "Calibri", value: DEFAULT_FONT_FAMILY },
       { label: "Arial", value: "Arial, Arimo, 'Helvetica Neue', Helvetica, sans-serif" },
       { label: "Times New Roman", value: "'Times New Roman', Tinos, Times, Georgia, serif" },
       { label: "Georgia", value: "Georgia, Gelasio, serif" },
@@ -1416,6 +1418,7 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
       }
       .template-doc-editor .ProseMirror {
         outline: none;
+        font-family: ${DEFAULT_FONT_FAMILY};
       }
       .template-doc-editor .ProseMirror.rm-with-pagination {
         outline: none;
@@ -2711,7 +2714,7 @@ const TemplateParagraphExtension = TiptapNode.create({
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-template-paragraph": "true",
-        style: "display: block; margin: 0.375rem 0; white-space: pre-wrap;",
+        style: `display: block; margin: 0.375rem 0; white-space: pre-wrap; font-family: ${DEFAULT_FONT_FAMILY};`,
       }),
       0,
     ];
