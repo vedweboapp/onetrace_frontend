@@ -458,6 +458,9 @@ export function ContainerBoxNodeView({
     >
       <div
         ref={containerRef}
+        {...(node.attrs.action_plane
+          ? { action_plane: node.attrs.action_plane }
+          : {})}
         className={cn(
           "relative transition-[box-shadow,border-radius] duration-100",
           isElementActive && "ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-slate-900",
