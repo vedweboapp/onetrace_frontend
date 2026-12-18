@@ -105,6 +105,11 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
     mode === "edit" && item ? String(resolveItemDefaultMarkup(item)) : "0",
   );
   const [sell, setSell] = React.useState(() => (mode === "edit" && item ? String(item.selling_price ?? 0) : ""));
+  const [installationHours, setInstallationHours] = React.useState(() =>
+    mode === "edit" && item && item.installation_hours != null && String(item.installation_hours).trim() !== ""
+      ? String(item.installation_hours)
+      : "",
+  );
   const isService = itemType === "service";
 
   const [unitType, setUnitType] = React.useState(() => (mode === "edit" && item ? String(getUnitTypeId(item.unit_type) ?? "") : ""));
@@ -150,6 +155,11 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
       setCost(String(item.cost_price ?? 0));
       setMarkup(String(resolveItemDefaultMarkup(item)));
       setSell(String(item.selling_price ?? 0));
+      setInstallationHours(
+        item.installation_hours != null && String(item.installation_hours).trim() !== ""
+          ? String(item.installation_hours)
+          : "",
+      );
       const unitId = getUnitTypeId(item.unit_type);
       setUnitType(unitId != null ? String(unitId) : "");
       setLength(item.length != null && String(item.length).trim() !== "" ? String(item.length) : "");
@@ -178,6 +188,7 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
       setCost("");
       setMarkup("0");
       setSell("");
+      setInstallationHours("");
       setUnitType("");
       setLength("");
       setWidth("");
@@ -267,6 +278,7 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
       cost_price: costN,
       default_markup: markupN,
       selling_price: sellN,
+      installation_hours: installationHours.trim() ? numOrNull(installationHours) : null,
     };
 
     const goodsExtras = isService
@@ -449,6 +461,16 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
               step="0.01"
               value={sell}
               onChange={(e) => setSell(e.target.value)}
+              disabled={submitting}
+            />
+          </FieldGroup>
+          <FieldGroup label={t("installationHours")} htmlFor="modal-item-installation-hours">
+            <NumericInput
+              id="modal-item-installation-hours"
+              maxDecimals={2}
+              value={installationHours}
+              onChange={setInstallationHours}
+              placeholder={t("installationHoursPlaceholder")}
               disabled={submitting}
             />
           </FieldGroup>

@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { useRouter } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import type { QuotationDraft, QuotationDraftSection } from "@/features/quotations/types/quotation-draft.types";
 import { QuotationSectionPartsLabourPanel } from "@/features/quotations/components/quotation-section-parts-labour-panel";
+import { QuotationSectionPriceSummary } from "@/features/quotations/components/quotation-section-pricing-summary";
 import { normalizeQuotationScopeBackHref } from "@/features/quotations/utils/quotation-block-scope.util";
 import {
   readQuotationSectionScopeSession,
@@ -13,9 +14,9 @@ import {
 } from "@/features/quotations/utils/quotation-section-scope.util";
 import { EntityDetailLoadingSkeleton } from "@/shared/components/entity";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
-import { DetailPagePadding, DetailPanelCard } from "@/shared/components/layout/detail-metric-card";
+import { DetailPagePadding } from "@/shared/components/layout/detail-metric-card";
 import { mergeUrlQueryParam } from "@/shared/utils/detail-from-list.util";
-import { AppButton, SurfaceShell, surfaceTextareaClassName } from "@/shared/ui";
+import { AppButton, AppTabs, SurfaceShell, surfaceTextareaClassName } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 
 type Props = {
@@ -23,6 +24,7 @@ type Props = {
 };
 
 type LeaveIntent = "idle" | "done" | "quickcreate";
+type SectionView = "summary" | "parts";
 
 export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
   const t = useTranslations("Dashboard.quotations.draft");
@@ -37,6 +39,25 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
         mergeUrlQueryParam(defaultBackHref, "tab", "pricing"),
       ),
     [searchParams, defaultBackHref],
+  );
+
+  const locale = useLocale();
+  const loc = locale === "es" ? "es" : "en";
+  const pathname = usePathname();
+  const viewParam = searchParams.get("view");
+  const view: SectionView =
+    viewParam === "parts" || viewParam === "summary"
+      ? viewParam
+      : searchParams.get("pl_tab")
+        ? "parts"
+        : "summary";
+  const setView = React.useCallback(
+    (next: SectionView) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("view", next);
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [pathname, router, searchParams],
   );
 
   const [ready, setReady] = React.useState(false);
@@ -194,9 +215,27 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
         }
       />
 
+      <div className="border-b border-slate-200 px-4 dark:border-slate-800 sm:px-6">
+        <AppTabs
+          variant="module"
+          tabs={[
+            { id: "summary", label: t("sectionViewSummary") },
+            { id: "parts", label: t("sectionLabourMaterials") },
+          ]}
+          value={view}
+          onValueChange={(id) => {
+            if (id === "summary" || id === "parts") setView(id);
+          }}
+          ariaLabel={t("sectionViewTabsAria")}
+          panelIdPrefix="quotation-section-view"
+          className="border-b-0"
+        />
+      </div>
+
       <DetailPagePadding>
-        <div className="space-y-6">
-          <div className="grid gap-4 rounded-none border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 sm:p-5 md:grid-cols-2">
+        {view === "summary" ? (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="space-y-5">
             <div>
               <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {t("sectionDescription")}
@@ -222,11 +261,24 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
               />
             </div>
           </div>
-
-          <DetailPanelCard
-            title={t("sectionLabourMaterials")}
-            bodyClassName="!px-0 !pb-0 sm:!px-0 sm:!pb-0"
-          >
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                {t("sectionLabourMaterials")}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setView("parts")}
+                className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+              >
+                {readOnly ? t("sectionViewOpenParts") : t("sectionViewEditParts")}
+              </button>
+            </div>
+            <QuotationSectionPriceSummary section={section} locale={loc} />
+          </div>
+        </div>
+        ) : (
+          <div className="overflow-hidden border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
             <QuotationSectionPartsLabourPanel
               pins={section.section_pins ?? []}
               services={section.services ?? []}
@@ -237,8 +289,8 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
               restoreFormDraft={readOnly ? undefined : restoreFormDraft}
               sectionForTotal={section}
             />
-          </DetailPanelCard>
-        </div>
+          </div>
+        )}
       </DetailPagePadding>
     </div>
   );

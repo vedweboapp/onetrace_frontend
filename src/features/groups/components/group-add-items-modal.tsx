@@ -21,7 +21,13 @@ import {
   CheckmarkSelect,
   type CheckmarkSelectOption,
   fieldErrorTextClassName,
-  RequiredMark,
+  LineItemsAddBar,
+  LineItemsAddButton,
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
   surfaceInputClassName,
 } from "@/shared/ui";
 
@@ -188,29 +194,19 @@ export function GroupAddItemsModal({
         {loadError ? (
           <p className="text-sm text-amber-700 dark:text-amber-300">{loadError}</p>
         ) : null}
-        <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-          <div className="hidden grid-cols-[minmax(0,1fr)_11rem_auto] border-b border-slate-100 bg-slate-50/95 dark:border-slate-800 dark:bg-slate-900/95 sm:grid">
-            <div className="px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300">
-              {t("compositeItem")}
-              <RequiredMark alwaysVisible />
-            </div>
-            <div className="px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300">
-              {t("abbreviation")}
-              <RequiredMark alwaysVisible />
-            </div>
-            <div className="px-3 py-2" />
-          </div>
-          {rows.map((row, index) => {
+        <LineItemsCard>
+          <LineItemsTable
+            minWidth="min-w-[30rem]"
+            columns={[
+              { id: "item", header: t("compositeItem"), required: true },
+              { id: "abbr", header: t("abbreviation"), width: "w-[11rem]", required: true },
+            ]}
+          >
+          {rows.map((row) => {
             const err = rowErrors[row.id];
             return (
-              <div
-                key={row.id}
-                className={cn(
-                  "grid grid-cols-1 gap-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:gap-x-3",
-                  index > 0 && "border-t border-slate-100 dark:border-slate-800",
-                )}
-              >
-                <div className="min-w-0">
+              <LineItemsRow key={row.id} className="align-top">
+                <LineItemsCell className="align-top">
                   <CheckmarkSelect
                     listLabel={t("compositeItem")}
                     buttonAriaLabel={t("compositeItem")}
@@ -228,11 +224,12 @@ export function GroupAddItemsModal({
                     portaled
                     portalZIndex={MODAL_DROPDOWN_Z_INDEX}
                     searchable
+                    size="sm"
                     className="w-full"
                   />
                   {err?.item ? <p className={fieldErrorTextClassName}>{err.item}</p> : null}
-                </div>
-                <div>
+                </LineItemsCell>
+                <LineItemsCell className="align-top">
                   <input
                     type="text"
                     value={row.abbreviation}
@@ -248,53 +245,39 @@ export function GroupAddItemsModal({
                     placeholder={t("abbreviationPlaceholder")}
                     className={cn(
                       surfaceInputClassName,
+                      "h-8 rounded-lg text-sm",
                       err?.abbreviation && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
                     )}
                   />
                   {err?.abbreviation ? (
                     <p className={fieldErrorTextClassName}>{err.abbreviation}</p>
                   ) : null}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {rows.length > 1 ? (
-                    <AppButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => {
-                        setFormError(null);
-                        setRowErrors((prev) => {
-                          const { [row.id]: _, ...rest } = prev;
-                          return rest;
-                        });
-                        setRows((prev) => prev.filter((r) => r.id !== row.id));
-                      }}
-                    >
-                      {t("removeCompositeItem")}
-                    </AppButton>
-                  ) : null}
-                  {index === rows.length - 1 ? (
-                    <AppButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        setRows((prev) => [
-                          ...prev,
-                          { id: nextRowId(), item: "", abbreviation: "" },
-                        ])
-                      }
-                    >
-                      {t("addCompositeItem")}
-                    </AppButton>
-                  ) : null}
-                </div>
-              </div>
+                </LineItemsCell>
+                <LineItemsRemoveCell
+                  label={t("removeCompositeItem")}
+                  disabled={busy || rows.length <= 1}
+                  onRemove={() => {
+                    setFormError(null);
+                    setRowErrors((prev) => {
+                      const { [row.id]: _, ...rest } = prev;
+                      return rest;
+                    });
+                    setRows((prev) => prev.filter((r) => r.id !== row.id));
+                  }}
+                />
+              </LineItemsRow>
             );
           })}
-        </div>
+          </LineItemsTable>
+          <LineItemsAddBar>
+            <LineItemsAddButton
+              disabled={busy}
+              onClick={() => setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "" }])}
+            >
+              {t("addCompositeItem")}
+            </LineItemsAddButton>
+          </LineItemsAddBar>
+        </LineItemsCard>
         {formError ? <p className={fieldErrorTextClassName}>{formError}</p> : null}
       </div>
     </AppModal>

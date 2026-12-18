@@ -151,7 +151,6 @@ export function ItemDetailBody({
     detail.installation_hours != null && String(detail.installation_hours).trim() !== ""
       ? String(detail.installation_hours).trim()
       : null;
-  const hasInstallationHours = Boolean(!isService && detail.is_composite && installationHoursRaw);
   const patchField = useDetailPatch(
     (body: Parameters<typeof updateItem>[1]) => updateItem(detail.id, body),
     { success: t("modal.updatedToast"), error: t("loadError") },
@@ -488,17 +487,15 @@ export function ItemDetailBody({
                     ) : null}
                   </DetailEditableField>
                 ) : null}
-                {hasInstallationHours ? (
-                  <DetailEditableField
-                    label={t("detail.installationHours")}
-                    value={installationHoursRaw ?? ""}
-                    kind="text"
-                    editAriaLabel={tActions("edit")}
-                    onSave={(next) => patchField({ installation_hours: parseRequiredNumber(next) })}
-                  >
-                    <span className="tabular-nums">{installationHoursRaw}</span>
-                  </DetailEditableField>
-                ) : null}
+                <DetailEditableField
+                  label={t("detail.installationHours")}
+                  value={installationHoursRaw ?? ""}
+                  kind="text"
+                  editAriaLabel={tActions("edit")}
+                  onSave={(next) => patchField({ installation_hours: parseRequiredNumber(next) })}
+                >
+                  <span className="tabular-nums">{installationHoursRaw ?? "—"}</span>
+                </DetailEditableField>
                 <DetailEditableField
                   label={t("detail.dimensions")}
                   value={packFieldParts(
