@@ -127,6 +127,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
   const [cost, setCost] = React.useState("");
   const [markup, setMarkup] = React.useState("0");
   const [sell, setSell] = React.useState("");
+  const [installationHours, setInstallationHours] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [touched, setTouched] = React.useState<{ name?: boolean; sku?: boolean; cost?: boolean; sell?: boolean }>({});
   const [serverErrors, setServerErrors] = React.useState<{ name?: string; sku?: string }>({});
@@ -182,6 +183,11 @@ export function ItemFormScreen({ mode, itemId }: Props) {
           setCost(String(item.cost_price ?? 0));
           setMarkup(String(resolveItemDefaultMarkup(item)));
           setSell(String(item.selling_price ?? 0));
+          setInstallationHours(
+            item.installation_hours != null && String(item.installation_hours).trim() !== ""
+              ? String(item.installation_hours)
+              : "",
+          );
           const unitId = getUnitTypeId(item.unit_type);
           setUnitType(unitId != null ? String(unitId) : "");
           setLength(item.length != null && String(item.length).trim() !== "" ? String(item.length) : "");
@@ -270,6 +276,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       cost,
       markup,
       sell,
+      installationHours,
       unitType,
       length,
       width,
@@ -287,6 +294,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       cost,
       markup,
       sell,
+      installationHours,
       unitType,
       length,
       width,
@@ -307,6 +315,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       cost: string;
       markup: string;
       sell: string;
+      installationHours: string;
       unitType: string;
       length: string;
       width: string;
@@ -323,6 +332,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     if (typeof saved.cost === "string") setCost(saved.cost);
     if (typeof saved.markup === "string") setMarkup(saved.markup);
     if (typeof saved.sell === "string") setSell(saved.sell);
+    if (typeof saved.installationHours === "string") setInstallationHours(saved.installationHours);
     if (typeof saved.unitType === "string") setUnitType(saved.unitType);
     if (typeof saved.length === "string") setLength(saved.length);
     if (typeof saved.width === "string") setWidth(saved.width);
@@ -423,6 +433,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
         cost_price: costN,
         default_markup: markupN,
         selling_price: sellN,
+        installation_hours: installationHours.trim() ? numOrNull(installationHours) : null,
       };
 
       const goodsExtras = isService
@@ -636,6 +647,16 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                   invalid={!!sellError}
                 />
                 <FieldErrorText>{sellError}</FieldErrorText>
+              </FieldGroup>
+              <FieldGroup label={tModal("installationHours")} htmlFor="item-installation-hours">
+                <NumericInput
+                  id="item-installation-hours"
+                  maxDecimals={2}
+                  value={installationHours}
+                  onChange={setInstallationHours}
+                  placeholder={tModal("installationHoursPlaceholder")}
+                  disabled={submitting}
+                />
               </FieldGroup>
             </FormFieldRow>
 

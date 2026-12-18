@@ -38,6 +38,7 @@ import {
   ListPageHeader,
   ListPageSearchField,
   SurfaceShell,
+  AppButton,
 } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 import { buildDetailHrefWithListReturn, buildPathWithStoredBack } from "@/shared/utils/detail-from-list.util";
@@ -326,6 +327,43 @@ export function CompositeItemsPanel({
 
   const tableColumns = React.useMemo(() => {
     const c = entityCol<CompositeItem>();
+    if (embedded) {
+      return [
+        c.text("name", t("table.name"), (r) => r.name, {
+          cellClassName: "font-medium text-slate-900 dark:text-slate-100",
+        }),
+        c.custom("installationType", t("table.installationType"), (r) => installationTypeCell(r)),
+        c.mono("sku", t("modal.sku"), (r) => r.sku || "—", { cellClassName: "text-slate-600 dark:text-slate-400" }),
+        c.tabular("cost", t("modal.costPrice"), (r) => moneyDisplay(r.cost_price), {
+          cellClassName: "text-slate-600 dark:text-slate-400",
+        }),
+        c.tabular("sell", t("modal.sellingPrice"), (r) => moneyDisplay(r.selling_price), {
+          cellClassName: "text-slate-600 dark:text-slate-400",
+        }),
+        c.tabular("components", t("table.componentCount"), (r) => r.components?.length ?? 0, {
+          cellClassName: "text-slate-600 dark:text-slate-400",
+        }),
+        ...(onAdd
+          ? [
+              c.actions("add", addLabel, (row) => (
+                <AppButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="gap-1"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAdd(row);
+                  }}
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                  {addLabel}
+                </AppButton>
+              )),
+            ]
+          : []),
+      ];
+    }
     return [
       massSel.tableColumn,
       c.primary("name", t("table.name"), (r) => r.name),
@@ -354,7 +392,7 @@ export function CompositeItemsPanel({
         />
       )),
     ];
-  }, [t, tList, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay, rowMenuItems]);
+  }, [t, tList, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay, rowMenuItems, embedded, onAdd, addLabel]);
 
   return (
     <div className={listPageRootClassName({ embedded })}>
@@ -459,7 +497,7 @@ export function CompositeItemsPanel({
                       </span>
                     </div>
                   }
-                  onCardClick={() => openCompositeDetail(row.id)}
+                  onCardClick={embedded ? (onAdd ? () => onAdd(row) : undefined) : () => openCompositeDetail(row.id)}
                   menu={
                     <DataTableRowActionsMenu
                       menuAriaLabel={tList("openRowActions")}
@@ -475,7 +513,7 @@ export function CompositeItemsPanel({
             columns={tableColumns}
             rows={items}
             fillHeight={!embedded}
-            onRowClick={(row) => openCompositeDetail(row.id)}
+            onRowClick={embedded ? undefined : (row) => openCompositeDetail(row.id)}
             getRowClassName={(row) => highlightClassName(row.id)}
           />
         )}

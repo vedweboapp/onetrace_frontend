@@ -35,7 +35,7 @@ import {
   DetailPanelCard,
   detailPageStackClassName,
 } from "@/shared/components/layout/detail-metric-card";
-import { AppButton, DashboardEmptyState, DataTableRowActionsMenu } from "@/shared/ui";
+import { AppButton, DashboardEmptyState } from "@/shared/ui";
 
 function formatLinkedItemLabel(name: string, abbreviation?: string | null) {
   const abbr = abbreviation?.trim();
@@ -68,7 +68,10 @@ export function GroupDetailBody({
   onOpenSubgroup,
   onAddLinkedItem,
   addActionLabel,
+  embedded = false,
 }: {
+  /** Quote pick-list mode: no overview card, plain item names, inline Add. */
+  embedded?: boolean;
   detail: Group;
   dateFmt: Intl.DateTimeFormat;
   /** Refresh detail after a successful quick-edit PATCH. */
@@ -144,6 +147,7 @@ export function GroupDetailBody({
   return (
     <DetailPagePadding>
       <div className={detailPageStackClassName}>
+        {embedded ? null : (
         <DetailPanelCard title={t("detail.sectionOverview")}>
           <DetailMetricsGrid>
             <DetailEditableField
@@ -165,6 +169,7 @@ export function GroupDetailBody({
             </DetailMetricCard>
           </DetailMetricsGrid>
         </DetailPanelCard>
+        )}
 
         <DetailPanelCard title={t("detail.sectionSubgroups")} headerRight={addSubgroupButton}>
           {subgroups.length > 0 ? (
@@ -271,12 +276,18 @@ export function GroupDetailBody({
                           cellClassName: "font-medium text-slate-900 dark:text-slate-100",
                         })}
                       >
-                        <DetailEntityLink
-                          href={`${routes.dashboard.compositeItems}/${entry.item}`}
-                          className="block truncate text-blue-600 underline-offset-2 hover:underline"
-                        >
-                          {formatLinkedItemLabel(itemName, entry.abbreviation)}
-                        </DetailEntityLink>
+                        {embedded ? (
+                          <span className="block truncate">
+                            {formatLinkedItemLabel(itemName, entry.abbreviation)}
+                          </span>
+                        ) : (
+                          <DetailEntityLink
+                            href={`${routes.dashboard.compositeItems}/${entry.item}`}
+                            className="block truncate text-blue-600 underline-offset-2 hover:underline"
+                          >
+                            {formatLinkedItemLabel(itemName, entry.abbreviation)}
+                          </DetailEntityLink>
+                        )}
                       </DetailLinkedTableTd>
                       <DetailLinkedTableTd
                         narrow
@@ -326,31 +337,30 @@ export function GroupDetailBody({
                             narrow: true,
                           })}
                         >
-                          <DataTableRowActionsMenu
-                            menuAriaLabel={addActionLabel ?? "Add"}
-                            items={[
-                              {
-                                id: "add",
-                                label: addActionLabel ?? "Add",
-                                icon: Plus,
-                                onSelect: () => {
-                                  const pricing = quotationDraftLineCatalogPricing(composite, sellNum);
-                                  onAddLinkedItem({
-                                    itemId: entry.item,
-                                    name: itemName === "—" ? `#${entry.item}` : itemName,
-                                    unitPrice: pricing.sellingPrice,
-                                    costPrice: pricing.costPrice,
-                                    markupPercentage: pricing.markupPercentage,
-                                    defaultMarkup: pricing.defaultMarkup,
-                                    installationHours: pricing.installationHours,
-                                    isComposite: Boolean(composite?.is_composite),
-                                    groupId: detail.id,
-                                    groupName: detail.name?.trim() || `#${detail.id}`,
-                                  });
-                                },
-                              },
-                            ]}
-                          />
+                          <AppButton
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="gap-1"
+                            onClick={() => {
+                              const pricing = quotationDraftLineCatalogPricing(composite, sellNum);
+                              onAddLinkedItem({
+                                itemId: entry.item,
+                                name: itemName === "—" ? `#${entry.item}` : itemName,
+                                unitPrice: pricing.sellingPrice,
+                                costPrice: pricing.costPrice,
+                                markupPercentage: pricing.markupPercentage,
+                                defaultMarkup: pricing.defaultMarkup,
+                                installationHours: pricing.installationHours,
+                                isComposite: Boolean(composite?.is_composite),
+                                groupId: detail.id,
+                                groupName: detail.name?.trim() || `#${detail.id}`,
+                              });
+                            }}
+                          >
+                            <Plus className="size-3.5" aria-hidden />
+                            {addActionLabel ?? "Add"}
+                          </AppButton>
                         </DetailLinkedTableTd>
                       ) : null}
                     </DetailLinkedTableRow>

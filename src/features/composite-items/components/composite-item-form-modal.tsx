@@ -29,9 +29,16 @@ import {
   FieldErrorText,
   FieldGroup,
   FormFieldRow,
-  FormSubsection,
+  LineItemsAddBar,
+  LineItemsAddButton,
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
   MoneyInput,
   NumericInput,
+  QtyStepper,
   surfaceInputClassName,
 } from "@/shared/ui";
 import { usePathname } from "@/i18n/navigation";
@@ -580,83 +587,75 @@ export function CompositeItemFormModal({
           </FieldGroup>
         </FormFieldRow>
 
-        <FormSubsection title={t("components")}>
-          {itemsError ? (
-            <p className="mb-1.5 text-sm text-amber-700 dark:text-amber-300">{itemsError}</p>
-          ) : null}
-          <div className="space-y-2">
-            {rows.map((r, idx) => (
-              <div key={r.id} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-                <div className="min-w-0 w-full sm:max-w-[22rem] sm:flex-1">
-                  <span className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                    {t("childItem")}
-                    <span className="ml-1 text-red-500">*</span>
-                  </span>
-                  <CheckmarkSelect
-                    listLabel={t("childItem")}
-                    buttonAriaLabel={t("childItem")}
-                    value={r.child_item}
-                    onChange={(v) => {
-                      updateRowChildItem(r.id, v);
-                    }}
-                    options={itemOptionsForRow(r.id)}
-                    emptyLabel={t("childItemPlaceholder")}
-                    disabled={submitting || noItems}
-                    portaled
-                    searchable
-                    className="w-full"
-                    onAdd={
-                      itemQuickCreate.onAdd
-                        ? () => {
-                            pendingItemRowRef.current = r.id;
-                            itemQuickCreate.onAdd?.();
-                          }
-                        : undefined
-                    }
-                    addAriaLabel={itemQuickCreate.addAriaLabel}
-                    addLabel={itemQuickCreate.addLabel}
-                  />
-                </div>
-                <div className="w-[5.5rem] shrink-0">
-                  <span className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                    {t("componentQuantity")}
-                  </span>
-                  <NumericInput
-                    integer
-                    value={r.quantity}
-                    onChange={(v) => {
-                      setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: v } : x)));
-                    }}
-                    disabled={submitting}
-                  />
-                </div>
-                <div className="flex shrink-0 gap-2 pb-px">
-                  <AppButton
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => removeRow(r.id)}
-                    disabled={submitting || rows.length <= 1}
-                  >
-                    {t("removeComponent")}
-                  </AppButton>
-                  {idx === rows.length - 1 ? (
-                    <AppButton
-                      type="button"
-                      variant="secondary"
+        <div className="space-y-2">
+          {itemsError ? <p className="text-sm text-amber-700 dark:text-amber-300">{itemsError}</p> : null}
+          <LineItemsCard
+            title={t("components")}
+            count={t("componentCount", { count: rows.filter((r) => r.child_item).length })}
+          >
+            <LineItemsTable
+              minWidth="min-w-[26rem]"
+              columns={[
+                { id: "item", header: t("childItem"), required: true },
+                { id: "qty", header: t("componentQuantity"), width: "w-[8rem]", align: "center" },
+              ]}
+            >
+              {rows.map((r) => (
+                <LineItemsRow key={r.id}>
+                  <LineItemsCell>
+                    <CheckmarkSelect
+                      listLabel={t("childItem")}
+                      buttonAriaLabel={t("childItem")}
+                      value={r.child_item}
+                      onChange={(v) => updateRowChildItem(r.id, v)}
+                      options={itemOptionsForRow(r.id)}
+                      emptyLabel={t("childItemPlaceholder")}
+                      disabled={submitting || noItems}
+                      portaled
+                      searchable
                       size="sm"
-                      onClick={() => setRows((prev) => [...prev, { id: nextRowId(), child_item: "", quantity: "1" }])}
+                      className="w-full"
+                      onAdd={
+                        itemQuickCreate.onAdd
+                          ? () => {
+                              pendingItemRowRef.current = r.id;
+                              itemQuickCreate.onAdd?.();
+                            }
+                          : undefined
+                      }
+                      addAriaLabel={itemQuickCreate.addAriaLabel}
+                      addLabel={itemQuickCreate.addLabel}
+                    />
+                  </LineItemsCell>
+                  <LineItemsCell align="center">
+                    <QtyStepper
+                      value={Math.max(1, Number.parseInt(r.quantity, 10) || 1)}
                       disabled={submitting}
-                    >
-                      {t("addComponent")}
-                    </AppButton>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </div>
+                      ariaLabel={t("componentQuantity")}
+                      onChange={(n) =>
+                        setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: String(n) } : x)))
+                      }
+                    />
+                  </LineItemsCell>
+                  <LineItemsRemoveCell
+                    label={t("removeComponent")}
+                    disabled={submitting || rows.length <= 1}
+                    onRemove={() => removeRow(r.id)}
+                  />
+                </LineItemsRow>
+              ))}
+            </LineItemsTable>
+            <LineItemsAddBar>
+              <LineItemsAddButton
+                disabled={submitting}
+                onClick={() => setRows((prev) => [...prev, { id: nextRowId(), child_item: "", quantity: "1" }])}
+              >
+                {t("addComponent")}
+              </LineItemsAddButton>
+            </LineItemsAddBar>
+          </LineItemsCard>
           {componentsInvalid ? <FieldErrorText>{t("atLeastOneComponentError")}</FieldErrorText> : null}
-        </FormSubsection>
+        </div>
 
         <div className="space-y-3">
           <FormFieldRow cols="2" from="md" className="gap-4">

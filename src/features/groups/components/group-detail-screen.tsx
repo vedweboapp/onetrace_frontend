@@ -176,6 +176,7 @@ export function GroupDetailScreen({
         retry: t("detail.retry"),
       }}
       headerExtension={
+        embedded ? undefined : (
         <CustomizableAppTabs
           tabs={detailTabs}
           value={activeTab}
@@ -185,8 +186,9 @@ export function GroupDetailScreen({
           panelIdPrefix="group-detail-tab"
           className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
+        )
       }
-      actions={({ detail, listBack }) => (
+      actions={embedded ? undefined : ({ detail, listBack }) => (
         <EntityDetailDeleteEditActions
           deleteLabel={t("delete")}
           onDelete={() => {
@@ -213,11 +215,11 @@ export function GroupDetailScreen({
       }
     >
       {({ detail, dateFmt, retry }) =>
-        activeTab === "attachments" ? (
+        !embedded && activeTab === "attachments" ? (
           <GroupAttachmentsTab detail={detail} onSaved={retry} />
-        ) : activeTab === "notes" ? (
+        ) : !embedded && activeTab === "notes" ? (
           <EntityNotesTab detailPath={GROUP_PATHS.detail(detail.id)} />
-        ) : activeTab === "timeline" ? (
+        ) : !embedded && activeTab === "timeline" ? (
           <EntityAuditTimeline
             module={AUDIT_TRAIL_MODULES.group}
             objectId={detail.id}
@@ -228,6 +230,7 @@ export function GroupDetailScreen({
             detail={detail}
             dateFmt={dateFmt}
             onSaved={retry}
+            embedded={embedded}
             addActionLabel={addActionLabel}
             onAddLinkedItem={onAddLinkedItem}
             onOpenSubgroup={
