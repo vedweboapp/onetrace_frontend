@@ -3692,7 +3692,7 @@
         "partsLabourAddedToast": "{name} added to billable parts",
         "partsLabourAddedManyToast": "{count} parts added to billable parts",
         "partsLabourSelectedCount": "{count} selected",
-        "partsLabourAddSelected": "Add selected",
+        "partsLabourAddSelected": "Add",
         "partsLabourClearSelection": "Clear",
         "partsLabourBillableLabour": "Labour",
         "partsLabourColDescription": "Description",
@@ -6163,7 +6163,11 @@
         "addAttachments": "Add files",
         "removeAttachment": "Remove",
         "createdToast": "Item created",
-        "updatedToast": "Item updated"
+        "updatedToast": "Item updated",
+        "vendorColumn": "Supplier",
+        "addVendor": "Add supplier",
+        "removeVendor": "Remove supplier",
+        "vendorCount": "{count, plural, one {# supplier} other {# suppliers}}"
       },
       "page": {
         "createTitle": "Create Item",

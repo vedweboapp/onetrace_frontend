@@ -179,19 +179,18 @@ export function QuotationSectionItemsTab({ addActionLabel, onAdd, onAddMany }: P
       }),
       ...(onAdd
         ? [
-            c.actions("add", addLabel, (row) => (
+            c.actions("add", tDraft("partsLabourAddSelected"), (row) => (
               <AppButton
                 type="button"
                 variant="primary"
                 size="sm"
-                className="gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                className="whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                 onClick={(e) => {
                   e.stopPropagation();
                   onAdd(row);
                 }}
               >
-                <Plus className="size-3.5" aria-hidden />
-                {addLabel}
+                {tDraft("partsLabourAddSelected")}
               </AppButton>
             )),
           ]
@@ -214,8 +213,7 @@ export function QuotationSectionItemsTab({ addActionLabel, onAdd, onAddMany }: P
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                 {tDraft("partsLabourSelectedCount", { count: selectedIds.size })}
               </span>
-              <AppButton type="button" variant="primary" size="sm" className="gap-1" onClick={handleAddSelected}>
-                <Plus className="size-3.5" aria-hidden />
+              <AppButton type="button" variant="primary" size="sm" onClick={handleAddSelected}>
                 {tDraft("partsLabourAddSelected")}
               </AppButton>
               <AppButton type="button" variant="secondary" size="sm" onClick={() => setSelectedIds(new Set())}>
