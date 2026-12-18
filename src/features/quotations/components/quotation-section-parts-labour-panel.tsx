@@ -21,19 +21,20 @@ import {
 } from "@/features/quotations/components/quotation-draft-composite-lines";
 import { QuotationDraftSectionServices } from "@/features/quotations/components/quotation-draft-section-services";
 import { toastSuccess } from "@/shared/feedback/app-toast";
-import { QuotationSectionOneOffAdd } from "@/features/quotations/components/quotation-section-one-off-add";
+import { QuotationSectionItemsTab } from "@/features/quotations/components/quotation-section-items-tab";
+import type { Item } from "@/features/items/types/item.types";
 import { QuotationAddPartSearch } from "@/features/quotations/components/quotation-add-part-search";
 import { QuotationBillableSummary } from "@/features/quotations/components/quotation-section-pricing-summary";
 import { newQuotationDraftId } from "@/features/quotations/utils/quotation-draft-id.util";
 import { routes } from "@/shared/config/routes";
 import { AppTabs } from "@/shared/ui";
 
-export type PartsLabourTab = "billable" | "prebuild" | "catalogue" | "oneoff";
+export type PartsLabourTab = "billable" | "prebuild" | "catalogue" | "items";
 
 const PL_TAB_QUERY = "pl_tab";
 
 function parsePartsLabourTab(raw: string | null | undefined): PartsLabourTab {
-  if (raw === "prebuild" || raw === "catalogue" || raw === "oneoff" || raw === "billable") {
+  if (raw === "prebuild" || raw === "catalogue" || raw === "items" || raw === "billable") {
     return raw;
   }
   return "billable";
@@ -178,25 +179,36 @@ export function QuotationSectionPartsLabourPanel({
     [t],
   );
 
-  const addPart = React.useCallback(
-    (payload: PartAdd & { quantity?: number }) => {
-      const qty = payload.quantity && payload.quantity > 0 ? payload.quantity : 1;
-      const current = pinsRef.current;
-      const existing = current.findIndex(
-        (line) => line.composite_item_id === payload.itemId && (line.pin_count ?? 1) <= 1,
-      );
-      if (existing >= 0) {
-        onPinsChangeRef.current(
-          current.map((line, i) =>
-            i === existing ? { ...line, quantity: (Number(line.quantity) || 0) + qty } : line,
-          ),
+  const addParts = React.useCallback(
+    (payloads: Array<PartAdd & { quantity?: number }>) => {
+      if (payloads.length === 0) return;
+      let next = [...pinsRef.current];
+      for (const payload of payloads) {
+        const qty = payload.quantity && payload.quantity > 0 ? payload.quantity : 1;
+        const existing = next.findIndex(
+          (line) => line.composite_item_id === payload.itemId && (line.pin_count ?? 1) <= 1,
         );
-      } else {
-        onPinsChangeRef.current([...current, lineFromAdd({ ...payload, quantity: qty })]);
+        if (existing >= 0) {
+          next = next.map((line, i) =>
+            i === existing ? { ...line, quantity: (Number(line.quantity) || 0) + qty } : line,
+          );
+        } else {
+          next = [...next, lineFromAdd({ ...payload, quantity: qty })];
+        }
       }
-      toastSuccess(t("partsLabourAddedToast", { name: payload.name }));
+      onPinsChangeRef.current(next);
+      if (payloads.length === 1) {
+        toastSuccess(t("partsLabourAddedToast", { name: payloads[0].name }));
+      } else {
+        toastSuccess(t("partsLabourAddedManyToast", { count: payloads.length }));
+      }
     },
     [t],
+  );
+
+  const addPart = React.useCallback(
+    (payload: PartAdd & { quantity?: number }) => addParts([payload]),
+    [addParts],
   );
 
   function handleQuantityChange(lineIndices: number[], quantity: number) {
@@ -254,7 +266,78 @@ export function QuotationSectionPartsLabourPanel({
     });
   }
 
-  const isListTab = tab === "prebuild" || tab === "catalogue";
+  function voidItemAdd(row: Item) {
+    if (readOnly) return;
+    const pricing = quotationDraftLineCatalogPricing(row);
+    addPart({
+      itemId: row.id,
+      name: row.name?.trim() || `#${row.id}`,
+      unitPrice: pricing.sellingPrice,
+      costPrice: pricing.costPrice,
+      markupPercentage: pricing.markupPercentage,
+      defaultMarkup: pricing.defaultMarkup,
+      installationHours: pricing.installationHours,
+      isComposite: false,
+    });
+  }
+
+  function voidPrebuildAddMany(rows: CompositeItem[]) {
+    if (readOnly || rows.length === 0) return;
+    addParts(
+      rows.map((row) => {
+        const pricing = quotationDraftLineCatalogPricing(row);
+        return {
+          itemId: row.id,
+          name: row.name?.trim() || `#${row.id}`,
+          unitPrice: pricing.sellingPrice,
+          costPrice: pricing.costPrice,
+          markupPercentage: pricing.markupPercentage,
+          defaultMarkup: pricing.defaultMarkup,
+          installationHours: pricing.installationHours,
+          isComposite: true,
+        };
+      }),
+    );
+  }
+
+  function voidCatalogueAddMany(payloads: GroupLinkedItemAddPayload[]) {
+    if (readOnly || payloads.length === 0) return;
+    addParts(
+      payloads.map((payload) => ({
+        itemId: payload.itemId,
+        name: payload.name,
+        unitPrice: payload.unitPrice,
+        costPrice: payload.costPrice,
+        markupPercentage: payload.markupPercentage,
+        defaultMarkup: payload.defaultMarkup,
+        installationHours: payload.installationHours,
+        isComposite: payload.isComposite,
+        groupId: payload.groupId,
+        groupName: payload.groupName,
+      })),
+    );
+  }
+
+  function voidItemAddMany(rows: Item[]) {
+    if (readOnly || rows.length === 0) return;
+    addParts(
+      rows.map((row) => {
+        const pricing = quotationDraftLineCatalogPricing(row);
+        return {
+          itemId: row.id,
+          name: row.name?.trim() || `#${row.id}`,
+          unitPrice: pricing.sellingPrice,
+          costPrice: pricing.costPrice,
+          markupPercentage: pricing.markupPercentage,
+          defaultMarkup: pricing.defaultMarkup,
+          installationHours: pricing.installationHours,
+          isComposite: false,
+        };
+      }),
+    );
+  }
+
+  const isListTab = tab === "prebuild" || tab === "catalogue" || tab === "items";
   const catalogueDetailOpen = tab === "catalogue" && catalogueGroupId != null;
 
   return (
@@ -266,11 +349,11 @@ export function QuotationSectionPartsLabourPanel({
             { id: "billable", label: t("partsLabourTabBillable") },
             { id: "prebuild", label: t("partsLabourTabPrebuild") },
             { id: "catalogue", label: t("partsLabourTabCatalogue") },
-            { id: "oneoff", label: t("partsLabourTabOneOff") },
+            { id: "items", label: t("partsLabourTabItems") },
           ]}
           value={tab}
           onValueChange={(id) => {
-            if (id === "prebuild" || id === "catalogue" || id === "oneoff" || id === "billable") {
+            if (id === "prebuild" || id === "catalogue" || id === "items" || id === "billable") {
               setPartsLabourTab(id);
             }
           }}
@@ -308,7 +391,7 @@ export function QuotationSectionPartsLabourPanel({
                 saving={false}
                 locale={loc}
                 labels={labels}
-                totalLabel={t("materialsTotal")}
+                totalLabel={t("billableMaterialsTotal")}
                 emptyHint={t("partsLabourBillablePartsEmpty")}
                 onDuplicateLine={(li) => {
                   const current = pinsRef.current;
@@ -361,6 +444,7 @@ export function QuotationSectionPartsLabourPanel({
             returnHref={returnHref}
             addActionLabel={readOnly ? undefined : t("partsLabourAddItem")}
             onAdd={readOnly ? undefined : voidPrebuildAdd}
+            onAddMany={readOnly ? undefined : voidPrebuildAddMany}
           />
         ) : null}
 
@@ -379,28 +463,18 @@ export function QuotationSectionPartsLabourPanel({
               listBackHref={returnHref}
               addActionLabel={readOnly ? undefined : t("partsLabourAddItem")}
               onAddLinkedItem={readOnly ? undefined : voidCatalogueAdd}
+              onAddManyLinkedItems={readOnly ? undefined : voidCatalogueAddMany}
               onOpenGroup={(id) => setCatalogueGroupId(id)}
               onBackToList={() => setCatalogueGroupId(null)}
             />
           )
         ) : null}
 
-        {tab === "oneoff" ? (
-          <QuotationSectionOneOffAdd
-            readOnly={readOnly}
-            onAdd={(payload) =>
-              addPart({
-                itemId: payload.itemId,
-                name: payload.name,
-                unitPrice: payload.unitPrice,
-                quantity: payload.quantity,
-                costPrice: payload.costPrice,
-                markupPercentage: payload.markupPercentage,
-                defaultMarkup: payload.defaultMarkup,
-                installationHours: payload.installationHours,
-                isComposite: payload.isComposite,
-              })
-            }
+        {tab === "items" ? (
+          <QuotationSectionItemsTab
+            addActionLabel={readOnly ? undefined : t("partsLabourAddItem")}
+            onAdd={readOnly ? undefined : voidItemAdd}
+            onAddMany={readOnly ? undefined : voidItemAddMany}
           />
         ) : null}
       </div>

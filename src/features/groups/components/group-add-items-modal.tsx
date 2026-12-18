@@ -6,7 +6,9 @@ import { fetchItemsPage } from "@/features/items/api/item.api";
 import type { Item } from "@/features/items/types/item.types";
 import { updateGroup } from "@/features/groups/api/group.api";
 import type { GroupItemRef } from "@/features/groups/types/group.types";
+import { ItemSourceSearch } from "@/features/items/components/item-source-search";
 import {
+  fillGroupRowWithItem,
   GROUP_ABBREVIATION_MAX_LENGTH,
   normalizeGroupAbbreviation,
   validateGroupCompositeRows,
@@ -22,7 +24,6 @@ import {
   type CheckmarkSelectOption,
   fieldErrorTextClassName,
   LineItemsAddBar,
-  LineItemsAddButton,
   LineItemsCard,
   LineItemsCell,
   LineItemsRemoveCell,
@@ -100,6 +101,15 @@ export function GroupAddItemsModal({
     () => new Set(existingItems.map((entry) => entry.item)),
     [existingItems],
   );
+
+  const pickedIds = React.useMemo(() => {
+    const ids = new Set<number>(existingIds);
+    for (const r of rows) {
+      const n = Number(r.item);
+      if (r.item && Number.isFinite(n)) ids.add(n);
+    }
+    return ids;
+  }, [existingIds, rows]);
 
   function optionsForRow(rowId: string) {
     const current = rows.find((r) => r.id === rowId)?.item ?? "";
@@ -245,7 +255,7 @@ export function GroupAddItemsModal({
                     placeholder={t("abbreviationPlaceholder")}
                     className={cn(
                       surfaceInputClassName,
-                      "h-8 rounded-lg text-sm",
+                      "h-8 text-sm",
                       err?.abbreviation && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
                     )}
                   />
@@ -255,14 +265,17 @@ export function GroupAddItemsModal({
                 </LineItemsCell>
                 <LineItemsRemoveCell
                   label={t("removeCompositeItem")}
-                  disabled={busy || rows.length <= 1}
+                  disabled={busy || (rows.length <= 1 && !row.item && !row.abbreviation)}
                   onRemove={() => {
                     setFormError(null);
                     setRowErrors((prev) => {
                       const { [row.id]: _, ...rest } = prev;
                       return rest;
                     });
-                    setRows((prev) => prev.filter((r) => r.id !== row.id));
+                    setRows((prev) => {
+                      const next = prev.filter((r) => r.id !== row.id);
+                      return next.length > 0 ? next : [{ id: nextRowId(), item: "", abbreviation: "" }];
+                    });
                   }}
                 />
               </LineItemsRow>
@@ -270,12 +283,19 @@ export function GroupAddItemsModal({
           })}
           </LineItemsTable>
           <LineItemsAddBar>
-            <LineItemsAddButton
+            <ItemSourceSearch
+              sources={["prebuild", "item"]}
               disabled={busy}
-              onClick={() => setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "" }])}
-            >
-              {t("addCompositeItem")}
-            </LineItemsAddButton>
+              excludeIds={pickedIds}
+              onPick={(pick) => {
+                setFormError(null);
+                if (pick.item) {
+                  const picked = pick.item;
+                  setOptions((prev) => (prev.some((o) => o.id === picked.id) ? prev : [...prev, picked]));
+                }
+                setRows((prev) => fillGroupRowWithItem(prev, String(pick.itemId), nextRowId));
+              }}
+            />
           </LineItemsAddBar>
         </LineItemsCard>
         {formError ? <p className={fieldErrorTextClassName}>{formError}</p> : null}

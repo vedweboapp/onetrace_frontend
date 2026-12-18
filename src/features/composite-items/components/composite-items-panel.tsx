@@ -71,6 +71,7 @@ export type CompositeItemsPanelProps = {
   /** Label for optional row “Add” action (⋮). */
   addActionLabel?: string;
   onAdd?: (row: CompositeItem) => void;
+  onAddMany?: (rows: CompositeItem[]) => void;
 };
 
 export function CompositeItemsPanel({
@@ -79,9 +80,12 @@ export function CompositeItemsPanel({
   returnHref,
   addActionLabel,
   onAdd,
+  onAddMany,
 }: CompositeItemsPanelProps = {}) {
   const t = useTranslations("Dashboard.compositeItems");
   const tList = useTranslations("Dashboard.list");
+  const tDraft = useTranslations("Dashboard.quotations.draft");
+  const [embeddedSelectedIds, setEmbeddedSelectedIds] = React.useState<Set<number>>(() => new Set());
   const { formatMoneyValue: moneyDisplay } = useOrgCurrency();
   const { formatQuantity } = useOrgNumber();
   const dateFmt = useDashboardDateFormat();
@@ -324,16 +328,73 @@ export function CompositeItemsPanel({
     hasActiveFilters,
   });
   const pageRange = getListPageRange(pagination);
+  const allEmbeddedSelected = items.length > 0 && items.every((r) => embeddedSelectedIds.has(r.id));
+
+  const toggleEmbeddedRow = React.useCallback((id: number) => {
+    setEmbeddedSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleAllEmbedded = React.useCallback(() => {
+    setEmbeddedSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (items.every((r) => next.has(r.id))) {
+        items.forEach((r) => next.delete(r.id));
+      } else {
+        items.forEach((r) => next.add(r.id));
+      }
+      return next;
+    });
+  }, [items]);
+
+  const handleAddSelectedEmbedded = React.useCallback(() => {
+    if (!onAddMany) return;
+    const picked = items.filter((r) => embeddedSelectedIds.has(r.id));
+    if (picked.length === 0) return;
+    onAddMany(picked);
+    setEmbeddedSelectedIds(new Set());
+  }, [embeddedSelectedIds, items, onAddMany]);
 
   const tableColumns = React.useMemo(() => {
     const c = entityCol<CompositeItem>();
     if (embedded) {
       return [
+        ...(onAddMany
+          ? [
+              c.selection(
+                "select",
+                <input
+                  type="checkbox"
+                  aria-label={tDraft("partsLabourAddSelected")}
+                  checked={allEmbeddedSelected}
+                  onChange={toggleAllEmbedded}
+                  className="size-4 cursor-pointer rounded border-slate-300 accent-blue-600"
+                />,
+                (row) => (
+                  <input
+                    type="checkbox"
+                    aria-label={row.name}
+                    checked={embeddedSelectedIds.has(row.id)}
+                    onChange={() => toggleEmbeddedRow(row.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    className="size-4 cursor-pointer rounded border-slate-300 accent-blue-600"
+                  />
+                ),
+              ),
+            ]
+          : []),
         c.text("name", t("table.name"), (r) => r.name, {
           cellClassName: "font-medium text-slate-900 dark:text-slate-100",
         }),
         c.custom("installationType", t("table.installationType"), (r) => installationTypeCell(r)),
-        c.mono("sku", t("modal.sku"), (r) => r.sku || "—", { cellClassName: "text-slate-600 dark:text-slate-400" }),
+        c.mono("sku", t("modal.sku"), (r) => r.sku || "—", {
+          responsive: "lg",
+          cellClassName: "text-slate-600 dark:text-slate-400",
+        }),
         c.tabular("cost", t("modal.costPrice"), (r) => moneyDisplay(r.cost_price), {
           cellClassName: "text-slate-600 dark:text-slate-400",
         }),
@@ -341,6 +402,7 @@ export function CompositeItemsPanel({
           cellClassName: "text-slate-600 dark:text-slate-400",
         }),
         c.tabular("components", t("table.componentCount"), (r) => r.components?.length ?? 0, {
+          responsive: "xl",
           cellClassName: "text-slate-600 dark:text-slate-400",
         }),
         ...(onAdd
@@ -348,9 +410,9 @@ export function CompositeItemsPanel({
               c.actions("add", addLabel, (row) => (
                 <AppButton
                   type="button"
-                  variant="secondary"
+                  variant="primary"
                   size="sm"
-                  className="gap-1"
+                  className="gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
                     onAdd(row);
@@ -392,7 +454,7 @@ export function CompositeItemsPanel({
         />
       )),
     ];
-  }, [t, tList, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay, rowMenuItems, embedded, onAdd, addLabel]);
+  }, [t, tList, tDraft, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay, rowMenuItems, embedded, onAdd, onAddMany, addLabel, allEmbeddedSelected, embeddedSelectedIds, toggleAllEmbedded, toggleEmbeddedRow]);
 
   return (
     <div className={listPageRootClassName({ embedded })}>
@@ -426,7 +488,7 @@ export function CompositeItemsPanel({
         />
       ) : null}
 
-      {mass.selectedCount > 0 && !listLoading && !loadError ? (
+      {!embedded && mass.selectedCount > 0 && !listLoading && !loadError ? (
         <MassActionBar
           selectedIds={mass.selectedIds}
           config={mass.config}
@@ -444,6 +506,31 @@ export function CompositeItemsPanel({
               density="compact"
               className="min-w-0 flex-1 sm:max-w-xs"
             />
+            {onAddMany && embeddedSelectedIds.size > 0 ? (
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  {tDraft("partsLabourSelectedCount", { count: embeddedSelectedIds.size })}
+                </span>
+                <AppButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  className="gap-1"
+                  onClick={handleAddSelectedEmbedded}
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                  {tDraft("partsLabourAddSelected")}
+                </AppButton>
+                <AppButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setEmbeddedSelectedIds(new Set())}
+                >
+                  {tDraft("partsLabourClearSelection")}
+                </AppButton>
+              </div>
+            ) : null}
           </div>
         ) : null}
         {loadError ? (
@@ -514,7 +601,9 @@ export function CompositeItemsPanel({
             rows={items}
             fillHeight={!embedded}
             onRowClick={embedded ? undefined : (row) => openCompositeDetail(row.id)}
-            getRowClassName={(row) => highlightClassName(row.id)}
+            getRowClassName={(row) =>
+              embedded ? `group ${highlightClassName(row.id) ?? ""}`.trim() : highlightClassName(row.id)
+            }
           />
         )}
 

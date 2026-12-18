@@ -42,6 +42,7 @@ type Props = {
   listBackHref?: string;
   addActionLabel?: string;
   onAddLinkedItem?: (payload: GroupLinkedItemAddPayload) => void;
+  onAddManyLinkedItems?: (payloads: GroupLinkedItemAddPayload[]) => void;
   onOpenGroup?: (id: number) => void;
   onBackToList?: () => void;
 };
@@ -52,6 +53,7 @@ export function GroupDetailScreen({
   listBackHref,
   addActionLabel,
   onAddLinkedItem,
+  onAddManyLinkedItems,
   onOpenGroup,
   onBackToList,
 }: Props) {
@@ -233,6 +235,7 @@ export function GroupDetailScreen({
             embedded={embedded}
             addActionLabel={addActionLabel}
             onAddLinkedItem={onAddLinkedItem}
+            onAddManyLinkedItems={onAddManyLinkedItems}
             onOpenSubgroup={
               embedded && onOpenGroup
                 ? (id) => {

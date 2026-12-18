@@ -41,6 +41,11 @@ import {
   QtyStepper,
   surfaceInputClassName,
 } from "@/shared/ui";
+import {
+  CompositePartHoursCell,
+  CompositePartPriceCells,
+  compositePartColumns,
+} from "@/features/composite-items/components/composite-part-cells";
 import { usePathname } from "@/i18n/navigation";
 import { useQuickCreate } from "@/shared/hooks/use-quick-create";
 import { sanitizeTitleInput } from "@/shared/form/field-input.util";
@@ -165,6 +170,22 @@ export function CompositeItemFormModal({
   const itemSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
     () => itemOptions.map((it) => ({ value: String(it.id), label: itemLabelById[it.id] ?? it.name })),
     [itemLabelById, itemOptions],
+  );
+  const itemById = React.useMemo(() => new Map(itemOptions.map((it) => [String(it.id), it])), [itemOptions]);
+  const partColumns = React.useMemo(
+    () =>
+      compositePartColumns(
+        {
+          name: t("partName"),
+          costPrice: t("partCostPrice"),
+          sellPrice: t("partSellPrice"),
+          markup: t("partMarkup"),
+          quantity: t("componentQuantity"),
+          installHours: t("partInstallHours"),
+        },
+        { nameRequired: true },
+      ),
+    [t],
   );
 
   const itemQuickCreate = useQuickCreate({
@@ -594,11 +615,8 @@ export function CompositeItemFormModal({
             count={t("componentCount", { count: rows.filter((r) => r.child_item).length })}
           >
             <LineItemsTable
-              minWidth="min-w-[26rem]"
-              columns={[
-                { id: "item", header: t("childItem"), required: true },
-                { id: "qty", header: t("componentQuantity"), width: "w-[8rem]", align: "center" },
-              ]}
+              minWidth="min-w-[52rem]"
+              columns={partColumns}
             >
               {rows.map((r) => (
                 <LineItemsRow key={r.id}>
@@ -627,6 +645,7 @@ export function CompositeItemFormModal({
                       addLabel={itemQuickCreate.addLabel}
                     />
                   </LineItemsCell>
+                  <CompositePartPriceCells item={itemById.get(r.child_item)} />
                   <LineItemsCell align="center">
                     <QtyStepper
                       value={Math.max(1, Number.parseInt(r.quantity, 10) || 1)}
@@ -637,6 +656,7 @@ export function CompositeItemFormModal({
                       }
                     />
                   </LineItemsCell>
+                  <CompositePartHoursCell item={itemById.get(r.child_item)} />
                   <LineItemsRemoveCell
                     label={t("removeComponent")}
                     disabled={submitting || rows.length <= 1}

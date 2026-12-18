@@ -226,7 +226,7 @@ export function LineItemsAddButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
     >
       <Plus className="size-4" aria-hidden />
       {children}
@@ -293,7 +293,7 @@ export function QtyStepper({
   return (
     <div
       className={cn(
-        "inline-flex h-8 w-[6.5rem] items-stretch overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950",
+        "inline-flex h-8 w-[6.5rem] items-stretch overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950",
         disabled && "opacity-60",
       )}
     >

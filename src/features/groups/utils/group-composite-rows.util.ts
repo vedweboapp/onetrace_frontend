@@ -29,6 +29,20 @@ function toNumberOrNull(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Put a picked item into the first row without one, or append a new row. */
+export function fillGroupRowWithItem<R extends GroupCompositeRowInput>(
+  rows: R[],
+  itemId: string,
+  newRowId: () => string,
+): R[] {
+  if (rows.some((r) => r.item === itemId)) return rows;
+  const emptyIndex = rows.findIndex((r) => !r.item);
+  if (emptyIndex >= 0) {
+    return rows.map((r, i) => (i === emptyIndex ? { ...r, item: itemId } : r));
+  }
+  return [...rows, { id: newRowId(), item: itemId, abbreviation: "" } as R];
+}
+
 /** Normalize abbreviation input: uppercase + hard max length. */
 export function normalizeGroupAbbreviation(raw: string): string {
   return sanitizeAbbreviationInput(raw);

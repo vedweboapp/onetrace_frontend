@@ -659,11 +659,12 @@ export function ItemDetailBody({
               <DetailLinkedTable
                 rowNumberHeader={t("detail.colNo")}
                 columns={[
-                  { id: "item", header: t("detail.componentItem"), widthClass: "w-[34%]" },
-                  { id: "sku", header: t("detail.sku"), narrow: true, widthClass: "w-[16%]" },
-                  { id: "qty", header: t("detail.componentQty"), narrow: true, align: "right", widthClass: "w-[12%]" },
-                  { id: "cost", header: t("detail.cost"), narrow: true, align: "right", widthClass: "w-[19%]" },
-                  { id: "sell", header: t("detail.sell"), narrow: true, align: "right", widthClass: "w-[19%]" },
+                  { id: "item", header: t("detail.componentItem"), widthClass: "w-[30%]" },
+                  { id: "cost", header: t("detail.cost"), narrow: true, align: "right", widthClass: "w-[15%]" },
+                  { id: "sell", header: t("detail.sell"), narrow: true, align: "right", widthClass: "w-[15%]" },
+                  { id: "markup", header: t("detail.componentMarkup"), narrow: true, align: "right", widthClass: "w-[12%]" },
+                  { id: "qty", header: t("detail.componentQty"), narrow: true, align: "right", widthClass: "w-[10%]" },
+                  { id: "hours", header: t("detail.componentInstallHours"), narrow: true, align: "right", widthClass: "w-[12%]" },
                 ]}
               >
                 {components.map((component, index) => {
@@ -684,9 +685,21 @@ export function ItemDetailBody({
                       </DetailLinkedTableTd>
                       <DetailLinkedTableTd
                         narrow
-                        className={detailLinkedTableCellClassName({ narrow: true, cellClassName: "font-mono text-xs" })}
+                        className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
                       >
-                        {child?.sku?.trim() ? child.sku : "—"}
+                        {moneyDisplay(child?.cost_price)}
+                      </DetailLinkedTableTd>
+                      <DetailLinkedTableTd
+                        narrow
+                        className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
+                      >
+                        {moneyDisplay(child?.selling_price)}
+                      </DetailLinkedTableTd>
+                      <DetailLinkedTableTd
+                        narrow
+                        className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
+                      >
+                        {child ? `${resolveItemDefaultMarkup(child)}%` : "—"}
                       </DetailLinkedTableTd>
                       <DetailLinkedTableTd
                         narrow
@@ -698,13 +711,9 @@ export function ItemDetailBody({
                         narrow
                         className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
                       >
-                        {moneyDisplay(child?.cost_price)}
-                      </DetailLinkedTableTd>
-                      <DetailLinkedTableTd
-                        narrow
-                        className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
-                      >
-                        {moneyDisplay(child?.selling_price)}
+                        {child && parseItemNumber(child.installation_hours) > 0
+                          ? parseItemNumber(child.installation_hours)
+                          : "—"}
                       </DetailLinkedTableTd>
                     </DetailLinkedTableRow>
                   );
