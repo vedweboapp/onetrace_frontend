@@ -64,6 +64,7 @@ export async function getTemplates(filters?: {
   search?: string;
   category?: TemplateCategory | string;
   module?: string;
+  dynamicFormId?: string | number;
   page?: number;
   pageSize?: number;
 }): Promise<{
@@ -85,6 +86,9 @@ export async function getTemplates(filters?: {
   if (filters?.category && filters.category !== "all") params.category = filters.category;
   if (filters?.module) {
     params.module_name = filters.module;
+  }
+  if (filters?.dynamicFormId != null) {
+    params.dynamic_form = filters.dynamicFormId;
   }
 
   const { data } = await api.get("settings/templates/", { params, skipErrorToast: true });
@@ -189,7 +193,16 @@ export async function deleteTemplate(id: string): Promise<void> {
 }
 
 // ─── PATCH /settings/templates/:id — set is_primary ─────────────────────────
-export async function setPrimaryTemplate(id: string): Promise<Template> {
-  const { data } = await api.patch(`settings/templates/${id}/`, { is_primary: true });
+export async function setPrimaryTemplate(
+  id: string,
+  dynamicFormId?: string | number | null,
+): Promise<Template> {
+  const payload: { is_primary: true; dynamic_form_id?: string | number | null } = {
+    is_primary: true,
+  };
+  if (dynamicFormId !== undefined) {
+    payload.dynamic_form_id = dynamicFormId;
+  }
+  const { data } = await api.patch(`settings/templates/${id}/`, payload);
   return normalizeTemplate(unwrap<Template>(data));
 }
