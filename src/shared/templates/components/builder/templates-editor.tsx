@@ -289,6 +289,7 @@ export default function TemplatesEditor({
     const isProjectForms = resolvedModuleName.toLowerCase().trim() === "project_forms";
     const hasTakeoffSnap =
       isProjectForms && /\bhas_takeoff_snap\s*=\s*["']true["']/i.test(contentRef.current);
+    const hasAction = /\baction_plane\s*=\s*["']true["']/i.test(contentRef.current);
 
     const templateData: any = {
       name: name.trim(),
@@ -297,6 +298,7 @@ export default function TemplatesEditor({
       files: filesRef.current,
       is_global_header: isGlobalHeader,
       is_global_footer: isGlobalFooter,
+      has_action: hasAction,
       withLabelKeys: withLabelKeysRef.current,
       ...(formRuleId !== null ? { form_rule: formRuleId } : {}),
       ...(template?.category ? { category: template.category } : {}),

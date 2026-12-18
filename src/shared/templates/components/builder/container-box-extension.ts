@@ -13,6 +13,7 @@ export interface ContainerBoxAttributes {
   minHeight?: string;
   marginLeft?: string;
   alignment?: "left" | "center" | "right";
+  action_plane?: string | null;
 }
 
 declare module "@tiptap/core" {
@@ -129,6 +130,14 @@ export const ContainerBoxExtension = Node.create({
         renderHTML: (attributes) => ({
           "data-alignment": attributes.alignment || "left",
         }),
+      },
+      action_plane: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("action_plane"),
+        renderHTML: (attributes) =>
+          attributes.action_plane
+            ? { action_plane: attributes.action_plane }
+            : {},
       },
     };
   },

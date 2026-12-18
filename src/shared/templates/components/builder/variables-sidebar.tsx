@@ -55,6 +55,32 @@ type SidebarTab = "variables" | "components";
 export const TEMPLATE_BUTTON_STYLE =
   "display:inline-block;padding:10px 20px;background-color:#2563eb;color:#ffffff;border:1px solid #1d4ed8;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;line-height:1.4;letter-spacing:0.01em;";
 
+const ACTION_PLANE_HTML = `<div action_plane="true" data-bg-color="#f8fafc" data-border-color="#cbd5e1" data-border-width="1px" data-border-style="solid" data-border-radius="8px" data-padding="6px 10px" data-width="100%" data-min-height="101px" data-margin-left="0px" data-alignment="left" data-container-box="true" class="container-box-block" style="background-color: rgb(248, 250, 252); border: 1px solid rgb(203, 213, 225); border-radius: 8px; padding: 6px 10px; width: 100%; min-height: 101px; max-width: 100%; box-sizing: border-box; margin: 12px 0px; display: block;">
+  <div data-template-paragraph="true" style="display: block; margin: 0.375rem 0px; white-space: pre-wrap; font-family: Calibri, Carlito, &quot;Segoe UI&quot;, Candara, sans-serif;"></div>
+  <table style="width: 100%; max-width: 100%; box-sizing: border-box; border-collapse: collapse; table-layout: fixed; border: 1px solid rgb(203, 213, 225);">
+    <tbody>
+      <tr data-row-height="64px" style="height: 64px;">
+        <td colspan="1" rowspan="1" colwidth="358" data-borderless="true" class="borderless-cell" style="border: none; outline: none; padding: 0; vertical-align: top; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; outline: none; box-sizing: border-box; overflow: hidden; word-break: break-word; width: 358px;; padding: 0; vertical-align: top">
+          <div data-template-paragraph="true" style="display: block; margin: 0.375rem 0px; white-space: pre-wrap; font-family: Calibri, Carlito, &quot;Segoe UI&quot;, Candara, sans-serif;">\${key:"action_plan.description",type:"text"}&nbsp;</div>
+        </td>
+        <td colspan="1" rowspan="1" colwidth="358" data-borderless="true" class="borderless-cell" style="border: none; outline: none; padding: 0; vertical-align: top; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; outline: none; box-sizing: border-box; overflow: hidden; word-break: break-word; width: 358px;; padding: 0; vertical-align: top">
+          <div data-template-paragraph="true" style="display: block; margin: 0.375rem 0px; white-space: pre-wrap; font-family: Calibri, Carlito, &quot;Segoe UI&quot;, Candara, sans-serif;">\${key:"action_plan.description",type:"text"}&nbsp;</div>
+        </td>
+      </tr>
+      <tr data-row-height="30px" style="height: 30px;">
+        <td colspan="1" rowspan="1" colwidth="358" data-borderless="true" class="borderless-cell" style="border: none; outline: none; padding: 0; vertical-align: top; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; outline: none; box-sizing: border-box; overflow: hidden; word-break: break-word; width: 358px;; padding: 0; vertical-align: top">
+          <div data-template-paragraph="true" style="display: block; margin: 0.375rem 0px; white-space: pre-wrap; font-family: Calibri, Carlito, &quot;Segoe UI&quot;, Candara, sans-serif;"><span style="font-size: 12px;">Due By/Assigned By</span></div>
+          <div data-template-paragraph="true" style="display: block; margin: 0.375rem 0px; white-space: pre-wrap; font-family: Calibri, Carlito, &quot;Segoe UI&quot;, Candara, sans-serif;"><span style="font-size: 12px;">\${key:"action_plan.assigned_to",type:"text"} ,\${key:"general_data.assessed_by",type:"text"}&nbsp;</span></div>
+        </td>
+        <td colspan="1" rowspan="1" colwidth="358" data-borderless="true" class="borderless-cell" style="border: none; outline: none; padding: 0; vertical-align: top; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; outline: none; box-sizing: border-box; overflow: hidden; word-break: break-word; width: 358px;; padding: 0; vertical-align: top">
+          <div data-template-paragraph="true" style="display: block; margin: 0.375rem 0px; white-space: pre-wrap; font-family: Calibri, Carlito, &quot;Segoe UI&quot;, Candara, sans-serif;"><span style="font-size: 12px;">Due By/Assigned By</span></div>
+          <div data-template-paragraph="true" style="display: block; margin: 0.375rem 0px; white-space: pre-wrap; font-family: Calibri, Carlito, &quot;Segoe UI&quot;, Candara, sans-serif;"><span style="font-size: 12px;">\${key:"action_plan.assigned_to",type:"text"} ,\${key:"general_data.assessed_by",type:"text"}&nbsp;</span></div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>`;
+
 interface TemplateVariablesSidebarProps {
   editor: Editor | null;
   collapsed: boolean;
@@ -942,6 +968,43 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                     </div>
                     <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
                   </button>
+                </div>
+              </>
+            )}
+
+            {activeModule.toLowerCase() === "project_forms" && (
+              <>
+                {/* ─── Action Plane Section ─── */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                    Action Plane
+                  </p>
+                  <div
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData("text/html", ACTION_PLANE_HTML);
+                      event.dataTransfer.effectAllowed = "copy";
+                    }}
+                    onClick={() =>
+                      editor?.chain().focus().insertContent(ACTION_PLANE_HTML).run()
+                    }
+                    className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                        <PanelTop className="size-4" />
+                      </div>
+                      <div className="min-w-0 text-left">
+                        <div className="text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                          Action Plane
+                        </div>
+                        <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                          Drag into document or click to insert
+                        </div>
+                      </div>
+                    </div>
+                    <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
+                  </div>
                 </div>
               </>
             )}
