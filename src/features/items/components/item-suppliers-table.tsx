@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import type { Vendor, VendorTypeValue } from "@/features/vendors/types/vendor.types";
 import {
   CheckmarkSelect,
   LineItemsAddBar,
@@ -13,7 +14,32 @@ import {
   type CheckmarkSelectOption,
 } from "@/shared/ui";
 
-export type ItemSupplierOption = { value: string; label: string };
+export type ItemSupplierOption = {
+  value: string;
+  label: string;
+  type?: string;
+  email?: string;
+  phone?: string;
+};
+
+function formatVendorTypes(raw: VendorTypeValue | undefined): string {
+  if (!raw) return "";
+  const list = Array.isArray(raw) ? raw : [raw];
+  const names = list
+    .map((entry) => (typeof entry === "object" && entry !== null ? entry.name?.trim() : ""))
+    .filter((n): n is string => Boolean(n));
+  return names.join(", ");
+}
+
+export function vendorToSupplierOption(v: Vendor): ItemSupplierOption {
+  return {
+    value: String(v.id),
+    label: v.name,
+    type: formatVendorTypes(v.vendor_types ?? v.types ?? v.type),
+    email: v.email?.trim() ?? "",
+    phone: v.phone?.trim() ?? "",
+  };
+}
 
 /**
  * Pick a supplier id into the table: replaces the row at `rowIndex` (or the first blank row),
@@ -28,6 +54,8 @@ export function pickSupplierIntoRows(prev: string[], rowIndex: number | null, id
   return [...prev, id];
 }
 
+const mutedCell = "truncate text-slate-600 dark:text-slate-400";
+
 export function ItemSuppliersTable({
   value,
   onChange,
@@ -37,6 +65,9 @@ export function ItemSuppliersTable({
   title,
   countLabel,
   columnLabel,
+  typeColumnLabel,
+  emailColumnLabel,
+  phoneColumnLabel,
   placeholder,
   addLabel,
   removeLabel,
@@ -51,6 +82,9 @@ export function ItemSuppliersTable({
   title: string;
   countLabel?: string;
   columnLabel: string;
+  typeColumnLabel: string;
+  emailColumnLabel: string;
+  phoneColumnLabel: string;
   placeholder: string;
   addLabel: string;
   removeLabel: string;
@@ -60,6 +94,11 @@ export function ItemSuppliersTable({
     onCreate: (rowIndex: number) => void;
   };
 }) {
+  const optionById = React.useMemo(
+    () => new Map(options.map((o) => [o.value, o])),
+    [options],
+  );
+
   const rowOptions = (rowValue: string): CheckmarkSelectOption[] => {
     const selectedElsewhere = new Set(value.filter((v) => v !== rowValue));
     const list = options.filter((o) => o.value === rowValue || !selectedElsewhere.has(o.value));
@@ -73,36 +112,53 @@ export function ItemSuppliersTable({
   return (
     <LineItemsCard title={title} count={countLabel}>
       <LineItemsTable
-        minWidth="min-w-[20rem]"
-        columns={[{ id: "supplier", header: columnLabel, required: true }]}
+        minWidth="min-w-[40rem]"
+        columns={[
+          { id: "supplier", header: columnLabel, required: true },
+          { id: "type", header: typeColumnLabel, width: "w-[11rem]" },
+          { id: "email", header: emailColumnLabel, width: "w-[14rem]" },
+          { id: "phone", header: phoneColumnLabel, width: "w-[10rem]" },
+        ]}
       >
-        {value.map((rowValue, index) => (
-          <LineItemsRow key={`supplier-row-${index}`}>
-            <LineItemsCell>
-              <CheckmarkSelect
-                listLabel={columnLabel}
-                buttonAriaLabel={columnLabel}
-                value={rowValue}
-                onChange={(next) => onChange(value.map((v, i) => (i === index ? next : v)))}
-                options={rowOptions(rowValue)}
-                emptyLabel={placeholder}
+        {value.map((rowValue, index) => {
+          const picked = rowValue ? optionById.get(rowValue) : undefined;
+          return (
+            <LineItemsRow key={`supplier-row-${index}`}>
+              <LineItemsCell>
+                <CheckmarkSelect
+                  listLabel={columnLabel}
+                  buttonAriaLabel={columnLabel}
+                  value={rowValue}
+                  onChange={(next) => onChange(value.map((v, i) => (i === index ? next : v)))}
+                  options={rowOptions(rowValue)}
+                  emptyLabel={placeholder}
+                  disabled={disabled}
+                  portaled
+                  searchable
+                  size="sm"
+                  className="w-full"
+                  onAdd={quickCreate ? () => quickCreate.onCreate(index) : undefined}
+                  addAriaLabel={quickCreate?.addAriaLabel}
+                  addLabel={quickCreate?.addLabel}
+                />
+              </LineItemsCell>
+              <LineItemsCell className={mutedCell}>
+                {picked?.type || "—"}
+              </LineItemsCell>
+              <LineItemsCell className={mutedCell}>
+                {picked?.email || "—"}
+              </LineItemsCell>
+              <LineItemsCell className={mutedCell}>
+                {picked?.phone || "—"}
+              </LineItemsCell>
+              <LineItemsRemoveCell
+                label={removeLabel}
                 disabled={disabled}
-                portaled
-                searchable
-                size="sm"
-                className="w-full"
-                onAdd={quickCreate ? () => quickCreate.onCreate(index) : undefined}
-                addAriaLabel={quickCreate?.addAriaLabel}
-                addLabel={quickCreate?.addLabel}
+                onRemove={() => onChange(value.filter((_, i) => i !== index))}
               />
-            </LineItemsCell>
-            <LineItemsRemoveCell
-              label={removeLabel}
-              disabled={disabled}
-              onRemove={() => onChange(value.filter((_, i) => i !== index))}
-            />
-          </LineItemsRow>
-        ))}
+            </LineItemsRow>
+          );
+        })}
       </LineItemsTable>
       <LineItemsAddBar>
         <LineItemsAddButton disabled={disabled} onClick={() => onChange([...value, ""])}>

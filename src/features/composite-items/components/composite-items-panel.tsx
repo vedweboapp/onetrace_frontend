@@ -412,7 +412,7 @@ export function CompositeItemsPanel({
                   type="button"
                   variant="primary"
                   size="sm"
-                  className="whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  className="!h-7 !px-2.5 text-xs whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
                     onAdd(row);

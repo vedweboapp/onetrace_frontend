@@ -48,7 +48,12 @@ import { formatUnitTypeShortLabel } from "@/features/unit-types/utils/unit-type-
 import { getUnitTypeId, resolveDefaultUnitTypeSelectValue } from "@/features/items/utils/item-unit-type.util";
 import { getItemDimensionUnit, parseDimensionsInput } from "@/features/items/utils/item-dimensions-input.util";
 import { getItemVendorIds, itemVendorFallbackLabels, vendorIdsPayload } from "@/features/items/utils/item-vendors.util";
-import { ItemSuppliersTable, pickSupplierIntoRows } from "@/features/items/components/item-suppliers-table";
+import {
+  ItemSuppliersTable,
+  pickSupplierIntoRows,
+  vendorToSupplierOption,
+  type ItemSupplierOption,
+} from "@/features/items/components/item-suppliers-table";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 import type { DimensionUnit, ItemType, WeightUnit } from "@/features/items/types/item.types";
 import { generateServiceItemSku, resolveItemType } from "@/features/items/utils/item-type.util";
@@ -163,7 +168,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
   const [weight, setWeight] = React.useState("");
   const [weightUnit, setWeightUnit] = React.useState<WeightUnit>("kg");
   const [vendorIds, setVendorIds] = React.useState<string[]>([]);
-  const [vendorOptions, setVendorOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [vendorOptions, setVendorOptions] = React.useState<ItemSupplierOption[]>([]);
   const [vendorFallbackLabels, setVendorFallbackLabels] = React.useState<Record<string, string>>({});
   const [vendorsError, setVendorsError] = React.useState<string | null>(null);
   const pendingVendorRowRef = React.useRef<number | null>(null);
@@ -257,7 +262,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       try {
         const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
         if (!cancelled) {
-          setVendorOptions(items.map((v) => ({ value: String(v.id), label: v.name })));
+          setVendorOptions(items.map(vendorToSupplierOption));
         }
       } catch {
         if (!cancelled) setVendorsError(tModal("vendorsLoadError"));
@@ -352,7 +357,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     setVendorsError(null);
     try {
       const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
-      setVendorOptions(items.map((v) => ({ value: String(v.id), label: v.name })));
+      setVendorOptions(items.map(vendorToSupplierOption));
     } catch {
       setVendorsError(tModal("vendorsLoadError"));
     }
@@ -667,38 +672,39 @@ export function ItemFormScreen({ mode, itemId }: Props) {
 
             {!isService ? (
               <>
-                <FormFieldRow cols="2" from="md" className="gap-4">
-                  <div className="space-y-2">
-                    <ItemSuppliersTable
-                      value={vendorIds}
-                      onChange={setVendorIds}
-                      options={vendorOptions}
-                      fallbackLabels={vendorFallbackLabels}
-                      disabled={submitting}
-                      title={tModal("vendors")}
-                      countLabel={tModal("vendorCount", { count: vendorIds.filter(Boolean).length })}
-                      columnLabel={tModal("vendorColumn")}
-                      placeholder={tModal("vendorsPlaceholder")}
-                      addLabel={tModal("addVendor")}
-                      removeLabel={tModal("removeVendor")}
-                      quickCreate={
-                        vendorQuickCreate.onAdd
-                          ? {
-                              addAriaLabel: vendorQuickCreate.addAriaLabel,
-                              addLabel: vendorQuickCreate.addLabel,
-                              onCreate: (rowIndex) => {
-                                pendingVendorRowRef.current = rowIndex;
-                                vendorQuickCreate.onAdd?.();
-                              },
-                            }
-                          : undefined
-                      }
-                    />
-                    {vendorsError ? (
-                      <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
-                    ) : null}
-                  </div>
-                </FormFieldRow>
+                <div className="space-y-2">
+                  <ItemSuppliersTable
+                    value={vendorIds}
+                    onChange={setVendorIds}
+                    options={vendorOptions}
+                    fallbackLabels={vendorFallbackLabels}
+                    disabled={submitting}
+                    title={tModal("vendors")}
+                    countLabel={tModal("vendorCount", { count: vendorIds.filter(Boolean).length })}
+                    columnLabel={tModal("vendorColumn")}
+                    typeColumnLabel={tModal("vendorTypeColumn")}
+                    emailColumnLabel={tModal("vendorEmailColumn")}
+                    phoneColumnLabel={tModal("vendorPhoneColumn")}
+                    placeholder={tModal("vendorsPlaceholder")}
+                    addLabel={tModal("addVendor")}
+                    removeLabel={tModal("removeVendor")}
+                    quickCreate={
+                      vendorQuickCreate.onAdd
+                        ? {
+                            addAriaLabel: vendorQuickCreate.addAriaLabel,
+                            addLabel: vendorQuickCreate.addLabel,
+                            onCreate: (rowIndex) => {
+                              pendingVendorRowRef.current = rowIndex;
+                              vendorQuickCreate.onAdd?.();
+                            },
+                          }
+                        : undefined
+                    }
+                  />
+                  {vendorsError ? (
+                    <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
+                  ) : null}
+                </div>
 
                 <FormSubsection title={tModal("fulfilmentDetails")}>
                   <FormFieldRow cols="2" from="md" className="gap-4">
