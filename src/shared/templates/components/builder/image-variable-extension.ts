@@ -114,10 +114,10 @@ export const ImageVariableExtension = Node.create({
 
     const alignMargin =
       alignment === "center"
-        ? "margin: 16px auto;"
+        ? "margin: 0 4px;"
         : alignment === "right"
-          ? "margin: 16px 0 16px auto;"
-          : "margin: 16px 0;";
+          ? "margin: 0 0 0 4px;"
+          : "margin: 0 4px 0 0;";
 
     const cleanKey = String(key).replace(/^[<]|>$|^&lt;|&gt;$/g, "").trim();
 
@@ -135,7 +135,7 @@ export const ImageVariableExtension = Node.create({
         src: `\${${cleanKey}}`,
         alt: cleanKey || "Image variable",
         class: "image-variable-block",
-        style: `width: ${width}; height: ${height}; max-width: 100%; display: block; ${alignMargin} box-sizing: border-box; page-break-inside: avoid;`,
+        style: `width: ${width}; height: ${height}; max-width: 100%; display: inline-block; vertical-align: middle; ${alignMargin} box-sizing: border-box; page-break-inside: avoid;`,
       }),
     ];
   },
