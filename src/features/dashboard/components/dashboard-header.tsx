@@ -2,6 +2,7 @@
 
 import {
   BookUser,
+  Boxes,
   Building2,
   CalendarDays,
   ClipboardList,
@@ -129,6 +130,7 @@ export function DashboardHeader() {
   const compositeHref = routes.dashboard.compositeItems;
   const personalProfileHref = routes.dashboard.settingsPersonalProfile;
   const companySettingsHref = routes.dashboard.settingsCompanySettings;
+  const inventorySettingsHref = routes.dashboard.settingsInventory;
   const modulesHref = routes.dashboard.settingsModules;
   const kioskMachinesHref = routes.dashboard.settingsKioskMachines;
   const kiosksHref = routes.dashboard.settingsKiosks;
@@ -214,6 +216,8 @@ export function DashboardHeader() {
     pathname === personalProfileHref || pathname.startsWith(`${personalProfileHref}/`);
   const companySettingsActive =
     pathname === companySettingsHref || pathname.startsWith(`${companySettingsHref}/`);
+  const inventorySettingsActive =
+    pathname === inventorySettingsHref || pathname.startsWith(`${inventorySettingsHref}/`);
   const modulesActive =
     pathname === modulesHref || pathname.startsWith(`${modulesHref}/`);
   const kioskMachinesActive =
@@ -319,6 +323,8 @@ export function DashboardHeader() {
                                           ? tSettingsNav("personalProfile")
                                           : companySettingsActive
                                             ? tSettingsNav("companySettings")
+                                            : inventorySettingsActive
+                                            ? tSettingsNav("inventory")
                                             : modulesActive
                                               ? tSettingsNav("modules")
                                               : kioskMachinesActive
@@ -472,6 +478,7 @@ export function DashboardHeader() {
           <>
             <TopNavLink href={personalProfileHref} label={tSettingsNav("personalProfile")} icon={UserRound} active={personalProfileActive} resolved={resolved} />
             <TopNavLink href={companySettingsHref} label={tSettingsNav("companySettings")} icon={Building2} active={companySettingsActive} resolved={resolved} />
+            <TopNavLink href={inventorySettingsHref} label={tSettingsNav("inventory")} icon={Boxes} active={inventorySettingsActive} resolved={resolved} />
             <TopNavLink href={modulesHref} label={tSettingsNav("modules")} icon={Settings} active={modulesActive} resolved={resolved} />
             <TopNavLink href={kioskMachinesHref} label={tSettingsNav("kiosk")} icon={MonitorSmartphone} active={kioskMachinesActive} resolved={resolved} />
             <TopNavLink href={kiosksHref} label={tSettingsNav("kiosks")} icon={Store} active={kiosksActive} resolved={resolved} />

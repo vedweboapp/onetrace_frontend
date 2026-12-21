@@ -24,6 +24,10 @@ import {
   EntityDetailErrorState,
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
@@ -32,7 +36,7 @@ import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { buildCurrentPageBackHref, mergeUrlQueryParam } from "@/shared/utils/detail-from-list.util";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { AppButton, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { AppButton, type AppTabItem } from "@/shared/ui";
 
 type Props = {
   contactId: number;
@@ -50,17 +54,27 @@ export function ContactDetailScreen({ contactId }: Props) {
   const [clientNames, setClientNames] = React.useState<Record<number, string>>({});
   const [vendorNames, setVendorNames] = React.useState<Record<number, string>>({});
   const [togglingActive, setTogglingActive] = React.useState(false);
-  const [activeTab, setActiveTab] = React.useState("details");
-
   const detailTabs = React.useMemo<AppTabItem[]>(
     () => [
-      { id: "details", label: tAudit("tabDetails") },
-      { id: "attachments", label: tCommon("attachmentsTab.title") },
-      { id: "notes", label: tCommon("notesTab.title") },
+      { id: "details", label: tCommon("relatedList.overview") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
   );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
+      { id: "attachments", label: tCommon("attachmentsTab.title") },
+      { id: "notes", label: tCommon("notesTab.title") },
+    ],
+    [tCommon],
+  );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "details",
+  });
 
   React.useEffect(() => {
     let cancelled = false;
@@ -163,14 +177,15 @@ export function ContactDetailScreen({ contactId }: Props) {
         retry: t("detail.retry"),
       }}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={setActiveTab}
+          onValueChange={changeTab}
+          overviewTabId="details"
           storageKey={tabsStorageKey}
           ariaLabel={tAudit("tabTimeline")}
           panelIdPrefix="contact-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
       }
       actions={({ detail, listBack, retry }) => (
@@ -219,22 +234,32 @@ export function ContactDetailScreen({ contactId }: Props) {
             (() => {
               const { clientName, vendorName } = resolveParentNames(detail);
               return (
-                <ContactDetailBody
-                  detail={detail}
-                  clientName={clientName}
-                  vendorName={vendorName}
-                  clientOptions={clientOptions}
-                  vendorOptions={vendorOptions}
-                  contactTypeOptions={contactTypeOptions}
-                  dateFmt={dateFmt}
-                  onSaved={retry}
+                <EntityRelatedListLayout
+                  scope="contact"
+                  overview={
+                    <ContactDetailBody
+                      detail={detail}
+                      clientName={clientName}
+                      vendorName={vendorName}
+                      clientOptions={clientOptions}
+                      vendorOptions={vendorOptions}
+                      contactTypeOptions={contactTypeOptions}
+                      dateFmt={dateFmt}
+                      onSaved={retry}
+                    />
+                  }
+                  sections={related.map((s) => ({
+                    ...s,
+                    render: () =>
+                      s.id === "attachments" ? (
+                        <ContactAttachmentsTab detail={detail} onSaved={retry} />
+                      ) : (
+                        <EntityNotesTab detailPath={CONTACT_PATHS.detail(detail.id)} />
+                      ),
+                  }))}
                 />
               );
             })()
-          ) : detail && activeTab === "attachments" ? (
-            <ContactAttachmentsTab detail={detail} onSaved={retry} />
-          ) : detail && activeTab === "notes" ? (
-            <EntityNotesTab detailPath={CONTACT_PATHS.detail(detail.id)} />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.contact}

@@ -1089,6 +1089,27 @@ html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .fiel
   }
 }
 
+/*
+ * Appearance → Label alignment (side labels only; top/stacked labels stay left).
+ * Left: first letters line up. Right: last letters line up against the field.
+ */
+@media (min-width: 481px) {
+  .dash-appearance-scope[data-form-label-align="left"]:not([data-form-label="top"]) .field-group .field-label {
+    text-align: left !important;
+  }
+
+  .dash-appearance-scope[data-form-label-align="right"]:not([data-form-label="top"]) .field-group .field-label {
+    text-align: right !important;
+  }
+}
+
+/* Related-list cards: embedded detail tabs sit inside the card, capped height. */
+.related-section-body .detail-tab-frame {
+  margin-top: 0.75rem;
+  margin-bottom: 0;
+  max-height: 30rem;
+}
+
 /* Required: asterisk (default) vs red line on the control */
 .dash-appearance-scope[data-required-indicator="redLine"] .field-required-asterisk {
   display: none;

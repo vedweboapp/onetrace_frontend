@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
-import { BookUser, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Database, PackageCheck, Plug, Settings, FileText, FolderKanban, Home, Layers, LayoutTemplate, ListTodo, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
+import { BookUser, Boxes, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Database, GripVertical, PackageCheck, Plug, Settings, FileText, FolderKanban, Home, Layers, LayoutTemplate, ListTodo, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
 import { isCustomizationSettingsPath } from "@/shared/config/customization-settings-nav";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -48,30 +48,120 @@ export function DashboardSidebar() {
   const isBoron = sidebarLayout === "boron";
   const isHydrogen = sidebarLayout === "hydrogen";
 
+  const [sidebarWidth, setSidebarWidth] = React.useState<number>(240);
+  const [resizing, setResizing] = React.useState(false);
+
+  React.useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("onetrace.sidebarWidth"));
+      if (Number.isFinite(saved) && saved >= 180 && saved <= 320) {
+        setSidebarWidth(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleResizeStart = React.useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!sidebarExpanded) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startWidth = sidebarWidth;
+      setResizing(true);
+
+      const onMove = (moveEvent: MouseEvent) => {
+        const delta = isBoron ? startX - moveEvent.clientX : moveEvent.clientX - startX;
+        const next = Math.min(320, Math.max(180, Math.round(startWidth + delta)));
+        setSidebarWidth(next);
+      };
+
+      const onUp = () => {
+        setResizing(false);
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        setSidebarWidth((current) => {
+          try {
+            window.localStorage.setItem("onetrace.sidebarWidth", String(current));
+          } catch {
+            // ignore
+          }
+          return current;
+        });
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    },
+    [isBoron, sidebarExpanded, sidebarWidth],
+  );
+
   const shell = cn(
     // self-stretch + max-h-full: do not use h-full % height — it can inflate the
     // flex row past the viewport when width animates (extra page scroll + gap).
-    "hidden max-h-full min-h-0 shrink-0 flex-col self-stretch overflow-hidden bg-white dark:bg-slate-950",
+    "group/sidebar relative hidden max-h-full min-h-0 shrink-0 flex-col self-stretch overflow-hidden bg-white dark:bg-slate-950",
     isBoron
       ? "border-l border-slate-200 dark:border-slate-800"
       : "border-r border-slate-200 dark:border-slate-800",
     // Hydrogen = top nav: keep sidebar for mobile only
     isHydrogen ? "md:hidden" : "md:flex",
-    "transition-[width] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]",
-    sidebarExpanded ? "md:w-60 md:min-w-60" : "md:w-14 md:min-w-14",
+    !resizing && "transition-[width] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]",
+    sidebarExpanded ? "" : "md:w-14 md:min-w-14",
   );
+
+  const asideStyle: React.CSSProperties | undefined = sidebarExpanded
+    ? { width: sidebarWidth, minWidth: sidebarWidth }
+    : undefined;
+
+  const resizeHandle = sidebarExpanded ? (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize sidebar"
+      title="Drag to resize sidebar (double-click to reset)"
+      onMouseDown={handleResizeStart}
+      onDoubleClick={() => {
+        setSidebarWidth(240);
+        try {
+          window.localStorage.setItem("onetrace.sidebarWidth", "240");
+        } catch {
+          // ignore
+        }
+      }}
+      className={cn(
+        "group/handle absolute inset-y-0 z-30 flex w-2 cursor-col-resize select-none items-center justify-center transition-colors",
+        isBoron ? "left-0" : "right-0",
+        resizing
+          ? "bg-[color:var(--dash-accent)]/15"
+          : "hover:bg-[color:var(--dash-accent)]/10",
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-7 w-3 items-center justify-center rounded-sm border border-slate-200 bg-white text-slate-400 shadow-xs transition-opacity dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500",
+          resizing
+            ? "opacity-100 border-[color:var(--dash-accent)] text-[color:var(--dash-accent)]"
+            : "opacity-0 group-hover/sidebar:opacity-100 group-hover/handle:border-[color:var(--dash-accent)] group-hover/handle:text-[color:var(--dash-accent)]",
+        )}
+      >
+        <GripVertical className="size-2.5" aria-hidden />
+      </span>
+    </div>
+  ) : null;
 
   if (isSettingsArea(pathname)) {
     return (
-      <aside id="dashboard-sidebar" className={shell}>
+      <aside id="dashboard-sidebar" className={shell} style={asideStyle}>
         <DashboardSettingsSidebar resolved={resolved} expanded={sidebarExpanded} />
+        {resizeHandle}
       </aside>
     );
   }
 
   return (
-    <aside id="dashboard-sidebar" className={shell}>
+    <aside id="dashboard-sidebar" className={shell} style={asideStyle}>
       <DashboardMainSidebar resolved={resolved} expanded={sidebarExpanded} />
+      {resizeHandle}
     </aside>
   );
 }
@@ -736,6 +826,7 @@ function DashboardSettingsSidebar({
   const profilesHref = routes.dashboard.settingsProfiles;
   const personalProfileHref = routes.dashboard.settingsPersonalProfile;
   const companySettingsHref = routes.dashboard.settingsCompanySettings;
+  const inventoryHref = routes.dashboard.settingsInventory;
   const modulesHref = routes.dashboard.settingsModules;
   const kioskMachinesHref = routes.dashboard.settingsKioskMachines;
   const kiosksHref = routes.dashboard.settingsKiosks;
@@ -761,6 +852,7 @@ function DashboardSettingsSidebar({
     pathname === personalProfileHref || pathname.startsWith(`${personalProfileHref}/`);
   const companySettingsActive =
     pathname === companySettingsHref || pathname.startsWith(`${companySettingsHref}/`);
+  const inventoryActive = pathname === inventoryHref || pathname.startsWith(`${inventoryHref}/`);
   const modulesActive = pathname === modulesHref || pathname.startsWith(`${modulesHref}/`);
   const kioskMachinesActive =
     pathname === kioskMachinesHref || pathname.startsWith(`${kioskMachinesHref}/`);
@@ -806,6 +898,14 @@ function DashboardSettingsSidebar({
           active={companySettingsActive}
           label={t("companySettings")}
           icon={Building2}
+          expanded={expanded}
+          resolved={resolved}
+        />
+        <SidebarNavLink
+          href={inventoryHref}
+          active={inventoryActive}
+          label={t("inventory")}
+          icon={Boxes}
           expanded={expanded}
           resolved={resolved}
         />

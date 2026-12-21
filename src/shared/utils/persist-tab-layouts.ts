@@ -29,6 +29,7 @@ export function mergeAppearancePreferencesWithTabLayouts(
       fontSize: store.fontSize,
       sidebarLayout: store.sidebarLayout,
       formLabelPlacement: store.formLabelPlacement,
+      formLabelAlign: store.formLabelAlign,
       requiredIndicator: store.requiredIndicator,
       detailRowLineWidth: store.detailRowLineWidth,
       detailRowLineStyle: store.detailRowLineStyle,

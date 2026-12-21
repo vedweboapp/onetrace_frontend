@@ -21,7 +21,14 @@ import { EntityAttachmentsTab } from "@/shared/attachments/entity-attachments-ta
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import { SchedulingPanel } from "@/features/scheduling/components/scheduling-panel";
 import { routes } from "@/shared/config/routes";
-import { DetailSystemMetadataSection, EntityDetailLoadingSkeleton } from "@/shared/components/entity";
+import {
+  DetailSystemMetadataSection,
+  EntityDetailLoadingSkeleton,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  requestRelatedListSection,
+  type RelatedListNavItem,
+} from "@/shared/components/entity";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import { DetailEntityAddressFields } from "@/shared/components/layout/detail-entity-address-fields";
 import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
@@ -44,7 +51,7 @@ import {
 } from "@/shared/utils/detail-from-list.util";
 import { entityAddressTypeOptions, sortEntityAddressesForDisplay } from "@/shared/form/entity-address-form.util";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { AppButton, CustomizableAppTabs, EditButton, SurfaceShell, type AppTabItem, type CheckmarkSelectOption } from "@/shared/ui";
+import { AppButton, EditButton, SurfaceShell, type AppTabItem, type CheckmarkSelectOption } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 import { parseOrgMoneyInput } from "@/shared/money/format-money.util";
 import { getOrgCurrencySettings } from "@/shared/money/org-currency.store";
@@ -77,10 +84,10 @@ function resolveUserAvailability(row: UserProfile) {
   return normalizeUserAvailabilityFromApi(source ?? null).filter((day) => day.enabled);
 }
 
-type UserDetailTabId = "overview" | "scheduling" | "attachments" | "notes";
+type UserDetailTabId = "overview" | "scheduling";
 
 function isUserDetailTabId(value: string | null): value is UserDetailTabId {
-  return value === "overview" || value === "scheduling" || value === "attachments" || value === "notes";
+  return value === "overview" || value === "scheduling";
 }
 
 export function UserDetailScreen({ userId }: { userId: number }) {
@@ -97,17 +104,33 @@ export function UserDetailScreen({ userId }: { userId: number }) {
   const safeBack = useEntityDetailBack("settings/users", routes.dashboard.settingsUsers);
   const tabsStorageKey = useTabOrderStorageKey("userDetail");
   const tabFromUrl = searchParams.get("tab");
-  const activeTab: UserDetailTabId = isUserDetailTabId(tabFromUrl) ? tabFromUrl : "overview";
+  const activeTab: UserDetailTabId = tabFromUrl === "scheduling" ? "scheduling" : "overview";
 
   const detailTabs = React.useMemo<AppTabItem[]>(
     () => [
       { id: "overview", label: t("detail.tabs.overview") },
       { id: "scheduling", label: t("detail.tabs.scheduling") },
+    ],
+    [t],
+  );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
     ],
-    [t, tCommon],
+    [tCommon],
   );
+
+  /** Legacy `?tab=attachments|notes` → Overview + scroll to that related section. */
+  React.useEffect(() => {
+    if (tabFromUrl !== "attachments" && tabFromUrl !== "notes") return;
+    requestRelatedListSection(tabFromUrl);
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete("tab");
+    const query = nextParams.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [tabFromUrl, searchParams, pathname, router]);
 
   function handleTabChange(tab: string) {
     if (!isUserDetailTabId(tab)) return;
@@ -303,14 +326,15 @@ export function UserDetailScreen({ userId }: { userId: number }) {
           !loading && !error && detail ? <EditButton onClick={goEdit} /> : null
         }
         extension={
-          <CustomizableAppTabs
+          <RelatedListTabsHeader
+            sections={related}
             tabs={detailTabs}
             value={activeTab}
             onValueChange={handleTabChange}
+            overviewTabId="overview"
             storageKey={tabsStorageKey}
             ariaLabel={t("detail.tabsAria")}
             panelIdPrefix="user-detail-tab"
-            className="-mx-1 px-1 sm:-mx-0 sm:px-0"
           />
         }
       />
@@ -333,22 +357,6 @@ export function UserDetailScreen({ userId }: { userId: number }) {
             <SchedulingPanel fixedWorkerId={userId} syncUrl={false} />
           </Suspense>
         </div>
-      ) : activeTab === "attachments" ? (
-        <SurfaceShell className={cn(detailRecordSurfaceShellClassName, "mt-3")}>
-          {detail ? (
-            <EntityAttachmentsTab
-              entityId={detail.id}
-              attachments={detail.attachments}
-              emptyIconName="users"
-              updateAttachments={(refs) => updateUserAttachments(detail.id, refs)}
-              onSaved={() => setRefreshNonce((k) => k + 1)}
-            />
-          ) : null}
-        </SurfaceShell>
-      ) : activeTab === "notes" ? (
-        <SurfaceShell className={cn(detailRecordSurfaceShellClassName, "mt-3")}>
-          {detail ? <EntityNotesTab detailPath={USER_PATHS.detail(detail.id)} /> : null}
-        </SurfaceShell>
       ) : (
         <SurfaceShell className={cn(detailRecordSurfaceShellClassName, "mt-3")}>
           <div className={detailRecordInnerClassName}>
@@ -367,6 +375,24 @@ export function UserDetailScreen({ userId }: { userId: number }) {
               </AppButton>
             </div>
           ) : detail ? (
+            <EntityRelatedListLayout
+              scope="user"
+              sections={related.map((s) => ({
+                ...s,
+                render: () =>
+                  s.id === "attachments" ? (
+                    <EntityAttachmentsTab
+                      entityId={detail.id}
+                      attachments={detail.attachments}
+                      emptyIconName="users"
+                      updateAttachments={(refs) => updateUserAttachments(detail.id, refs)}
+                      onSaved={() => setRefreshNonce((k) => k + 1)}
+                    />
+                  ) : (
+                    <EntityNotesTab detailPath={USER_PATHS.detail(detail.id)} />
+                  ),
+              }))}
+              overview={
             <DetailPagePadding className="!px-0 !py-0 sm:!px-0 sm:!py-0">
               <div className={detailPageStackClassName}>
                 <DetailPanelCard title={t("detail.sectionOverview")} variant="flat">
@@ -644,6 +670,8 @@ export function UserDetailScreen({ userId }: { userId: number }) {
                 />
               </div>
             </DetailPagePadding>
+              }
+            />
           ) : null}
           </div>
         </SurfaceShell>

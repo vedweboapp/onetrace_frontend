@@ -21,7 +21,14 @@ import { formatMoneyDisplay } from "@/features/invoices/utils/invoice-money.util
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 import { PurchaseOrderAttachmentsTab } from "./purchase-order-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
-import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import {
+  EntityDetailEditButton,
+  EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
+} from "@/shared/components/entity";
 import {
   DetailBusinessCard,
   DetailBusinessCardAvatar,
@@ -32,8 +39,6 @@ import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-bre
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
-import { CustomizableAppTabs } from "@/shared/ui";
-
 type Props = {
   purchaseOrderId: number;
 };
@@ -55,7 +60,6 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
     [],
   );
 
-  const [activeTab, setActiveTab] = React.useState<"overview" | "lineItems" | "attachments" | "notes" | "timeline">("overview");
   const [vendorNames, setVendorNames] = React.useState<Record<number, string>>({});
   const [contactNames, setContactNames] = React.useState<Record<number, string>>({});
 
@@ -116,13 +120,25 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
   const detailTabs = React.useMemo(
     () => [
       { id: "overview", label: t("tabs.overview") },
+      { id: "timeline", label: tAudit("tabTimeline") },
+    ],
+    [t, tAudit],
+  );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
       { id: "lineItems", label: t("tabs.lineItems") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
-      { id: "timeline", label: tAudit("tabTimeline") },
     ],
-    [t, tAudit, tCommon],
+    [t, tCommon],
   );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "overview",
+  });
 
   return (
     <EntityDetailScreen<PurchaseOrderDetail>
@@ -187,11 +203,15 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
         );
       }}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={(id) => setActiveTab(id as "overview" | "lineItems" | "attachments" | "notes" | "timeline")}
+          onValueChange={changeTab}
+          overviewTabId="overview"
           storageKey={tabsStorageKey}
+          ariaLabel={t("detail.backAria")}
+          panelIdPrefix="purchase-order-detail-tab"
         />
       }
       actions={({ listBack }) => (
@@ -219,32 +239,20 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
             </div>
           );
         }
-        if (activeTab === "attachments") {
-          return (
-            <div
-              role="tabpanel"
-              id={`purchase-order-detail-tab-${activeTab}`}
-              aria-labelledby={`purchase-order-detail-tab-trigger-${activeTab}`}
-              className={entityDetailTabPanelClassName}
-            >
-              <PurchaseOrderAttachmentsTab detail={detail} onSaved={retry} />
-            </div>
-          );
-        }
-        if (activeTab === "notes") {
-          return (
-            <div
-              role="tabpanel"
-              id={`purchase-order-detail-tab-${activeTab}`}
-              aria-labelledby={`purchase-order-detail-tab-trigger-${activeTab}`}
-              className={entityDetailTabPanelClassName}
-            >
-              <EntityNotesTab detailPath={PURCHASE_ORDER_PATHS.detail(detail.id)} />
-            </div>
-          );
-        }
         const vendorId = nestedId(detail.vendor);
         const contactId = nestedId(detail.contact as number | PurchaseOrderContactRef | null | undefined);
+        const body = (bodyTab: "overview" | "lineItems") => (
+          <PurchaseOrderDetailBody
+            detail={detail}
+            vendorName={vendorId != null ? vendorNames[vendorId] : undefined}
+            contactName={contactId != null ? contactNames[contactId] : undefined}
+            dateFmt={dateFmt}
+            dueFmt={dueFmt}
+            statusLabel={statusLabel(detail.status)}
+            activeTab={bodyTab}
+            onSaved={retry}
+          />
+        );
         return (
           <div
             role="tabpanel"
@@ -252,15 +260,20 @@ export function PurchaseOrderDetailScreen({ purchaseOrderId }: Props) {
             aria-labelledby={`purchase-order-detail-tab-trigger-${activeTab}`}
             className={entityDetailTabPanelClassName}
           >
-            <PurchaseOrderDetailBody
-              detail={detail}
-              vendorName={vendorId != null ? vendorNames[vendorId] : undefined}
-              contactName={contactId != null ? contactNames[contactId] : undefined}
-              dateFmt={dateFmt}
-              dueFmt={dueFmt}
-              statusLabel={statusLabel(detail.status)}
-              activeTab={activeTab}
-              onSaved={retry}
+            <EntityRelatedListLayout
+              scope="purchaseOrder"
+              overview={body("overview")}
+              sections={related.map((s) => ({
+                ...s,
+                render: () =>
+                  s.id === "lineItems" ? (
+                    body("lineItems")
+                  ) : s.id === "attachments" ? (
+                    <PurchaseOrderAttachmentsTab detail={detail} onSaved={retry} />
+                  ) : (
+                    <EntityNotesTab detailPath={PURCHASE_ORDER_PATHS.detail(detail.id)} />
+                  ),
+              }))}
             />
           </div>
         );

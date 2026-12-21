@@ -22,7 +22,14 @@ import {
 import { formatMoneyDisplay } from "@/features/invoices/utils/invoice-money.util";
 import { InvoiceAttachmentsTab } from "./invoice-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
-import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import {
+  EntityDetailEditButton,
+  EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
+} from "@/shared/components/entity";
 import {
   DetailBusinessCard,
   DetailBusinessCardAvatar,
@@ -34,7 +41,7 @@ import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
-import { AppButton, CustomizableAppTabs } from "@/shared/ui";
+import { AppButton } from "@/shared/ui";
 
 type Props = {
   invoiceId: number;
@@ -57,7 +64,6 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
     [],
   );
 
-  const [activeTab, setActiveTab] = React.useState<"overview" | "lineItems" | "attachments" | "notes" | "timeline">("overview");
   const [previewing, setPreviewing] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [clientNames, setClientNames] = React.useState<Record<number, string>>({});
@@ -120,13 +126,25 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
   const detailTabs = React.useMemo(
     () => [
       { id: "overview", label: t("tabs.overview") },
+      { id: "timeline", label: tAudit("tabTimeline") },
+    ],
+    [t, tAudit],
+  );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
       { id: "lineItems", label: t("tabs.lineItems") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
-      { id: "timeline", label: tAudit("tabTimeline") },
     ],
-    [t, tAudit, tCommon],
+    [t, tCommon],
   );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "overview",
+  });
 
   return (
     <EntityDetailScreen<InvoiceDetail>
@@ -189,11 +207,15 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
         );
       }}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={(id) => setActiveTab(id as "overview" | "lineItems" | "attachments" | "notes" | "timeline")}
+          onValueChange={changeTab}
+          overviewTabId="overview"
           storageKey={tabsStorageKey}
+          ariaLabel={t("detail.backAria")}
+          panelIdPrefix="invoice-detail-tab"
         />
       }
       actions={({ detail, listBack }) => (
@@ -257,30 +279,6 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
             </div>
           );
         }
-        if (activeTab === "attachments") {
-          return (
-            <div
-              role="tabpanel"
-              id={`invoice-detail-tab-${activeTab}`}
-              aria-labelledby={`invoice-detail-tab-trigger-${activeTab}`}
-              className={entityDetailTabPanelClassName}
-            >
-              <InvoiceAttachmentsTab detail={detail} onSaved={retry} />
-            </div>
-          );
-        }
-        if (activeTab === "notes") {
-          return (
-            <div
-              role="tabpanel"
-              id={`invoice-detail-tab-${activeTab}`}
-              aria-labelledby={`invoice-detail-tab-trigger-${activeTab}`}
-              className={entityDetailTabPanelClassName}
-            >
-              <EntityNotesTab detailPath={INVOICE_PATHS.detail(detail.id)} />
-            </div>
-          );
-        }
         const clientId = nestedId(detail.client);
         const contactRef = (detail.contact ?? detail.contact_person) as
           | number
@@ -288,6 +286,18 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
           | null
           | undefined;
         const contactId = nestedId(contactRef);
+        const body = (bodyTab: "overview" | "lineItems") => (
+          <InvoiceDetailBody
+            detail={detail}
+            clientName={clientId != null ? clientNames[clientId] : undefined}
+            contactName={contactId != null ? contactNames[contactId] : undefined}
+            dateFmt={dateFmt}
+            dueFmt={dueFmt}
+            statusLabel={statusLabel(detail.status)}
+            activeTab={bodyTab}
+            onSaved={retry}
+          />
+        );
         return (
           <div
             role="tabpanel"
@@ -295,15 +305,20 @@ export function InvoiceDetailScreen({ invoiceId }: Props) {
             aria-labelledby={`invoice-detail-tab-trigger-${activeTab}`}
             className={entityDetailTabPanelClassName}
           >
-            <InvoiceDetailBody
-              detail={detail}
-              clientName={clientId != null ? clientNames[clientId] : undefined}
-              contactName={contactId != null ? contactNames[contactId] : undefined}
-              dateFmt={dateFmt}
-              dueFmt={dueFmt}
-              statusLabel={statusLabel(detail.status)}
-              activeTab={activeTab}
-              onSaved={retry}
+            <EntityRelatedListLayout
+              scope="invoice"
+              overview={body("overview")}
+              sections={related.map((s) => ({
+                ...s,
+                render: () =>
+                  s.id === "lineItems" ? (
+                    body("lineItems")
+                  ) : s.id === "attachments" ? (
+                    <InvoiceAttachmentsTab detail={detail} onSaved={retry} />
+                  ) : (
+                    <EntityNotesTab detailPath={INVOICE_PATHS.detail(detail.id)} />
+                  ),
+              }))}
             />
           </div>
         );

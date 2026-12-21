@@ -14,6 +14,7 @@ import {
   DETAIL_ROW_LINE_WIDTH_ORDER,
   FONT_FAMILY_ORDER,
   FONT_SIZE_PX_OPTIONS,
+  FORM_LABEL_ALIGN_ORDER,
   FORM_LABEL_PLACEMENT_ORDER,
   REQUIRED_INDICATOR_ORDER,
   SIDEBAR_LAYOUT_ORDER,
@@ -23,6 +24,7 @@ import {
   type DashboardSidebarLayout,
   type DetailRowLineStyle,
   type DetailRowLineWidth,
+  type FormLabelAlign,
   type FormLabelPlacement,
   type RequiredFieldIndicator,
 } from "@/features/settings/personal-profile/store/dashboard-appearance.store";
@@ -30,7 +32,7 @@ import { ACCENT_HEX, accentOnAccentHex } from "@/features/dashboard/utils/accent
 import { useShallow } from "zustand/react/shallow";
 import { AppButton, CheckmarkSelect } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
-import { Check, LayoutPanelLeft, LayoutPanelTop, Moon, PanelRight, RotateCcw, Sun } from "lucide-react";
+import { AlignLeft, AlignRight, Check, LayoutPanelLeft, LayoutPanelTop, Moon, PanelRight, RotateCcw, Sun } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { updatePersonalProfile } from "../api/personal-profile.api";
 import {
@@ -197,6 +199,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
       fontSize,
       sidebarLayout,
       formLabelPlacement,
+      formLabelAlign,
       requiredIndicator,
       detailRowLineWidth,
       detailRowLineStyle,
@@ -206,6 +209,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
       setFontSize,
       setSidebarLayout,
       setFormLabelPlacement,
+      setFormLabelAlign,
       setRequiredIndicator,
       setDetailRowLineWidth,
       setDetailRowLineStyle,
@@ -218,6 +222,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
         fontSize: s.fontSize,
         sidebarLayout: s.sidebarLayout,
         formLabelPlacement: s.formLabelPlacement,
+        formLabelAlign: s.formLabelAlign,
         requiredIndicator: s.requiredIndicator,
         detailRowLineWidth: s.detailRowLineWidth,
         detailRowLineStyle: s.detailRowLineStyle,
@@ -227,6 +232,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
         setFontSize: s.setFontSize,
         setSidebarLayout: s.setSidebarLayout,
         setFormLabelPlacement: s.setFormLabelPlacement,
+        setFormLabelAlign: s.setFormLabelAlign,
         setRequiredIndicator: s.setRequiredIndicator,
         setDetailRowLineWidth: s.setDetailRowLineWidth,
         setDetailRowLineStyle: s.setDetailRowLineStyle,
@@ -254,6 +260,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
           fontSize: store.fontSize,
           sidebarLayout: store.sidebarLayout,
           formLabelPlacement: store.formLabelPlacement,
+          formLabelAlign: store.formLabelAlign,
           requiredIndicator: store.requiredIndicator,
           detailRowLineWidth: store.detailRowLineWidth,
           detailRowLineStyle: store.detailRowLineStyle,
@@ -314,6 +321,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
             fontSize: store.fontSize,
             sidebarLayout: store.sidebarLayout,
             formLabelPlacement: store.formLabelPlacement,
+            formLabelAlign: store.formLabelAlign,
             requiredIndicator: store.requiredIndicator,
             detailRowLineWidth: store.detailRowLineWidth,
             detailRowLineStyle: store.detailRowLineStyle,
@@ -614,6 +622,43 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
                   {t(`labelPlacements.${placement}`)}
                 </ChoiceChip>
               ))}
+            </div>
+          </SettingRow>
+
+          <SettingRow label={t("labelAlignLabel")}>
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap gap-2">
+                {FORM_LABEL_ALIGN_ORDER.map((align: FormLabelAlign) => {
+                  const Icon = align === "left" ? AlignLeft : AlignRight;
+                  return (
+                    <ChoiceChip
+                      key={align}
+                      active={formLabelAlign === align}
+                      disabled={!canEdit || formLabelPlacement === "top"}
+                      onClick={() => setFormLabelAlign(align)}
+                      className="h-auto min-w-[8.5rem] flex-col items-stretch gap-1.5 py-2.5"
+                    >
+                      <span className="inline-flex items-center justify-center gap-1.5">
+                        <Icon className="size-4" aria-hidden />
+                        {t(`labelAligns.${align}`)}
+                      </span>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "flex flex-col gap-1 rounded border border-dashed border-current/30 px-2 py-1.5 text-[10px] leading-none font-normal opacity-80",
+                          align === "left" ? "items-start" : "items-end",
+                        )}
+                      >
+                        <span>{t("labelAlignSampleShort")}</span>
+                        <span>{t("labelAlignSampleLong")}</span>
+                      </span>
+                    </ChoiceChip>
+                  );
+                })}
+              </div>
+              {formLabelPlacement === "top" ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">{t("labelAlignTopHint")}</p>
+              ) : null}
             </div>
           </SettingRow>
 

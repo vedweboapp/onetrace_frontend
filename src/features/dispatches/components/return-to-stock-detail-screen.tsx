@@ -10,7 +10,13 @@ import type { DispatchReturnRequest } from "@/features/dispatches/types/dispatch
 import { dispatchWorkerLabel } from "@/features/dispatches/utils/dispatch-display.util";
 import { ReturnRequestAttachmentsTab } from "./return-request-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
-import { EntityDetailScreen } from "@/shared/components/entity";
+import {
+  EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
+} from "@/shared/components/entity";
 import {
   DetailBusinessCard,
   DetailBusinessCardAvatar,
@@ -19,7 +25,7 @@ import { detailCardText } from "@/shared/components/layout/detail-business-card-
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { AppButton, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { AppButton, type AppTabItem } from "@/shared/ui";
 import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 
 type Props = {
@@ -30,9 +36,7 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
   const t = useTranslations("Dashboard.dispatches");
   const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
-  const tAudit = useTranslations("Dashboard.auditTrails");
   const tabsStorageKey = useTabOrderStorageKey("returnToStockDetail");
-  const [activeTab, setActiveTab] = React.useState("details");
   const dueFmt = React.useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
@@ -44,13 +48,23 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
   );
 
   const detailTabs = React.useMemo<AppTabItem[]>(
+    () => [{ id: "details", label: tCommon("relatedList.overview") }],
+    [tCommon],
+  );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
     () => [
-      { id: "details", label: tAudit("tabDetails") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
     ],
-    [tAudit, tCommon],
+    [tCommon],
   );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "details",
+  });
 
   return (
     <EntityDetailScreen<DispatchReturnRequest>
@@ -120,14 +134,15 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
         );
       }}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={setActiveTab}
+          onValueChange={changeTab}
+          overviewTabId="details"
           storageKey={tabsStorageKey}
           ariaLabel={t("return.detail.backAria")}
           panelIdPrefix="return-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
       }
       actions={({ detail, retry }) =>
@@ -139,15 +154,21 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
         ) : null
       }
     >
-      {({ detail, retry }) =>
-        activeTab === "attachments" ? (
-          <ReturnRequestAttachmentsTab detail={detail} onSaved={retry} />
-        ) : activeTab === "notes" ? (
-          <EntityNotesTab detailPath={DISPATCH_RETURN_REQUEST_PATHS.detail(detail.id)} />
-        ) : (
-          <ReturnToStockDetailBody detail={detail} dueFmt={dueFmt} />
-        )
-      }
+      {({ detail, retry }) => (
+        <EntityRelatedListLayout
+          scope="returnToStock"
+          overview={<ReturnToStockDetailBody detail={detail} dueFmt={dueFmt} />}
+          sections={related.map((s) => ({
+            ...s,
+            render: () =>
+              s.id === "attachments" ? (
+                <ReturnRequestAttachmentsTab detail={detail} onSaved={retry} />
+              ) : (
+                <EntityNotesTab detailPath={DISPATCH_RETURN_REQUEST_PATHS.detail(detail.id)} />
+              ),
+          }))}
+        />
+      )}
     </EntityDetailScreen>
   );
 }

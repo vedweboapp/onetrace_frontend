@@ -34,7 +34,7 @@ export const detailTabTableBodyClassName = cn(
 export const detailTabScrollFrameClassName = cn(
   // Capped viewport height so long tables scroll inside the frame (not the page);
   // short tables shrink to their rows (no empty white box under the last row).
-  "mt-3 mb-4 flex max-h-[calc(100dvh-10.5rem)] w-full min-w-0 flex-col overflow-hidden",
+  "detail-tab-frame mt-3 mb-4 flex max-h-[calc(100dvh-10.5rem)] w-full min-w-0 flex-col overflow-hidden",
   "rounded-lg border border-slate-200/80 bg-white shadow-none",
   "dark:border-slate-800 dark:bg-slate-950",
 );
