@@ -22,7 +22,12 @@ import {
 } from "@/features/projects/utils/project-jobs-list.util";
 import { loadTechnicianOptions } from "@/features/jobs/utils/load-technician-options.util";
 import { useDropdownCatalogEpoch } from "@/shared/catalog/use-dropdown-catalog-epoch";
-import { EntityDataTable, EntityLabelOverflowGroup, entityCol } from "@/shared/components/entity";
+import {
+  EntityDataTable,
+  EntityLabelOverflowGroup,
+  entityCol,
+  entityNameLinkClassName,
+} from "@/shared/components/entity";
 import { WorkflowColourStatusChip } from "@/shared/components/workflow-colour-status-chip";
 import { JOB_CATEGORY } from "@/features/jobs/constants/job-category";
 import { routes } from "@/shared/config/routes";
@@ -33,10 +38,13 @@ import type { ListEmptyStateKind } from "@/shared/hooks/use-list-active-inactive
 import {
   detailTabBodyClassName,
   detailTabFilterBarClassName,
+  detailTabScrollFrameClassName,
+  detailTabScrollTableBodyClassName,
   detailTabStandaloneFillClassName,
   detailTabSectionClassName,
   detailTabTitleClassName,
 } from "@/shared/components/layout/detail-tab-layout";
+import { cn } from "@/core/utils/http.util";
 import {
   buildJobMassUpdateFields,
   MassActionBar,
@@ -529,7 +537,32 @@ export function ProjectJobsTab({ projectId }: Props) {
       // c.tabular("serial", tJobs("table.serialNo"), (row) =>
       //   row.job_serial_number?.trim() ? row.job_serial_number : `#${row.id}`,
       // ),
-      c.primary("title", tJobs("table.title"), (row) => row.title?.trim() || "—"),
+      c.custom("title", tJobs("table.title"), (row) => {
+        const title = row.title?.trim() || "";
+        const serial = row.job_serial_number?.trim() || "";
+        const meaningful =
+          title && title !== "-" && title !== "—" && title !== "–" ? title : "";
+        if (meaningful) {
+          return (
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className={cn("truncate font-semibold", entityNameLinkClassName)}>{meaningful}</span>
+              {serial ? (
+                <span className="truncate text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                  {serial}
+                </span>
+              ) : null}
+            </span>
+          );
+        }
+        if (serial) {
+          return (
+            <span className={cn("truncate font-semibold tabular-nums", entityNameLinkClassName)}>
+              {serial}
+            </span>
+          );
+        }
+        return <span className="text-slate-400 dark:text-slate-500">—</span>;
+      }),
       c.truncate("location", t("table.location"), (row) => locationLabelForJob(row), {
         title: (row) => locationLabelForJob(row),
         responsive: "md",
@@ -769,35 +802,37 @@ export function ProjectJobsTab({ projectId }: Props) {
             />
           </div>
         ) : (
-          <SurfaceShell className="rounded-none border-0">
-            <EntityDataTable
-              columns={tableColumns}
-              rows={paginatedRows}
-              onRowClick={(row) => openJobDetail(row.id)}
-              getRowClassName={(row) => highlightClassName(row.id)}
-              rowHighlightId={(row) => row.id}
-              scrollClassName="rounded-none"
-              fillHeight={false}
-            />
-            {tableRows.length > 0 && (
-              <DataTablePaginationBar
-                pagination={{ current_page: page + 1, total_pages: totalPages, total_records: tableRows.length }}
-                summary={`Showing ${Math.min(page * rowsPerPage + 1, tableRows.length)}-${Math.min((page + 1) * rowsPerPage, tableRows.length)} of ${tableRows.length}`}
-                prevLabel="Prev"
-                nextLabel="Next"
-                onPrev={() => setPage((p) => Math.max(0, p - 1))}
-                onNext={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                onPageSelect={(p) => setPage(Math.max(0, Math.min(totalPages - 1, p - 1)))}
-                pageSizeControl={{
-                  listLabel: tList("rowsPerPage"),
-                  buttonAriaLabel: tList("rowsPerPage"),
-                  value: rowsPerPage,
-                  options: [{ value: "5", label: "5" }, { value: "10", label: "10" }, { value: "20", label: "20" }, { value: "50", label: "50" }],
-                  onChange: (n) => { setRowsPerPage(n); setPage(0); },
-                }}
+          <div className={detailTabScrollFrameClassName}>
+            <div className={detailTabScrollTableBodyClassName}>
+              <EntityDataTable
+                columns={tableColumns}
+                rows={paginatedRows}
+                onRowClick={(row) => openJobDetail(row.id)}
+                getRowClassName={(row) => highlightClassName(row.id)}
+                rowHighlightId={(row) => row.id}
+                scrollClassName="rounded-none"
+                fillHeight
               />
-            )}
-          </SurfaceShell>
+              {tableRows.length > 0 ? (
+                <DataTablePaginationBar
+                  pagination={{ current_page: page + 1, total_pages: totalPages, total_records: tableRows.length }}
+                  summary={`Showing ${Math.min(page * rowsPerPage + 1, tableRows.length)}-${Math.min((page + 1) * rowsPerPage, tableRows.length)} of ${tableRows.length}`}
+                  prevLabel="Prev"
+                  nextLabel="Next"
+                  onPrev={() => setPage((p) => Math.max(0, p - 1))}
+                  onNext={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                  onPageSelect={(p) => setPage(Math.max(0, Math.min(totalPages - 1, p - 1)))}
+                  pageSizeControl={{
+                    listLabel: tList("rowsPerPage"),
+                    buttonAriaLabel: tList("rowsPerPage"),
+                    value: rowsPerPage,
+                    options: [{ value: "5", label: "5" }, { value: "10", label: "10" }, { value: "20", label: "20" }, { value: "50", label: "50" }],
+                    onChange: (n) => { setRowsPerPage(n); setPage(0); },
+                  }}
+                />
+              ) : null}
+            </div>
+          </div>
         )}
       </div>
 

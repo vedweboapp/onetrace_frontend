@@ -43,7 +43,10 @@ import {
   mergeQuotationSiteOptionRows,
   quotationSiteOptionRowsToRecord,
 } from "@/features/quotations/utils/quotation-site-options.util";
-import { normalizeQuotationStatusValue } from "@/features/quotations/utils/quotation-status.util";
+import {
+  normalizeQuotationStatusValue,
+  quotationStatusLabel,
+} from "@/features/quotations/utils/quotation-status.util";
 import { quotationHasLinkedJob, markServiceQuoteJobCreated, getQuotationLinkedJobId } from "@/features/quotations/utils/quotation-job.util";
 import { fetchJobsForQuotation } from "@/features/quotations/utils/quotation-related-jobs.util";
 import { fetchProjectsPage } from "@/features/projects/api/project.api";
@@ -56,6 +59,14 @@ import {
 } from "@/features/users/utils/load-users-by-role.util";
 import { useDropdownCatalogEpoch } from "@/shared/catalog/use-dropdown-catalog-epoch";
 import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import {
+  detailCardRefName,
+  detailCardText,
+} from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import {
   detailTabStandaloneFillClassName,
@@ -71,6 +82,7 @@ import { cn } from "@/core/utils/http.util";
 
 type QuotationDetailTabId =
   | "details"
+  | "pricing"
   | "vendors"
   | "jobs"
   | "jobsheets"
@@ -82,7 +94,11 @@ type QuotationDetailTabId =
   | "approvals"
   | "timeline";
 
-function parseQuotationDetailTab(raw: string | null): QuotationDetailTabId {
+function parseQuotationDetailTab(
+  raw: string | null,
+  section: string | null = null,
+): QuotationDetailTabId {
+  if (raw === "pricing" || raw === "scope" || section === "pricing") return "pricing";
   if (raw === "vendors" || raw === "vendor-quotations" || raw === "vendor_quotations") return "vendors";
   if (raw === "jobs") return "jobs";
   if (raw === "jobsheets" || raw === "job-sheets") return "jobsheets";
@@ -128,8 +144,11 @@ export function QuotationDetailScreen({ quotationId }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const requestedTab = parseQuotationDetailTab(searchParams.get("tab"));
-   
+  const requestedTab = parseQuotationDetailTab(
+    searchParams.get("tab"),
+    searchParams.get("section"),
+  );
+
   const [relatedJobs, setRelatedJobs] = React.useState<Job[]>([]);
   const [jobsLoading, setJobsLoading] = React.useState(false);
   const [jobsLoadError, setJobsLoadError] = React.useState<string | null>(null);
@@ -155,11 +174,10 @@ export function QuotationDetailScreen({ quotationId }: Props) {
   const showJobTabs = hasJobs || (wantsJobRelatedTab && !jobsResolved);
 
   const detailTabs = React.useMemo<AppTabItem[]>(() => {
-    // Default service order: Details → Attachments → Vendor quotations → Job → Schedule → Forms → Timeline
+    // Details → Scope & pricing → Supplier quotations → Jobs/Schedule/Forms → Attachments → Notes → Timeline
     const tabs: AppTabItem[] = [
       { id: "details", label: t("relatedTabs.details") },
-      { id: "attachments", label: t("relatedTabs.attachments") },
-      { id: "notes", label: tCommon("notesTab.title") },
+      { id: "pricing", label: t("formTabs.pricing") },
       { id: "vendors", label: t("formTabs.vendorQuotations") },
     ];
     if (showJobTabs) {
@@ -172,6 +190,8 @@ export function QuotationDetailScreen({ quotationId }: Props) {
         tabs.push({ id: "forms", label: t("relatedTabs.forms") });
       }
     }
+    tabs.push({ id: "attachments", label: t("relatedTabs.attachments") });
+    tabs.push({ id: "notes", label: tCommon("notesTab.title") });
     tabs.push({ id: "timeline", label: tAudit("tabTimeline") });
     return tabs;
   }, [showJobTabs, isProjectQuote, t, tAudit, tCommon]);
@@ -188,10 +208,21 @@ export function QuotationDetailScreen({ quotationId }: Props) {
     const params = new URLSearchParams(searchParams.toString());
     if (next === "details") params.delete("tab");
     else params.set("tab", next);
-    if (next !== "details") params.delete("section");
+    // Legacy nested subtab used ?section=pricing — always clear it.
+    params.delete("section");
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
+
+  /** Normalize legacy `?section=pricing` onto top-level `?tab=pricing`. */
+  React.useEffect(() => {
+    if (searchParams.get("section") !== "pricing") return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", "pricing");
+    params.delete("section");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
 
   React.useEffect(() => {
     if (requestedTab === activeTab) return;
@@ -386,7 +417,7 @@ export function QuotationDetailScreen({ quotationId }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const { items: tags } = await fetchTagsPage(1, 20, { is_active: true, dropdown: true });
+        const { items: tags } = await fetchTagsPage(1, 20, { is_active: true, dropdown: true, customer_tags: true });
         if (!cancelled) {
           const mapped: Record<number, string> = {};
           for (const row of tags) {
@@ -481,6 +512,44 @@ export function QuotationDetailScreen({ quotationId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      showSummary={activeTab === "details"}
+      summary={(detail) => (
+        <DetailBusinessCard
+          avatar={
+            <DetailBusinessCardAvatar
+              label={detail.quote_name || detail.quotation_serial_number || "Quote"}
+            />
+          }
+          title={detail.quote_name || detail.quotation_serial_number || `#${detail.id}`}
+          fields={[
+            {
+              key: "quote",
+              label: t("fields.quoteName"),
+              value: detailCardText(detail.quote_name || detail.quotation_serial_number),
+            },
+            {
+              key: "customer",
+              label: t("fields.customer"),
+              value: detailCardRefName(detail.customer),
+            },
+            {
+              key: "site",
+              label: t("fields.site"),
+              value: detailCardRefName(detail.site, ["site_name", "name"]),
+            },
+            {
+              key: "project",
+              label: t("fields.project"),
+              value: detailCardRefName(detail.project),
+            },
+            {
+              key: "status",
+              label: t("table.status"),
+              value: quotationStatusLabel(detail.status, t),
+            },
+          ]}
+        />
+      )}
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}
@@ -537,13 +606,7 @@ export function QuotationDetailScreen({ quotationId }: Props) {
                 quotationId={detail.id}
                 quoteName={detail.quote_name}
                 detail={detail}
-                onGoToPricingTab={() => {
-                  const params = new URLSearchParams(searchParams.toString());
-                  params.delete("tab");
-                  params.set("section", "pricing");
-                  const qs = params.toString();
-                  router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-                }}
+                onGoToPricingTab={() => handleTabChange("pricing")}
                 onSent={retry}
               />
             </div>
@@ -707,14 +770,16 @@ export function QuotationDetailScreen({ quotationId }: Props) {
           value: id,
           label: name,
         }));
+        const bodyPanel = activeTab === "pricing" ? "pricing" : "details";
         return (
           <div
             role="tabpanel"
-            id="quotation-detail-tab-details"
-            aria-labelledby="quotation-detail-tab-trigger-details"
+            id={`quotation-detail-tab-${bodyPanel === "pricing" ? "pricing" : "details"}`}
+            aria-labelledby={`quotation-detail-tab-trigger-${bodyPanel === "pricing" ? "pricing" : "details"}`}
             className={entityDetailTabPanelClassName}
           >
             <QuotationDetailBody
+              panel={bodyPanel}
               detail={detail}
               customerName={customerIdForLookup != null ? clientNames[customerIdForLookup] : undefined}
               projectName={projectIdForLookup != null ? projectNames[projectIdForLookup] : undefined}

@@ -82,6 +82,18 @@ export function AppModal({
     return () => window.removeEventListener("keydown", esc);
   }, [open, onClose, isBusy]);
 
+  // Portaled outside `.dash-appearance-scope` — mirror Appearance attrs for field labels / required style.
+  const appearanceAttrs = React.useMemo(() => {
+    if (typeof document === "undefined") return {};
+    const root = document.documentElement;
+    return {
+      "data-form-label": root.getAttribute("data-form-label") ?? undefined,
+      "data-required-indicator": root.getAttribute("data-required-indicator") ?? undefined,
+      "data-font-family": root.getAttribute("data-font-family") ?? undefined,
+      "data-font-size": root.getAttribute("data-font-size") ?? undefined,
+    } as React.HTMLAttributes<HTMLDivElement>;
+  }, [open]);
+
   if (!open) return null;
 
   return createPortal(
@@ -100,11 +112,12 @@ export function AppModal({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         className={cn(
-          "app-modal relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl",
+          "app-modal dash-appearance-scope relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl",
           sizeClass[size],
           "dark:border-slate-700 dark:bg-slate-900",
           className,
         )}
+        {...appearanceAttrs}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative shrink-0 px-6 pb-0 pt-6 sm:px-7 sm:pt-7">

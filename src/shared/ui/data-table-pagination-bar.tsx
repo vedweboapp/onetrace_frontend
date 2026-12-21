@@ -109,8 +109,8 @@ export function DataTablePaginationBar({
       className={cn(
         // Pin via flex (sibling of flex-1 scroll body) — avoid sticky, which can leave
         // an empty strip under the bar when the sidebar width reflows.
-        "z-20 flex shrink-0 items-center border-t border-slate-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3",
-        "dark:border-slate-800 dark:bg-slate-950",
+        "z-20 flex shrink-0 items-center border-t border-slate-200 bg-slate-50/90 px-3 py-2 sm:px-4",
+        "dark:border-slate-800 dark:bg-slate-900/50",
         className,
       )}
     >

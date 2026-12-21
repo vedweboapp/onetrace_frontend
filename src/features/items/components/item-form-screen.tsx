@@ -26,7 +26,21 @@ import {
 } from "@/shared/utils/quick-create-navigation.util";
 import { sanitizeTitleInput } from "@/shared/form/field-input.util";
 import type { InputWithEndSelectOption } from "@/shared/ui";
-import { AppButton, CheckmarkSelect, DimensionsLwhInput, FieldErrorText, FieldGroup, FormFieldRow, FormSubsection, InputWithEndSelect, MoneyInput, MultiCheckSelect, NumericInput, SurfaceShell, surfaceInputClassName } from "@/shared/ui";
+import {
+  AppButton,
+  CheckmarkSelect,
+  DimensionsLwhInput,
+  FieldErrorText,
+  FieldGroup,
+  FormFieldRow,
+  FormSubsection,
+  InputWithEndSelect,
+  MoneyInput,
+  NumericInput,
+  SurfaceShell,
+  surfaceInputClassName,
+  dashboardPageSurfaceClassName,
+} from "@/shared/ui";
 import { fetchUnitTypesPage } from "@/features/unit-types/api/unit-type.api";
 import { UnitTypeFormModal } from "@/features/unit-types/components/unit-type-form-modal";
 import type { UnitType } from "@/features/unit-types/types/unit-type.types";
@@ -34,6 +48,12 @@ import { formatUnitTypeShortLabel } from "@/features/unit-types/utils/unit-type-
 import { getUnitTypeId, resolveDefaultUnitTypeSelectValue } from "@/features/items/utils/item-unit-type.util";
 import { getItemDimensionUnit, parseDimensionsInput } from "@/features/items/utils/item-dimensions-input.util";
 import { getItemVendorIds, itemVendorFallbackLabels, vendorIdsPayload } from "@/features/items/utils/item-vendors.util";
+import {
+  ItemSuppliersTable,
+  pickSupplierIntoRows,
+  vendorToSupplierOption,
+  type ItemSupplierOption,
+} from "@/features/items/components/item-suppliers-table";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 import type { DimensionUnit, ItemType, WeightUnit } from "@/features/items/types/item.types";
 import { generateServiceItemSku, resolveItemType } from "@/features/items/utils/item-type.util";
@@ -112,6 +132,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
   const [cost, setCost] = React.useState("");
   const [markup, setMarkup] = React.useState("0");
   const [sell, setSell] = React.useState("");
+  const [installationHours, setInstallationHours] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [touched, setTouched] = React.useState<{ name?: boolean; sku?: boolean; cost?: boolean; sell?: boolean }>({});
   const [serverErrors, setServerErrors] = React.useState<{ name?: string; sku?: string }>({});
@@ -147,9 +168,10 @@ export function ItemFormScreen({ mode, itemId }: Props) {
   const [weight, setWeight] = React.useState("");
   const [weightUnit, setWeightUnit] = React.useState<WeightUnit>("kg");
   const [vendorIds, setVendorIds] = React.useState<string[]>([]);
-  const [vendorOptions, setVendorOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [vendorOptions, setVendorOptions] = React.useState<ItemSupplierOption[]>([]);
   const [vendorFallbackLabels, setVendorFallbackLabels] = React.useState<Record<string, string>>({});
   const [vendorsError, setVendorsError] = React.useState<string | null>(null);
+  const pendingVendorRowRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     if (!isEdit || !itemId) return;
@@ -167,6 +189,11 @@ export function ItemFormScreen({ mode, itemId }: Props) {
           setCost(String(item.cost_price ?? 0));
           setMarkup(String(resolveItemDefaultMarkup(item)));
           setSell(String(item.selling_price ?? 0));
+          setInstallationHours(
+            item.installation_hours != null && String(item.installation_hours).trim() !== ""
+              ? String(item.installation_hours)
+              : "",
+          );
           const unitId = getUnitTypeId(item.unit_type);
           setUnitType(unitId != null ? String(unitId) : "");
           setLength(item.length != null && String(item.length).trim() !== "" ? String(item.length) : "");
@@ -235,7 +262,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       try {
         const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
         if (!cancelled) {
-          setVendorOptions(items.map((v) => ({ value: String(v.id), label: v.name })));
+          setVendorOptions(items.map(vendorToSupplierOption));
         }
       } catch {
         if (!cancelled) setVendorsError(tModal("vendorsLoadError"));
@@ -255,6 +282,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       cost,
       markup,
       sell,
+      installationHours,
       unitType,
       length,
       width,
@@ -272,6 +300,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       cost,
       markup,
       sell,
+      installationHours,
       unitType,
       length,
       width,
@@ -292,6 +321,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       cost: string;
       markup: string;
       sell: string;
+      installationHours: string;
       unitType: string;
       length: string;
       width: string;
@@ -308,6 +338,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     if (typeof saved.cost === "string") setCost(saved.cost);
     if (typeof saved.markup === "string") setMarkup(saved.markup);
     if (typeof saved.sell === "string") setSell(saved.sell);
+    if (typeof saved.installationHours === "string") setInstallationHours(saved.installationHours);
     if (typeof saved.unitType === "string") setUnitType(saved.unitType);
     if (typeof saved.length === "string") setLength(saved.length);
     if (typeof saved.width === "string") setWidth(saved.width);
@@ -326,7 +357,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     setVendorsError(null);
     try {
       const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
-      setVendorOptions(items.map((v) => ({ value: String(v.id), label: v.name })));
+      setVendorOptions(items.map(vendorToSupplierOption));
     } catch {
       setVendorsError(tModal("vendorsLoadError"));
     }
@@ -342,7 +373,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     onReloadOptions: reloadVendors,
     onApplySelect: ({ selectTarget, selectId }) => {
       if (selectTarget !== "vendor") return;
-      setVendorIds((prev) => (prev.includes(selectId) ? prev : [...prev, selectId]));
+      const rowIndex = pendingVendorRowRef.current;
+      pendingVendorRowRef.current = null;
+      setVendorIds((prev) => pickSupplierIntoRows(prev, rowIndex, selectId));
     },
   });
 
@@ -425,6 +458,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
             const weightFields = weightPayload(weight, weightUnit);
             const vendorsPayload = vendorIdsPayload(vendorIds);
             return {
+              installation_hours: installationHours.trim() ? numOrNull(installationHours) : null,
               ...unitTypePayload,
               ...dimensionsUnitPayload,
               ...weightFields,
@@ -476,7 +510,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -622,31 +656,55 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                 />
                 <FieldErrorText>{sellError}</FieldErrorText>
               </FieldGroup>
+              {!isService ? (
+                <FieldGroup label={tModal("installationHours")} htmlFor="item-installation-hours">
+                  <NumericInput
+                    id="item-installation-hours"
+                    maxDecimals={2}
+                    value={installationHours}
+                    onChange={setInstallationHours}
+                    placeholder={tModal("installationHoursPlaceholder")}
+                    disabled={submitting}
+                  />
+                </FieldGroup>
+              ) : null}
             </FormFieldRow>
 
             {!isService ? (
               <>
-                <FormFieldRow cols="2" from="md" className="gap-4">
-                  <FieldGroup label={tModal("vendors")} htmlFor="item-vendors">
-                    <MultiCheckSelect
-                      id="item-vendors"
-                      options={vendorOptions}
-                      values={vendorIds}
-                      onChange={setVendorIds}
-                      disabled={submitting}
-                      placeholder={tModal("vendorsPlaceholder")}
-                      listLabel={tModal("vendors")}
-                      searchable
-                      fallbackLabels={vendorFallbackLabels}
-                      onAdd={vendorQuickCreate.onAdd}
-                      addAriaLabel={vendorQuickCreate.addAriaLabel}
-                      addLabel={vendorQuickCreate.addLabel}
-                    />
-                    {vendorsError ? (
-                      <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
-                    ) : null}
-                  </FieldGroup>
-                </FormFieldRow>
+                <div className="space-y-2">
+                  <ItemSuppliersTable
+                    value={vendorIds}
+                    onChange={setVendorIds}
+                    options={vendorOptions}
+                    fallbackLabels={vendorFallbackLabels}
+                    disabled={submitting}
+                    title={tModal("vendors")}
+                    countLabel={tModal("vendorCount", { count: vendorIds.filter(Boolean).length })}
+                    columnLabel={tModal("vendorColumn")}
+                    typeColumnLabel={tModal("vendorTypeColumn")}
+                    emailColumnLabel={tModal("vendorEmailColumn")}
+                    phoneColumnLabel={tModal("vendorPhoneColumn")}
+                    placeholder={tModal("vendorsPlaceholder")}
+                    addLabel={tModal("addVendor")}
+                    removeLabel={tModal("removeVendor")}
+                    quickCreate={
+                      vendorQuickCreate.onAdd
+                        ? {
+                            addAriaLabel: vendorQuickCreate.addAriaLabel,
+                            addLabel: vendorQuickCreate.addLabel,
+                            onCreate: (rowIndex) => {
+                              pendingVendorRowRef.current = rowIndex;
+                              vendorQuickCreate.onAdd?.();
+                            },
+                          }
+                        : undefined
+                    }
+                  />
+                  {vendorsError ? (
+                    <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
+                  ) : null}
+                </div>
 
                 <FormSubsection title={tModal("fulfilmentDetails")}>
                   <FormFieldRow cols="2" from="md" className="gap-4">

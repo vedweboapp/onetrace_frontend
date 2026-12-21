@@ -898,7 +898,7 @@ export const sanitizeConfig = (rawConfig: KioskConfig): KioskConfig => {
             cleaned.gid = gid;
             return cleaned;
           });
-          const groupName = g.name || "Group";
+          const groupName = g.name || "Catalogue";
           const cleanGroup: KioskGroup = {
             gid,
             id: g.id ?? null,

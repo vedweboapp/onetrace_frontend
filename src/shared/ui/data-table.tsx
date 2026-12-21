@@ -7,7 +7,7 @@ export function DataTableScroll({ className, ...props }: ComponentPropsWithoutRe
     <div
       className={cn(
         "min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain",
-        "rounded-none",
+        "rounded-none [scrollbar-gutter:stable]",
         className,
       )}
       {...props}
@@ -26,8 +26,9 @@ export function DataTable({ className, textWrap, ...props }: DataTableProps) {
     <table
       data-text-mode={textWrap ? "wrap" : "clip"}
       className={cn(
-        "w-full min-w-max border-collapse text-left text-sm",
-        textWrap ? "table-auto" : "table-fixed",
+        // Always `table-auto` so columns size to content instead of squeezing/clipping
+        // text under `table-fixed` when many columns share a narrow viewport.
+        "w-full min-w-max border-collapse table-auto text-left text-sm",
         className,
       )}
       {...props}
@@ -40,10 +41,11 @@ export function DataTableHead({ className, ...props }: ComponentPropsWithoutRef<
   return (
     <thead
       className={cn(
-        "sticky top-0 z-10 border-b border-slate-200 bg-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-600",
-        "dark:border-slate-700 dark:bg-slate-800/95 dark:text-slate-300",
-        "[&>tr>th]:border-r [&>tr>th]:border-slate-200/90 [&>tr>th]:last:border-r-0",
-        "dark:[&>tr>th]:border-slate-700/80",
+        "sticky top-0 z-20 border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-600",
+        "dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300",
+        // Paint each th so sticky headers stay solid edge-to-edge (incl. empty actions col).
+        "[&>tr>th]:bg-slate-100 [&>tr>th]:border-r [&>tr>th]:border-slate-200/90 [&>tr>th]:last:border-r-0",
+        "dark:[&>tr>th]:bg-slate-900 dark:[&>tr>th]:border-slate-700/80",
         className,
       )}
       {...props}
@@ -98,7 +100,7 @@ export function DataTableRow({
   );
 }
 
-const selectionColumnClassName = "w-11 min-w-11 max-w-11 pl-3 pr-2 py-2.5 align-middle";
+const selectionColumnClassName = "w-12 min-w-12 max-w-12 pl-3.5 pr-2 py-2.5 align-middle";
 
 function SelectionColumnContent({ children }: { children: ReactNode }) {
   return <div className="flex items-center justify-start">{children}</div>;
@@ -120,7 +122,7 @@ export function DataTableTh({
           ? selectionColumnClassName
           : narrow
             ? "w-11 px-2 py-2.5 align-middle"
-            : "px-3 py-2.5 align-middle sm:px-3.5",
+            : "whitespace-nowrap px-3 py-2.5 align-middle sm:px-3.5",
         className,
       )}
       {...props}
@@ -146,7 +148,7 @@ export function DataTableTd({
           ? selectionColumnClassName
           : narrow
             ? "w-11 px-2 py-2.5 align-middle"
-            : "px-3 py-2.5 align-middle text-slate-700 dark:text-slate-300 sm:px-3.5",
+            : "px-3 py-2.5 align-middle text-[13px] text-slate-700 dark:text-slate-300 sm:px-3.5",
         className,
       )}
       {...props}

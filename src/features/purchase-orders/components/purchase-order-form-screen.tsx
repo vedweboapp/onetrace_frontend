@@ -57,6 +57,7 @@ import {
   SurfaceShell,
   surfaceInputClassName,
   surfaceTextareaClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 type Props = {
@@ -210,7 +211,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           setVendorOptions(
             vendors.map((v) => ({
               value: String(v.id),
-              label: v.name?.trim() || `Vendor #${v.id}`,
+              label: v.name?.trim() || `Supplier #${v.id}`,
             })),
           );
         } else {
@@ -218,7 +219,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           setVendorOptions(
             vendors.items.map((v) => ({
               value: String(v.id),
-              label: v.name?.trim() || `Vendor #${v.id}`,
+              label: v.name?.trim() || `Supplier #${v.id}`,
             })),
           );
         }
@@ -276,7 +277,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           seenGroups.add(it.groupId);
           groupExtras.push({
             value: String(it.groupId),
-            label: it.groupName || `Group #${it.groupId}`,
+            label: it.groupName || `Catalogue #${it.groupId}`,
           });
         }
         return { value: String(it.id), label: it.name };
@@ -330,7 +331,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           setVendorOptions(
             vendors.map((v) => ({
               value: String(v.id),
-              label: v.name?.trim() || `Vendor #${v.id}`,
+              label: v.name?.trim() || `Supplier #${v.id}`,
             })),
           );
           const currentVendor = getValues("vendor");
@@ -344,7 +345,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
           setVendorOptions(
             vendors.items.map((v) => ({
               value: String(v.id),
-              label: v.name?.trim() || `Vendor #${v.id}`,
+              label: v.name?.trim() || `Supplier #${v.id}`,
             })),
           );
         }
@@ -536,7 +537,7 @@ export function PurchaseOrderFormScreen({ mode, purchaseOrderId }: Props) {
         }
       />
 
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />

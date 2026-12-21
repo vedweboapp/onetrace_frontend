@@ -10,7 +10,13 @@ export type AggregatedDraftCompositeLine = {
   /** Sum of line quantities (Pins.quantity). */
   totalQty: number;
   unitPrice: number;
+  /** Unit cost price for billable parts. */
+  costPrice: number;
   lineTotal: number;
+  /** Catalog install hours (fit time) for display. */
+  installationHours: number;
+  /** Markup % shown on billable parts. */
+  markupPercentage: number;
   /** Indices into the source `pins` array (for duplicate / remove). */
   lineIndices: number[];
 };
@@ -65,11 +71,29 @@ export function aggregateDraftCompositeLines(pins: QuotationDraftLine[]): Aggreg
     const pinCount = draftCompositePinCount(line);
     const lineTotal = draftPinTotal(line);
     const catalogQty = lineCatalogQty(line);
+    const installHours =
+      typeof line.installation_hours === "number" && Number.isFinite(line.installation_hours)
+        ? Math.max(0, line.installation_hours)
+        : 0;
+    const markup =
+      typeof line.markup_percentage === "number" && Number.isFinite(line.markup_percentage)
+        ? Math.max(0, line.markup_percentage)
+        : typeof line.default_markup === "number" && Number.isFinite(line.default_markup)
+          ? Math.max(0, line.default_markup)
+          : 0;
+    const cost =
+      typeof line.cost_price === "number" && Number.isFinite(line.cost_price)
+        ? Math.max(0, line.cost_price)
+        : 0;
+
     if (prev) {
       prev.repeatCount += pinCount;
       prev.totalQty += catalogQty;
       prev.lineTotal += lineTotal;
       prev.lineIndices.push(index);
+      if (prev.installationHours <= 0 && installHours > 0) prev.installationHours = installHours;
+      if (prev.markupPercentage <= 0 && markup > 0) prev.markupPercentage = markup;
+      if (prev.costPrice <= 0 && cost > 0) prev.costPrice = cost;
       if (prev.compositeItemId == null && line.composite_item_id != null && line.composite_item_id > 0) {
         prev.compositeItemId = line.composite_item_id;
       }
@@ -82,7 +106,10 @@ export function aggregateDraftCompositeLines(pins: QuotationDraftLine[]): Aggreg
         repeatCount: pinCount,
         totalQty: catalogQty,
         unitPrice: Number.isFinite(line.selling_price) ? line.selling_price : 0,
+        costPrice: cost,
         lineTotal,
+        installationHours: installHours,
+        markupPercentage: markup,
         lineIndices: [index],
       });
     }

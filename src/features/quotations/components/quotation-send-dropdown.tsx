@@ -20,7 +20,7 @@ export function QuotationSendDropdown({ quotationId, quoteName, onSent }: Props)
     () => [
       {
         id: "client",
-        label: "Send to Client",
+        label: "Send to Customer",
         icon: UserCheck,
         onSelect: () => {
           setClientModalOpen(true);
@@ -28,7 +28,7 @@ export function QuotationSendDropdown({ quotationId, quoteName, onSent }: Props)
       },
       {
         id: "vendors",
-        label: "Send to Vendors",
+        label: "Send to Suppliers",
         icon: Building2,
         onSelect: () => {
           setVendorsModalOpen(true);

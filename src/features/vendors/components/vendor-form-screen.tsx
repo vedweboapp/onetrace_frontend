@@ -43,6 +43,8 @@ import {
   SurfacePhoneField,
   SurfaceTextField,
   SurfaceShell,
+  dashboardFormBodyClassName,
+  dashboardPageSurfaceClassName,
   dashboardScrollablePageClassName,
 } from "@/shared/ui";
 
@@ -231,20 +233,20 @@ export function VendorFormScreen({ mode, vendorId }: Props) {
         }
       />
 
-      <SurfaceShell className="rounded-none border border-slate-200 shadow-none ring-0 dark:border-slate-800">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
-          <div className="space-y-3 p-4 sm:p-6">
-            <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-            <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+          <div className={`${dashboardFormBodyClassName()} !space-y-3`}>
+            <div className="h-10 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
+            <div className="h-10 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
           </div>
         ) : screenError ? (
-          <div className="space-y-4 p-4 sm:p-6">
+          <div className={dashboardFormBodyClassName()}>
             <p className="text-sm text-red-600 dark:text-red-400">{screenError}</p>
           </div>
         ) : (
           <form
             id="vendor-upsert-screen-form"
-            className="w-full max-w-none space-y-6 p-4 sm:p-6 lg:p-8"
+            className={dashboardFormBodyClassName()}
             noValidate
             onSubmit={handleSubmit(submit)}
           >

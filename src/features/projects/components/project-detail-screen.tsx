@@ -40,7 +40,12 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
   EntityDetailTabLoadingState,
+  EntityHistoryTab,
 } from "@/shared/components/entity";
+import {
+  detailCardRefName,
+  detailCardText,
+} from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
@@ -191,14 +196,11 @@ export function ProjectDetailScreen({ projectId }: Props) {
   }, [projectId]);
 
   const detailTabs = React.useMemo<AppTabItem[]>(() => {
-    // Always: Overview, Forms (Assign), Take Off (Add), Timeline.
-    // Quotes + Location only after at least one quote exists.
-    // Jobs only after at least one job exists.
-    // Job sheets / Docs / Approvals: no data and no create action → hidden.
+    // Details → Drawings → Forms → Quotes/Location → Jobs → Attachments → Notes → History → Timeline
     const tabs: AppTabItem[] = [
       { id: "details", label: t("detail.tabs.details") },
-      { id: "forms", label: t("detail.tabs.forms") },
       { id: "drawings", label: t("detail.tabs.drawings") },
+      { id: "forms", label: t("detail.tabs.forms") },
     ];
     if (hasQuotations) {
       tabs.push({ id: "quotations", label: t("detail.tabs.quotations") });
@@ -209,6 +211,7 @@ export function ProjectDetailScreen({ projectId }: Props) {
     }
     tabs.push({ id: "attachments", label: t("detail.tabs.attachments") });
     tabs.push({ id: "notes", label: tCommon("notesTab.title") });
+    tabs.push({ id: "history", label: tCommon("historyTab.title") });
     tabs.push({ id: "timeline", label: tAudit("tabTimeline") });
     return tabs;
   }, [hasQuotations, hasJobs, t, tAudit, tCommon]);
@@ -496,6 +499,29 @@ export function ProjectDetailScreen({ projectId }: Props) {
               statusOptions={statusOptions}
               siteOptions={siteOptions}
               onSaved={retry}
+              businessCardFields={[
+                { key: "name", label: t("fields.name"), value: detailCardText(detail.name) },
+                {
+                  key: "client",
+                  label: t("fields.client"),
+                  value: detailCardRefName(detail.client),
+                },
+                {
+                  key: "type",
+                  label: t("fields.projectType"),
+                  value: detailCardRefName(detail.project_type),
+                },
+                {
+                  key: "status",
+                  label: t("fields.projectStatus"),
+                  value: detailCardRefName(detail.project_status, ["name", "label", "title"]),
+                },
+                {
+                  key: "dates",
+                  label: t("fields.startDate"),
+                  value: detailCardText(detail.start_date),
+                },
+              ]}
             />
           ) : loading ? (
             <EntityDetailTabLoadingState />
@@ -515,6 +541,11 @@ export function ProjectDetailScreen({ projectId }: Props) {
             <ProjectAttachmentsTab detail={detail} onSaved={retry} />
           ) : detail && activeTab === "notes" ? (
             <EntityNotesTab detailPath={PROJECT_PATHS.detail(detail.id)} />
+          ) : detail && activeTab === "history" ? (
+            <EntityHistoryTab
+              scope={{ kind: "project", id: detail.id }}
+              categories={["jobs", "quotations"]}
+            />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.project}

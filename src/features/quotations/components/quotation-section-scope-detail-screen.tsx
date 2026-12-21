@@ -3,15 +3,10 @@
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { useRouter } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import type { QuotationDraft, QuotationDraftSection } from "@/features/quotations/types/quotation-draft.types";
-import { QuotationDraftSectionServices } from "@/features/quotations/components/quotation-draft-section-services";
-import {
-  QuotationDraftSectionMaterials,
-  type MaterialsPickerTrail,
-} from "@/features/quotations/components/quotation-draft-section-materials";
-import { QuotationDraftPriceTotalBar } from "@/features/quotations/components/quotation-draft-composite-lines";
-import { draftSectionTotal } from "@/features/quotations/utils/quotation-draft-compute.util";
+import { QuotationSectionPartsLabourPanel } from "@/features/quotations/components/quotation-section-parts-labour-panel";
+import { QuotationSectionPriceSummary } from "@/features/quotations/components/quotation-section-pricing-summary";
 import { normalizeQuotationScopeBackHref } from "@/features/quotations/utils/quotation-block-scope.util";
 import {
   readQuotationSectionScopeSession,
@@ -19,7 +14,7 @@ import {
 } from "@/features/quotations/utils/quotation-section-scope.util";
 import { EntityDetailLoadingSkeleton } from "@/shared/components/entity";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
-import { DetailPagePadding, DetailPanelCard } from "@/shared/components/layout/detail-metric-card";
+import { DetailPagePadding } from "@/shared/components/layout/detail-metric-card";
 import { mergeUrlQueryParam } from "@/shared/utils/detail-from-list.util";
 import { AppButton, AppTabs, SurfaceShell, surfaceTextareaClassName } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
@@ -29,13 +24,10 @@ type Props = {
 };
 
 type LeaveIntent = "idle" | "done" | "quickcreate";
-type ScopeInnerTab = "labour" | "materials";
+type SectionView = "summary" | "parts";
 
 export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
   const t = useTranslations("Dashboard.quotations.draft");
-  const tFormTabs = useTranslations("Dashboard.quotations.formTabs");
-  const locale = useLocale();
-  const loc = locale === "es" ? "es" : "en";
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -49,12 +41,29 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
     [searchParams, defaultBackHref],
   );
 
+  const locale = useLocale();
+  const loc = locale === "es" ? "es" : "en";
+  const pathname = usePathname();
+  const viewParam = searchParams.get("view");
+  const view: SectionView =
+    viewParam === "parts" || viewParam === "summary"
+      ? viewParam
+      : searchParams.get("pl_tab")
+        ? "parts"
+        : "summary";
+  const setView = React.useCallback(
+    (next: SectionView) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("view", next);
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+
   const [ready, setReady] = React.useState(false);
   const [draft, setDraft] = React.useState<QuotationDraft | null>(null);
   const [sectionId, setSectionId] = React.useState("");
   const [readOnly, setReadOnly] = React.useState(false);
-  const [innerTab, setInnerTab] = React.useState<ScopeInnerTab>("labour");
-  const [materialsTrail, setMaterialsTrail] = React.useState<MaterialsPickerTrail>(null);
 
   const draftRef = React.useRef(draft);
   draftRef.current = draft;
@@ -192,10 +201,8 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
     );
   }
 
-  const sectionTotal = draftSectionTotal(section);
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col pb-12">
+    <div className="w-full shrink-0 pb-12">
       <DetailPageHeader
         title={section.name?.trim() || t("newSectionPlaceholder")}
         backHref={backHref}
@@ -208,125 +215,70 @@ export function QuotationSectionScopeDetailScreen({ defaultBackHref }: Props) {
         }
       />
 
-      <DetailPagePadding className="flex-1">
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
+      <div className="border-b border-slate-200 px-4 dark:border-slate-800 sm:px-6">
+        <AppTabs
+          variant="module"
+          tabs={[
+            { id: "summary", label: t("sectionViewSummary") },
+            { id: "parts", label: t("sectionLabourMaterials") },
+          ]}
+          value={view}
+          onValueChange={(id) => {
+            if (id === "summary" || id === "parts") setView(id);
+          }}
+          ariaLabel={t("sectionViewTabsAria")}
+          panelIdPrefix="quotation-section-view"
+          className="border-b-0"
+        />
+      </div>
+
+      <DetailPagePadding>
+        {view === "summary" ? (
+        <div className="grid items-start gap-6 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+          <div className="space-y-6">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {t("sectionDescription")}
               </label>
               <textarea
                 value={section.description ?? ""}
                 disabled={readOnly}
-                rows={8}
-                className={cn(surfaceTextareaClassName, "min-h-[12rem] w-full")}
+                rows={7}
+                className={cn(surfaceTextareaClassName, "!h-40 min-h-[10rem] w-full")}
                 onChange={(e) => patchSection({ description: e.target.value })}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {t("sectionNotes")}
               </label>
               <textarea
                 value={section.notes ?? ""}
                 disabled={readOnly}
-                rows={8}
-                className={cn(surfaceTextareaClassName, "min-h-[12rem] w-full")}
+                rows={7}
+                className={cn(surfaceTextareaClassName, "!h-40 min-h-[10rem] w-full")}
                 onChange={(e) => patchSection({ notes: e.target.value })}
               />
             </div>
           </div>
-
-          <DetailPanelCard title={t("sectionLabourMaterials")}>
-            {innerTab === "materials" && materialsTrail ? (
-              <nav
-                aria-label={t("groupPickerBreadcrumbAria")}
-                className="mb-3 flex flex-wrap items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
-              >
-                <button
-                  type="button"
-                  onClick={materialsTrail.onGoRoot}
-                  className="truncate transition hover:text-slate-800 hover:underline dark:hover:text-slate-100"
-                >
-                  {tFormTabs("pricing")}
-                </button>
-                <span className="text-slate-400" aria-hidden>
-                  /
-                </span>
-                {materialsTrail.onGoGroup ? (
-                  <button
-                    type="button"
-                    onClick={materialsTrail.onGoGroup}
-                    className="truncate transition hover:text-slate-800 hover:underline dark:hover:text-slate-100"
-                  >
-                    {materialsTrail.groupName}
-                  </button>
-                ) : (
-                  <span
-                    className="truncate font-medium text-slate-700 dark:text-slate-200"
-                    aria-current="page"
-                  >
-                    {materialsTrail.groupName}
-                  </span>
-                )}
-                {materialsTrail.subgroupName ? (
-                  <>
-                    <span className="text-slate-400" aria-hidden>
-                      /
-                    </span>
-                    <span
-                      className="truncate font-medium text-slate-700 dark:text-slate-200"
-                      aria-current="page"
-                    >
-                      {materialsTrail.subgroupName}
-                    </span>
-                  </>
-                ) : null}
-              </nav>
-            ) : null}
-            <AppTabs
-              tabs={[
-                { id: "labour", label: t("sectionLabourTab") },
-                { id: "materials", label: t("sectionMaterialsTab") },
-              ]}
-              value={innerTab}
-              onValueChange={(id) => {
-                const next = id === "materials" ? "materials" : "labour";
-                setInnerTab(next);
-                if (next !== "materials") setMaterialsTrail(null);
-              }}
-              ariaLabel={t("sectionInnerTabsAria")}
-              panelIdPrefix="quotation-section-scope"
-            />
-            <div className="mt-4 space-y-3">
-              {innerTab === "labour" ? (
-                <QuotationDraftSectionServices
-                  services={section.services ?? []}
-                  readOnly={readOnly}
-                  showAddForm
-                  onChange={(services) => patchSection({ services })}
-                  getFormDraft={readOnly ? undefined : getFormDraft}
-                  restoreFormDraft={readOnly ? undefined : restoreFormDraft}
-                />
-              ) : (
-                <QuotationDraftSectionMaterials
-                  pins={section.section_pins ?? []}
-                  readOnly={readOnly}
-                  showAddForm
-                  onChange={(section_pins) => patchSection({ section_pins })}
-                  onTrailChange={setMaterialsTrail}
-                />
-              )}
-              <QuotationDraftPriceTotalBar
-                label={t("sectionTotal")}
-                amount={sectionTotal}
-                locale={loc}
-                showMenuSpacer={innerTab === "materials" && !readOnly}
-                className="border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
-              />
-            </div>
-          </DetailPanelCard>
+          <div className="pt-0 lg:pt-6">
+            <QuotationSectionPriceSummary section={section} locale={loc} />
+          </div>
         </div>
+        ) : (
+          <div className="overflow-hidden border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+            <QuotationSectionPartsLabourPanel
+              pins={section.section_pins ?? []}
+              services={section.services ?? []}
+              readOnly={readOnly}
+              onPinsChange={(section_pins) => patchSection({ section_pins })}
+              onServicesChange={(services) => patchSection({ services })}
+              getFormDraft={readOnly ? undefined : getFormDraft}
+              restoreFormDraft={readOnly ? undefined : restoreFormDraft}
+              sectionForTotal={section}
+            />
+          </div>
+        )}
       </DetailPagePadding>
     </div>
   );

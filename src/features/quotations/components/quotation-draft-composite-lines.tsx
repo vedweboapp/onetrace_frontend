@@ -1,17 +1,136 @@
 "use client";
 
 import * as React from "react";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy } from "lucide-react";
 import type { QuotationDraftLine } from "@/features/quotations/types/quotation-draft.types";
 import { aggregateDraftCompositeLines } from "@/features/quotations/utils/quotation-draft-composite-aggregate.util";
 import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
-import { DataTableRowActionsMenu } from "@/shared/ui";
+import { serviceLineSellPrice } from "@/features/quotations/utils/quotation-section-type.util";
+import {
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsIconButton,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
+  LineItemsTotalBar,
+  MoneyInput,
+  NumericInput,
+  type LineItemsColumn,
+} from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 
-function formatCompositeQty(qty: number): string {
-  if (!Number.isFinite(qty) || qty < 0) return "0";
-  const rounded = Math.round(qty * 100) / 100;
+function formatDecimal(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return "0";
+  const rounded = Math.round(value * 100) / 100;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+}
+
+function clampMarkup(raw: number, floor: number): number {
+  const n = Number.isFinite(raw) && raw >= 0 ? raw : 0;
+  const f = Number.isFinite(floor) && floor >= 0 ? floor : 0;
+  return n < f ? f : n;
+}
+
+function useCommitDraft(value: number) {
+  const [draft, setDraft] = React.useState(formatDecimal(value));
+  React.useEffect(() => {
+    setDraft(formatDecimal(value));
+  }, [value]);
+  return [draft, setDraft] as const;
+}
+
+function commitNumber(
+  draft: string,
+  value: number,
+  reset: (v: string) => void,
+  onCommit: (next: number) => void,
+  { allowZero = true }: { allowZero?: boolean } = {},
+) {
+  const parsed = Number.parseFloat(draft);
+  if (!Number.isFinite(parsed) || parsed < 0 || (!allowZero && parsed <= 0)) {
+    reset(formatDecimal(value));
+    return;
+  }
+  const next = Math.round(parsed * 100) / 100;
+  reset(formatDecimal(next));
+  if (next !== value) onCommit(next);
+}
+
+/** Decimal input that commits on blur / Enter. Exported for the labour table. */
+export function LineDecimalInput({
+  value,
+  disabled,
+  ariaLabel,
+  suffix,
+  integer,
+  allowZero = true,
+  onCommit,
+}: {
+  value: number;
+  disabled?: boolean;
+  ariaLabel: string;
+  suffix?: string;
+  integer?: boolean;
+  allowZero?: boolean;
+  onCommit: (next: number) => void;
+}) {
+  const [draft, setDraft] = useCommitDraft(value);
+  return (
+    <div className="relative">
+      <NumericInput
+        value={draft}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        integer={integer}
+        maxDecimals={2}
+        trimTrailingZeros
+        size="sm"
+        className={cn("w-full text-right", suffix && "pr-6")}
+        onChange={setDraft}
+        onBlur={() => commitNumber(draft, value, setDraft, onCommit, { allowZero })}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+      {suffix ? (
+        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-slate-400">
+          {suffix}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Money input that commits on blur / Enter. Exported for the labour table. */
+export function LineMoneyInput({
+  value,
+  disabled,
+  ariaLabel,
+  onCommit,
+}: {
+  value: number;
+  disabled?: boolean;
+  ariaLabel: string;
+  onCommit: (next: number) => void;
+}) {
+  const [draft, setDraft] = useCommitDraft(value);
+  return (
+    <MoneyInput
+      value={draft}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      size="sm"
+      className="w-full"
+      min={0}
+      step="0.01"
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => commitNumber(draft, value, setDraft, onCommit)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+    />
+  );
 }
 
 export type CompositeLineLabels = {
@@ -20,10 +139,19 @@ export type CompositeLineLabels = {
   rowActions: string;
   unitPrice: string;
   lineTotal: string;
+  quantity?: string;
+  time?: string;
+  markup?: string;
+  description?: string;
+  costPrice?: string;
 };
 
-const PRICE_COL = "w-[6.5rem] shrink-0 text-right tabular-nums sm:w-28";
-const MENU_COL = "w-8 shrink-0";
+export type CompositeLinePricingPatch = {
+  installation_hours?: number;
+  cost_price?: number;
+  markup_percentage?: number;
+  selling_price?: number;
+};
 
 type Props = {
   pins: QuotationDraftLine[];
@@ -32,8 +160,12 @@ type Props = {
   emptyHint?: string;
   hideWhenEmpty?: boolean;
   labels: CompositeLineLabels;
-  onDuplicateLine: (firstLineIndex: number) => void;
+  /** When set, a totals bar is rendered inside the table card. */
+  totalLabel?: string;
+  onDuplicateLine?: (firstLineIndex: number) => void;
   onRemoveLines: (lineIndices: number[]) => void;
+  onQuantityChange?: (lineIndices: number[], quantity: number) => void;
+  onPricingChange?: (lineIndices: number[], patch: CompositeLinePricingPatch) => void;
   onCompositeClick?: (args: {
     compositeItemId: number;
     repeatCount: number;
@@ -50,150 +182,222 @@ export function QuotationDraftCompositeLines({
   emptyHint,
   hideWhenEmpty,
   labels,
+  totalLabel,
   onDuplicateLine,
   onRemoveLines,
+  onQuantityChange,
+  onPricingChange,
   onCompositeClick,
   readOnly = false,
 }: Props) {
   const aggregated = React.useMemo(() => aggregateDraftCompositeLines(pins), [pins]);
-  const showMenu = !readOnly;
+  const qtyEditable = !readOnly && typeof onQuantityChange === "function";
+  const pricingEditable = !readOnly && typeof onPricingChange === "function";
+  const total = aggregated.reduce((acc, row) => acc + row.lineTotal, 0);
 
   if (pins.length === 0) {
     if (hideWhenEmpty) return null;
     return (
-      <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/60 px-3 py-3 dark:border-slate-600 dark:bg-slate-950/40">
-        {emptyHint ? <p className="text-xs text-slate-500 dark:text-slate-400">{emptyHint}</p> : null}
+      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-8 text-center dark:border-slate-600 dark:bg-slate-950/40">
+        {emptyHint ? <p className="text-sm text-slate-500 dark:text-slate-400">{emptyHint}</p> : null}
       </div>
     );
   }
 
+  const columns: LineItemsColumn[] = [
+    { id: "desc", header: labels.description ?? "" },
+    { id: "time", header: labels.time ?? "Time", width: "w-[5.5rem]", align: "right" },
+    { id: "cost", header: labels.costPrice ?? "Cost", width: "w-[7.5rem]", align: "right" },
+    { id: "markup", header: labels.markup ?? "Markup", width: "w-[6rem]", align: "right" },
+    { id: "sell", header: labels.unitPrice, width: "w-[7.5rem]", align: "right" },
+    { id: "qty", header: labels.quantity ?? "Qty", width: "w-[5.5rem]", align: "center" },
+    { id: "total", header: labels.lineTotal, width: "w-[7rem]", align: "right" },
+  ];
+
+  const readCell = "block text-right tabular-nums text-slate-600 dark:text-slate-300";
+
   return (
-    <div className="overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-50/70 dark:border-slate-600 dark:bg-slate-950/45">
-      <div className="flex items-center gap-3 border-b border-slate-200/80 px-3 py-2 dark:border-slate-700/80">
-        <div className="min-w-0 flex-1 text-xs font-medium text-slate-500 dark:text-slate-400" />
-        <div className={cn(PRICE_COL, "text-[11px] font-medium text-slate-500 dark:text-slate-400")}>
-          {labels.unitPrice}
-        </div>
-        <div className={cn(PRICE_COL, "text-[11px] font-medium text-slate-500 dark:text-slate-400")}>
-          {labels.lineTotal}
-        </div>
-        {showMenu ? <div className={MENU_COL} aria-hidden /> : null}
-      </div>
-      <ul className="divide-y divide-slate-200/80 dark:divide-slate-700/80">
+    <LineItemsCard>
+      <LineItemsTable
+        columns={columns}
+        removable={!readOnly}
+        actionsWidth={onDuplicateLine ? "w-[4.5rem]" : "w-11"}
+        minWidth="min-w-[52rem]"
+      >
         {aggregated.map((row) => {
           const firstIndex = row.lineIndices[0] ?? 0;
-          const menuItems = showMenu
-            ? [
-                {
-                  id: "dup-line",
-                  label: labels.duplicateLine,
-                  icon: Copy,
-                  onSelect: () => onDuplicateLine(firstIndex),
-                },
-                {
-                  id: "del-line",
-                  label: labels.removeLine,
-                  icon: Trash2,
-                  tone: "danger" as const,
-                  onSelect: () => onRemoveLines(row.lineIndices),
-                },
-              ]
-            : [];
+          const firstLine = pins[firstIndex];
+          const costPrice = row.costPrice;
+          const markup = row.markupPercentage;
+          const markupFloor =
+            typeof firstLine?.default_markup === "number" && Number.isFinite(firstLine.default_markup)
+              ? Math.max(0, firstLine.default_markup)
+              : 0;
 
           return (
-            <li
-              key={row.key}
-              className="flex items-center gap-3 bg-white px-3 py-2.5 dark:bg-slate-900/80 sm:py-2"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-100">
-                  {row.compositeItemId ? (
-                    <button
-                      type="button"
-                      className="truncate text-left text-blue-600 underline-offset-2 hover:underline"
-                      onClick={() =>
-                        onCompositeClick?.({
-                          compositeItemId: row.compositeItemId as number,
-                          repeatCount: row.repeatCount,
-                          displayName: row.displayName,
-                          lineIndices: row.lineIndices,
-                        })
-                      }
-                    >
-                      {row.displayName}
-                    </button>
-                  ) : (
-                    <span>{row.displayName}</span>
-                  )}
-                  {row.totalQty > 1 ? (
-                    <span
-                      className="inline-flex shrink-0 items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                      title={formatCompositeQty(row.totalQty)}
-                    >
-                      ×{formatCompositeQty(row.totalQty)}
-                    </span>
-                  ) : null}
-                </p>
-              </div>
-              <div
-                className={cn(PRICE_COL, "text-xs text-slate-500 dark:text-slate-400")}
-                title={labels.unitPrice}
-              >
-                {row.unitPrice > 0 ? formatMoneyDisplay(row.unitPrice, locale) : "—"}
-              </div>
-              <div
-                className={cn(PRICE_COL, "text-sm font-semibold text-[color:var(--dash-accent)]")}
-                title={labels.lineTotal}
-              >
+            <LineItemsRow key={row.key}>
+              <LineItemsCell className="font-medium text-slate-900 dark:text-slate-100">
+                {row.compositeItemId && onCompositeClick ? (
+                  <button
+                    type="button"
+                    className="block max-w-full truncate text-left text-blue-600 underline-offset-2 hover:underline"
+                    onClick={() =>
+                      onCompositeClick({
+                        compositeItemId: row.compositeItemId as number,
+                        repeatCount: row.repeatCount,
+                        displayName: row.displayName,
+                        lineIndices: row.lineIndices,
+                      })
+                    }
+                  >
+                    {row.displayName}
+                  </button>
+                ) : (
+                  <span className="block truncate">{row.displayName}</span>
+                )}
+              </LineItemsCell>
+
+              <LineItemsCell>
+                {pricingEditable ? (
+                  <LineDecimalInput
+                    value={row.installationHours}
+                    disabled={saving}
+                    ariaLabel={labels.time ?? "Time"}
+                    onCommit={(hours) => onPricingChange?.(row.lineIndices, { installation_hours: hours })}
+                  />
+                ) : (
+                  <span className={readCell}>
+                    {row.installationHours > 0 ? formatDecimal(row.installationHours) : "—"}
+                  </span>
+                )}
+              </LineItemsCell>
+
+              <LineItemsCell>
+                {pricingEditable ? (
+                  <LineMoneyInput
+                    value={costPrice}
+                    disabled={saving}
+                    ariaLabel={labels.costPrice ?? "Cost"}
+                    onCommit={(cost) =>
+                      onPricingChange?.(row.lineIndices, {
+                        cost_price: cost,
+                        selling_price: serviceLineSellPrice(cost, markup),
+                      })
+                    }
+                  />
+                ) : (
+                  <span className={readCell}>{costPrice > 0 ? formatMoneyDisplay(costPrice, locale) : "—"}</span>
+                )}
+              </LineItemsCell>
+
+              <LineItemsCell>
+                {pricingEditable ? (
+                  <LineDecimalInput
+                    value={markup}
+                    disabled={saving}
+                    ariaLabel={labels.markup ?? "Markup"}
+                    suffix="%"
+                    onCommit={(raw) => {
+                      const nextMarkup = clampMarkup(raw, markupFloor);
+                      onPricingChange?.(row.lineIndices, {
+                        markup_percentage: nextMarkup,
+                        selling_price: serviceLineSellPrice(costPrice, nextMarkup),
+                      });
+                    }}
+                  />
+                ) : (
+                  <span className={readCell}>{markup > 0 ? `${formatDecimal(markup)}%` : "—"}</span>
+                )}
+              </LineItemsCell>
+
+              <LineItemsCell>
+                {pricingEditable ? (
+                  <LineMoneyInput
+                    value={row.unitPrice}
+                    disabled={saving}
+                    ariaLabel={labels.unitPrice}
+                    onCommit={(sell) => onPricingChange?.(row.lineIndices, { selling_price: sell })}
+                  />
+                ) : (
+                  <span className={readCell}>
+                    {row.unitPrice > 0 ? formatMoneyDisplay(row.unitPrice, locale) : "—"}
+                  </span>
+                )}
+              </LineItemsCell>
+
+              <LineItemsCell align="center">
+                {qtyEditable ? (
+                  <LineDecimalInput
+                    integer
+                    allowZero={false}
+                    value={row.totalQty}
+                    disabled={saving}
+                    ariaLabel={labels.quantity ?? "Qty"}
+                    onCommit={(quantity) => onQuantityChange?.(row.lineIndices, quantity)}
+                  />
+                ) : (
+                  <span className="tabular-nums text-slate-600 dark:text-slate-300">{formatDecimal(row.totalQty)}</span>
+                )}
+              </LineItemsCell>
+
+              <LineItemsCell align="right" className="font-semibold tabular-nums text-slate-900 dark:text-slate-50">
                 {formatMoneyDisplay(row.lineTotal, locale)}
-              </div>
-              {showMenu ? (
-                <div data-draft-row-actions className={cn(MENU_COL, "flex justify-end")}>
-                  {menuItems.length > 0 ? (
-                    <DataTableRowActionsMenu
-                      className="shrink-0"
-                      menuAriaLabel={labels.rowActions}
-                      items={menuItems}
-                    />
-                  ) : null}
-                </div>
+              </LineItemsCell>
+
+              {!readOnly ? (
+                <LineItemsRemoveCell
+                  label={labels.removeLine}
+                  disabled={saving}
+                  onRemove={() => onRemoveLines(row.lineIndices)}
+                  before={
+                    onDuplicateLine ? (
+                      <LineItemsIconButton
+                        label={labels.duplicateLine}
+                        disabled={saving}
+                        onClick={() => onDuplicateLine(firstIndex)}
+                      >
+                        <Copy className="size-3.5" aria-hidden />
+                      </LineItemsIconButton>
+                    ) : null
+                  }
+                />
               ) : null}
-            </li>
+            </LineItemsRow>
           );
         })}
-      </ul>
-    </div>
+      </LineItemsTable>
+      {totalLabel ? <LineItemsTotalBar label={totalLabel} amount={formatMoneyDisplay(total, locale)} /> : null}
+    </LineItemsCard>
   );
 }
 
-/** Shared footer bar so materials / labour / section totals line up with price columns. */
+/** Standalone totals bar (section / quote totals outside a table card). */
 export function QuotationDraftPriceTotalBar({
   label,
   amount,
   locale,
   className,
-  showMenuSpacer = true,
 }: {
   label: string;
   amount: number;
   locale: string;
   className?: string;
+  /** @deprecated Ignored. */
   showMenuSpacer?: boolean;
+  /** @deprecated Ignored. */
+  showQtySpacer?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-900",
+        "flex items-center justify-end gap-6 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-950",
         className,
       )}
     >
-      <div className="min-w-0 flex-1 text-right text-sm font-semibold text-slate-900 dark:text-slate-100">
-        {label}
-      </div>
-      <div className={cn(PRICE_COL, "text-base font-semibold text-slate-900 dark:text-slate-50")}>
+      <span className="text-sm text-slate-500 dark:text-slate-400">{label}</span>
+      <span className="min-w-[6rem] text-right text-base font-semibold tabular-nums text-slate-900 dark:text-slate-50">
         {formatMoneyDisplay(amount, locale)}
-      </div>
-      {showMenuSpacer ? <div className={MENU_COL} aria-hidden /> : null}
+      </span>
     </div>
   );
 }

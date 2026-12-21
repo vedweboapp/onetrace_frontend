@@ -10,6 +10,16 @@ export type AppUserRef = {
 
 export type UserBasePayType = "fixed_amount" | "rate_per_hr";
 
+export type UserEmergencyContact = {
+  id?: number;
+  emergency_contact_name: string;
+  emergency_contact_relationship?: string | null;
+  emergency_contact_work_phone?: string | null;
+  emergency_contact_mobile_phone?: string | null;
+  emergency_contact_alt_phone?: string | null;
+  emergency_contact_address?: string | null;
+};
+
 export type UserDetail = {
   /** Present on some API shapes; list endpoints often omit this and only return profile `id`. */
   id?: number;
@@ -24,6 +34,9 @@ export type UserDetail = {
   invitation_sent_at: string | null;
   invitation_expired: boolean;
   date_of_birth?: string | null;
+  bank_account_name?: string | null;
+  bank_sort_code?: string | null;
+  bank_account_number?: string | null;
   addresses?: EntityAddress[] | null;
   base_pay?: string | number | null;
   base_pay_type?: UserBasePayType | string | null;
@@ -70,6 +83,7 @@ export type UserProfile = {
   base_pay?: string | number | null;
   base_pay_type?: UserBasePayType | string | null;
   available_days?: UserAvailabilityPayloadRow[] | null;
+  emergency_contacts?: UserEmergencyContact[] | null;
   attachments?: EntityAttachment[] | null;
 };
 
@@ -101,6 +115,10 @@ export type InviteUserPayload = {
   base_pay?: number | null;
   base_pay_type?: UserBasePayType | null;
   available_days?: UserAvailabilityPayloadRow[];
+  bank_account_name?: string | null;
+  bank_sort_code?: string | null;
+  bank_account_number?: string | null;
+  emergency_contacts?: UserEmergencyContact[];
 };
 
 export type UpdateUserDetailPayload = Partial<{
@@ -110,6 +128,9 @@ export type UpdateUserDetailPayload = Partial<{
   phone_number: string;
   gender: string;
   date_of_birth: string | null;
+  bank_account_name: string | null;
+  bank_sort_code: string | null;
+  bank_account_number: string | null;
   available_days: UserAvailabilityPayloadRow[];
   base_pay: number | null;
   base_pay_type: UserBasePayType | null;
@@ -122,6 +143,7 @@ export type UpdateUserProfilePayload = {
   addresses?: EntityAddressPayload[];
   emails?: UserContactEmail[];
   phones?: UserContactPhone[];
+  emergency_contacts?: UserEmergencyContact[];
   deleted_email_ids?: number[];
   deleted_phone_ids?: number[];
 };

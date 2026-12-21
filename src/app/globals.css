@@ -79,7 +79,7 @@ input[type="number"]::-webkit-outer-spin-button {
   min-width: 0;
   min-height: var(--form-control-height, 2.5rem);
   height: var(--form-control-height, 2.5rem);
-  border-radius: 0.75rem;
+  border-radius: 0.375rem;
   border: 1px solid rgb(226 232 240);
   background: rgb(255 255 255);
   padding: 0 0.625rem;
@@ -488,31 +488,75 @@ html[data-font-size] .text-\[12px\],
 }
 
 /*
- * App modals: label left of control on one row, left-aligned text
- * (override Zoho end-aligned labels — those look “stuck on the right” in narrow dialogs).
+ * App modals follow Appearance → form label placement (html[data-form-label]).
+ * Portaled dialogs sit outside `.dash-appearance-scope`, so use the html attribute.
+ * Left/default: side-by-side with a content-sized label column (no huge gap for “Name”).
+ * Top: stack label above control.
  */
-.app-modal .field-group:not(.detail-field) {
+html:not([data-form-label="top"]):not([data-form-label="right"]) .app-modal .field-group:not(.detail-field),
+html[data-form-label="left"] .app-modal .field-group:not(.detail-field) {
   display: grid !important;
-  grid-template-columns: minmax(6.5rem, 9.5rem) minmax(0, 1fr) !important;
+  grid-template-columns: max-content minmax(0, 1fr) !important;
   align-items: center;
   column-gap: var(--form-label-gap, 0.75rem);
   row-gap: 0.25rem;
-  /* Avoid per-field container stacking that parks labels above and right-aligned. */
   container-type: normal;
 }
 
-.app-modal .field-group:not(.detail-field) > .field-label {
+html:not([data-form-label="top"]):not([data-form-label="right"]) .app-modal .field-group:not(.detail-field) > .field-label,
+html[data-form-label="left"] .app-modal .field-group:not(.detail-field) > .field-label {
   text-align: left !important;
   order: 0 !important;
   grid-column: auto !important;
   margin-bottom: 0;
   padding-top: 0;
-  white-space: normal;
-  overflow-wrap: break-word;
-  hyphens: auto;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  hyphens: none;
   line-height: 1.35;
   align-self: center;
+  justify-self: start;
+}
+
+html[data-form-label="top"] .app-modal .field-group:not(.detail-field) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0.375rem !important;
+  grid-template-columns: none !important;
+  container-type: normal;
+}
+
+html[data-form-label="top"] .app-modal .field-group:not(.detail-field) > .field-label {
+  text-align: left !important;
+  order: 0 !important;
+  margin-bottom: 0;
+  padding-top: 0 !important;
+  white-space: normal;
+  align-self: stretch;
   justify-self: stretch;
+}
+
+html[data-form-label="right"] .app-modal .field-group:not(.detail-field) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) max-content !important;
+  align-items: center;
+  column-gap: var(--form-label-gap, 0.75rem);
+  row-gap: 0.25rem;
+  container-type: normal;
+}
+
+html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .field-label {
+  text-align: left !important;
+  order: 2 !important;
+  margin-bottom: 0;
+  padding-top: 0;
+  white-space: nowrap;
+  align-self: center;
+}
+
+html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .field-control-wrap {
+  order: 1 !important;
 }
 
 /** Keep modal labels vertically centered with single-line controls (errors below). */
@@ -528,7 +572,6 @@ html[data-font-size] .text-\[12px\],
 }
 
 .app-modal .field-group:not(.detail-field) > .field-control-wrap {
-  order: 0 !important;
   grid-column: auto !important;
   min-width: 0;
 }
@@ -546,37 +589,41 @@ html[data-font-size] .text-\[12px\],
 }
 
 @container app-modal (max-width: 32rem) {
-  .field-group:not(.detail-field) {
+  /* Match or beat html[…] .app-modal .field-group specificity so sm/md dialogs stack. */
+  html .app-modal .field-group:not(.detail-field) {
     display: flex !important;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.375rem;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.375rem !important;
     grid-template-columns: none !important;
   }
 
-  .field-group:not(.detail-field) > .field-label {
+  html .app-modal .field-group:not(.detail-field) > .field-label {
     padding-top: 0 !important;
     text-align: left !important;
     order: 0 !important;
+    white-space: normal;
+    align-self: stretch;
   }
 
-  .field-group:not(.detail-field) > .field-control-wrap {
-    order: 0 !important;
+  html .app-modal .field-group:not(.detail-field) > .field-control-wrap {
+    order: 1 !important;
   }
 }
 
 @media (max-width: 639px) {
   .app-modal .field-group:not(.detail-field) {
     display: flex !important;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.375rem;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.375rem !important;
     grid-template-columns: none !important;
   }
 
   .app-modal .field-group:not(.detail-field) > .field-label {
     padding-top: 0 !important;
     text-align: left !important;
+    order: 0 !important;
   }
 }
 
@@ -738,11 +785,16 @@ html[data-font-size] .text-\[12px\],
   order: 1 !important;
 }
 
-/* Flush single-line value text under the label (forms have no inset mismatch).
- * Bordered description textareas keep their own padding via .detail-textarea-box. */
-.dash-appearance-scope[data-form-label="top"] .detail-field .detail-value-surface:not(textarea):not(.detail-textarea-box) {
-  padding-left: 0;
-  padding-right: 0;
+/* Keep a small inset on display values (esp. hover-to-edit) so text is not flush
+ * against the hover/input edge. Inline editors keep their own padding below. */
+.dash-appearance-scope[data-form-label="top"] .detail-field .detail-value-surface:not(textarea):not(.detail-textarea-box):not(.detail-inline-editor) {
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+}
+
+/* Inline edit inputs always keep breathing room inside the border. */
+.dash-appearance-scope .detail-field .detail-inline-editor {
+  padding: 0.5rem 0.75rem !important;
 }
 
 /* Description / notes boxes always keep inner padding (view + edit). */

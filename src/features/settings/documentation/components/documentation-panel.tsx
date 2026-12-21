@@ -170,15 +170,15 @@ const SECTIONS: DocSection[] = [
     dek: "The central hub between office teams and field operatives.",
     blocks: [
       p(
-        "SimHo is a comprehensive construction management platform that enables construction and service companies to manage clients, sites, contacts, quotations, projects, drawings, field operations, and operatives from a single system. It acts as the central hub between office teams and field operatives, streamlining communication, planning, execution, and project delivery."
+        "SimHo is a comprehensive construction management platform that enables construction and service companies to manage customers, sites, contacts, quotations, projects, drawings, field operations, and operatives from a single system. It acts as the central hub between office teams and field operatives, streamlining communication, planning, execution, and project delivery."
       ),
       ul([
-        "Manage clients, sites, and contacts",
+        "Manage customers, sites, and contacts",
         "Plan and deliver projects with floor drawings and location pins",
         "Create service and project jobs, fill forms, and run quality assurance",
         "Prepare quotes, invoices, and purchase orders",
         "Request, dispatch, and return materials",
-        "Track products (items, composite items, groups) and QR codes",
+        "Track products (items, prebuilds, groups) and QR codes",
         "Configure statuses, types, forms, users, and integrations under Settings",
       ]),
     ],
@@ -203,7 +203,7 @@ const SECTIONS: DocSection[] = [
       table(
         ["Area", "What it does"],
         [
-          ["Left sidebar", "Jump between modules — Clients, Projects, Jobs, and so on"],
+          ["Left sidebar", "Jump between modules — Customers, Projects, Jobs, and so on"],
           ["Top bar", "Settings and your profile"],
           ["Main area", "Lists, detail pages, and forms for the module you selected"],
         ]
@@ -214,7 +214,7 @@ const SECTIONS: DocSection[] = [
       ),
       h3("2.3 Sidebar navigation tips"),
       ul([
-        "Quotes, Jobs, and Products open a small hover card on the right — Quotes → Service or Project, Jobs → Service or Project, Products → Items or Composite items.",
+        "Quotes, Jobs, and Products open a small hover card on the right — Quotes → Service or Project, Jobs → Service or Project, Products → Items or Prebuilds.",
         "Choosing Service or Project keeps the correct category when you work in that list.",
         "Use the back arrow on detail pages to return to where you came from — for example, pin detail returns to the project Locations tab when opened from there.",
         "Language and appearance: Settings → Personal Profile.",
@@ -232,10 +232,10 @@ const SECTIONS: DocSection[] = [
       table(
         ["Menu", "Use it for"],
         [
-          ["Clients", "Customer organisations"],
-          ["Vendors", "Suppliers"],
-          ["Contacts", "People linked to clients or vendors"],
-          ["Sites", "Physical locations under a client"],
+          ["Customers", "Customer organisations"],
+          ["Suppliers", "Suppliers"],
+          ["Contacts", "People linked to customers or suppliers"],
+          ["Sites", "Physical locations under a customer"],
         ]
       ),
       h3("Commercial"),
@@ -243,9 +243,9 @@ const SECTIONS: DocSection[] = [
         ["Menu", "Use it for"],
         [
           ["Quotes → Service Quote", "Lighter service proposals"],
-          ["Quotes → Project Quote", "Project-scoped proposals — levels, pins, composites"],
-          ["Invoices", "Client billing"],
-          ["Purchase orders", "Buying from vendors"],
+          ["Quotes → Project Quote", "Project-scoped proposals — levels, pins, prebuilds"],
+          ["Invoices", "Customer billing"],
+          ["Purchase orders", "Buying from suppliers"],
         ]
       ),
       h3("Delivery & field"),
@@ -262,9 +262,9 @@ const SECTIONS: DocSection[] = [
       table(
         ["Menu", "Use it for"],
         [
-          ["Groups", "Catalog grouping"],
+          ["Catalogue", "Catalogue grouping"],
           ["Products → Items", "Stock / SKU-style products"],
-          ["Products → Composite items", "Grouped catalogue lines used on drawings, quotes, and POs"],
+          ["Products → Prebuilds", "Grouped catalogue lines used on drawings, quotes, and POs"],
           ["Material Requests", "Request materials for jobs"],
           ["Dispatches", "Fulfil material requests"],
           ["Returns", "Return unused stock to inventory"],
@@ -293,7 +293,7 @@ const SECTIONS: DocSection[] = [
         ["Tool", "Typical use"],
         [
           ["Search", "Find by name, code, or ID"],
-          ["Filters", "Status, client, worker, active/inactive, and more"],
+          ["Filters", "Status, customer, worker, active/inactive, and more"],
           ["Card / Table", "Switch layout"],
           ["Create", "Open the create form"],
           ["Row actions", "Edit, delete, activate/deactivate, update status"],
@@ -313,11 +313,11 @@ const SECTIONS: DocSection[] = [
       ul([
         "Project — Overview, Forms, Drawings, Jobs, Locations, Quotes, Job Sheets, Docs, Approvals",
         "Job — Overview, Materials, Dispatch, Returns",
-        "Client — Overview, Contacts, Sites",
+        "Customer — Overview, Contacts, Sites",
         "Material request — Overview, Dispatch, Timeline",
       ]),
       h3("4.4 Quick create from related screens"),
-      p("While filling a form — for example creating a project — you can often create a related record (client, site, contact) and return to the original form with the new value selected."),
+      p("While filling a form — for example creating a project — you can often create a related record (customer, site, contact) and return to the original form with the new value selected."),
     ],
   },
   {
@@ -327,7 +327,7 @@ const SECTIONS: DocSection[] = [
     icon: BookOpen,
     dek: "Every module, what it's for, and how it's typically used.",
     blocks: [
-      h3("5.1 Clients"),
+      h3("5.1 Customers"),
       p("Purpose — master record for each customer organisation. Almost every commercial and project flow starts here."),
       label("List page"),
       ul([
@@ -340,7 +340,7 @@ const SECTIONS: DocSection[] = [
       table(
         ["Field", "Why it matters"],
         [
-          ["Client name", "Required identity of the customer"],
+          ["Customer name", "Required identity of the customer"],
           ["Email / Phone", "Primary communication"],
           ["Addresses", "Billing, Shipping, Other — line 1/2, country, state, city, postal"],
           ["Primary address", "Marks the main address used by default"],
@@ -350,22 +350,22 @@ const SECTIONS: DocSection[] = [
       table(
         ["Tab", "What you do"],
         [
-          ["Overview", "Core client info and addresses"],
-          ["Contacts", "People for this client (+ Add contact)"],
-          ["Sites", "Locations for this client (+ Add site)"],
+          ["Overview", "Core customer info and addresses"],
+          ["Contacts", "People for this customer (+ Add contact)"],
+          ["Sites", "Locations for this customer (+ Add site)"],
         ]
       ),
       label("Connected to"),
       p("Contacts, Sites, Projects, Quotes, Invoices, Jobs."),
       label("Tips"),
       ul([
-        "Create the client before contacts, sites, projects, or quotes.",
-        "Prefer deactivate over delete when the client has history.",
+        "Create the customer before contacts, sites, projects, or quotes.",
+        "Prefer deactivate over delete when the customer has history.",
         "Add at least one usable address.",
       ]),
 
-      h3("5.2 Vendors"),
-      p("Purpose — suppliers you buy from. Required for purchase orders and vendor contacts."),
+      h3("5.2 Suppliers"),
+      p("Purpose — suppliers you buy from. Required for purchase orders and supplier contacts."),
       label("List page"),
       ul([
         "Search, Card / Table, Add",
@@ -376,10 +376,10 @@ const SECTIONS: DocSection[] = [
       table(
         ["Field", "Why it matters"],
         [
-          ["Vendor name", "Required"],
+          ["Supplier name", "Required"],
           ["Email / Phone", "Communication"],
-          ["Vendor type", "Classification from Settings → Customization"],
-          ["Addresses", "Same pattern as clients"],
+          ["Supplier type", "Classification from Settings → Customization"],
+          ["Addresses", "Same pattern as customers"],
         ]
       ),
       label("Detail tabs"),
@@ -387,23 +387,23 @@ const SECTIONS: DocSection[] = [
         ["Tab", "What you do"],
         [
           ["Details", "Overview and locations"],
-          ["Contacts", "Vendor contacts"],
+          ["Contacts", "Supplier contacts"],
         ]
       ),
       label("Connected to"),
-      p("Vendor Contacts → Purchase Orders → Items / Groups. Vendor types come from Settings."),
+      p("Supplier Contacts → Purchase Orders → Items / Catalogue. Supplier types come from Settings."),
       label("Tips"),
       ul([
-        "Configure vendor types in Settings first.",
-        "Create the vendor before vendor contacts or POs.",
+        "Configure supplier types in Settings first.",
+        "Create the supplier before supplier contacts or POs.",
       ]),
 
       h3("5.3 Contacts"),
-      p("Purpose — people linked to a client or a vendor."),
+      p("Purpose — people linked to a customer or a supplier."),
       label("List page"),
       ul([
-        "Tabs: Client / Vendor",
-        "Search, Active filter, Client or Vendor filter, Card / Table",
+        "Tabs: Customer / Supplier",
+        "Search, Active filter, Customer or Supplier filter, Card / Table",
         "Add, mass update / delete / export",
       ]),
       label("Create / Edit — important fields"),
@@ -411,8 +411,8 @@ const SECTIONS: DocSection[] = [
         ["Field", "Why it matters"],
         [
           ["Name", "Required"],
-          ["Contact type", "Client contact or Vendor contact"],
-          ["Client or Vendor", "Parent organisation (required)"],
+          ["Contact type", "Customer contact or Supplier contact"],
+          ["Customer or Supplier", "Parent organisation (required)"],
           ["Email / Phone", "Contact details"],
           ["Address", "Optional location for the person"],
         ]
@@ -423,15 +423,15 @@ const SECTIONS: DocSection[] = [
       p("Quotes (primary / additional / site contact), Invoices, Purchase orders, Site contact persons."),
       label("Tips"),
       ul([
-        "Need at least one client (or vendor) before creating a contact.",
-        "Prefer creating contacts from the parent Client or Vendor detail page so the link stays correct.",
+        "Need at least one customer (or supplier) before creating a contact.",
+        "Prefer creating contacts from the parent Customer or Supplier detail page so the link stays correct.",
       ]),
 
       h3("5.4 Sites"),
-      p("Purpose — physical locations belonging to a client, with address and map. Used by projects, quotes, and jobs."),
+      p("Purpose — physical locations belonging to a customer, with address and map. Used by projects, quotes, and jobs."),
       label("List page"),
       ul([
-        "Search, Active filter, Client filter, Card / Table",
+        "Search, Active filter, Customer filter, Card / Table",
         "Add, mass update / delete / export",
       ]),
       label("Create / Edit — important fields"),
@@ -439,7 +439,7 @@ const SECTIONS: DocSection[] = [
         ["Field", "Why it matters"],
         [
           ["Site name", "Required label for the location"],
-          ["Client", "Owner of the site"],
+          ["Customer", "Owner of the site"],
           ["Address + map", "Search / pin on map; stores lat / lng"],
           ["What3words", "Optional precise location helper"],
           ["Contact persons", "Titles such as Site contact, Finance, Emergency + linked contact"],
@@ -448,10 +448,10 @@ const SECTIONS: DocSection[] = [
       label("Detail page"),
       p("Overview with address, map, and record info."),
       label("Connected to"),
-      p("Projects, Quotes, Jobs. Always belongs to a Client. Create the client first, then the site(s)."),
+      p("Projects, Quotes, Jobs. Always belongs to a Customer. Create the customer first, then the site(s)."),
       label("Tips"),
       ul([
-        "Create the client first.",
+        "Create the customer first.",
         "Use the map pin (click or drag) so coordinates are correct.",
         "Do not duplicate the same title + contact pair on one site.",
       ]),
@@ -462,7 +462,7 @@ const SECTIONS: DocSection[] = [
       ul([
         "Search, Active filter, Card / Table, Add",
         "Mass update / delete / export",
-        "Mass-update examples: name, client, project type, description, start/end, active",
+        "Mass-update examples: name, customer, project type, description, start/end, active",
       ]),
       label("Detail header actions"),
       ul([
@@ -480,11 +480,11 @@ const SECTIONS: DocSection[] = [
         ["Field", "Required", "Description"],
         [
           ["Project Name", "Required", "The name of the project"],
-          ["Client", "Required", "The customer this project belongs to"],
+          ["Customer", "Required", "The customer this project belongs to"],
           ["Project Type", "Required", "Determines which forms are available for this project"],
           ["Status", "Required", "The project's current status"],
           ["Forms", "Conditional", "Selectable based on the chosen project type"],
-          ["Site(s)", "Required", "Filtered to the sites belonging to the selected client"],
+          ["Site(s)", "Required", "Filtered to the sites belonging to the selected customer"],
           ["Manager", "Optional", "Assign a project manager if you choose to"],
           ["Description", "Required", "Free text describing the project"],
           ["Start Date", "Required", "Date picker"],
@@ -495,7 +495,7 @@ const SECTIONS: DocSection[] = [
       table(
         ["Tab", "What you do"],
         [
-          ["Overview", "Core project info — name, start/end date, client, and other basics"],
+          ["Overview", "Core project info — name, start/end date, customer, and other basics"],
           ["Forms", "Shows the form(s) selected on creation; use Assign Form for more, tied to the project type"],
           ["Drawings", "Upload floor plans / blueprints and open the drawing editor"],
           ["Jobs", "View and manage jobs created for this project — mass actions available"],
@@ -514,23 +514,23 @@ const SECTIONS: DocSection[] = [
         "After uploading, the drawing opens in the Drawing Editor — the graphical editor used to add plots and pins on top of the drawing.",
       ]),
       label("Drawing editor"),
-      p("A layer-based workspace built on PDF drawings and supported file formats. Teams create virtual work areas (plots) using tools such as the Box Tool and Pen Tool. Pins are then placed within these plots to represent work locations. Each pin can contain a composite item / product, quantity, level or plot information, forms for operatives, attachments, and product guidance documents. The editor supports zoom controls, keyboard shortcuts, and tool shortcuts shown on hover."),
+      p("A layer-based workspace built on PDF drawings and supported file formats. Teams create virtual work areas (plots) using tools such as the Box Tool and Pen Tool. Pins are then placed within these plots to represent work locations. Each pin can contain a prebuild / product, quantity, level or plot information, forms for operatives, attachments, and product guidance documents. The editor supports zoom controls, keyboard shortcuts, and tool shortcuts shown on hover."),
       label("Toolbar (bottom of the editor)"),
       ul([
         "Zoom In / Zoom Out — zoom controls for the drawing view",
-        "Group — select a composite group, then pick a composite item from within it",
-        "Select composite item — pick a single item directly from the full catalog",
-        "Variation toggle — mark or select a variation for the chosen composite item",
+        "Group — select a composite group, then pick a prebuild from within it",
+        "Select prebuild — pick a single item directly from the full catalog",
+        "Variation toggle — mark or select a variation for the chosen prebuild",
         "Pen tool — draw a freeform plot (work area) on the drawing",
         "Box tool — draw a rectangular plot (work area) on the drawing",
-        "Pin tool — place a pin inside a plot, after a composite item has been selected",
+        "Pin tool — place a pin inside a plot, after a prebuild has been selected",
         "Hand tool — click and drag to pan / move around the drawing",
         "Select tool — click plots or pins to select them, or drag to reposition an existing pin",
       ]),
       ol([
         "Open a drawing from the Drawings tab.",
         "Use the Pen or Box tool to draw a plot (work area) on the drawing.",
-        "Select a composite item (by group or from the full catalog), then use the Pin tool to place pins within the plot.",
+        "Select a prebuild (by group or from the full catalog), then use the Pin tool to place pins within the plot.",
         "Use the Hand tool to pan around the drawing, and the Select tool to click, select, or reposition existing pins.",
         "Save pin changes.",
       ]),
@@ -584,20 +584,20 @@ const SECTIONS: DocSection[] = [
         "Job Sheets, Docs, Approvals — currently a work in progress.",
       ]),
       label("Connected to"),
-      p("Client, Sites, Project types/statuses, Forms, Drawings/Pins, Jobs, Quotes, Composites."),
+      p("Customer, Sites, Project types/statuses, Forms, Drawings/Pins, Jobs, Quotes, Prebuilds."),
       label("Tips"),
       ul([
-        "Need client + at least one project type before creating a project.",
+        "Need customer + at least one project type before creating a project.",
         "Place plots before pins.",
         "Complete enough pins before creating an accurate project quote.",
         "Job Sheets / Docs / Approvals tabs are not ready yet.",
       ]),
 
       h3("5.6 Quotes"),
-      p("Purpose — commercial proposals. Use the sidebar hover card: Service (lighter client/site focused quote) or Project (scoped from project drawings / pins / composites)."),
+      p("Purpose — commercial proposals. Use the sidebar hover card: Service (lighter customer/site focused quote) or Project (scoped from project drawings / pins / prebuilds)."),
       label("List page"),
       ul([
-        "Search; filters for client, site, project (project quotes), quote status, category",
+        "Search; filters for customer, site, project (project quotes), quote status, category",
         "Card / Table, Add",
         "Mass update / delete / export",
         "Row action: Update status",
@@ -608,7 +608,7 @@ const SECTIONS: DocSection[] = [
         ["Field", "Why it matters"],
         [
           ["Quote name", "Label for the proposal"],
-          ["Client", "Who the quote is for"],
+          ["Customer", "Who the quote is for"],
           ["Site(s)", "Where work applies"],
           ["Project", "Required for project quotes"],
           ["Contacts", "Primary / additional / site contacts"],
@@ -620,25 +620,25 @@ const SECTIONS: DocSection[] = [
       label("Form structure"),
       ul([
         "Project & details (or Details for service)",
-        "Scope & pricing — Service: build sections / plots / composites more freely; Project: include project levels/plots/pins, pricing from composites on pins",
+        "Scope & pricing — Service: build sections / plots / prebuilds more freely; Project: include project levels/plots/pins, pricing from prebuilds on pins",
       ]),
       table(
         ["Type", "Best for"],
         [
-          ["Service Quote", "Service-oriented work — client / site focused"],
-          ["Project Quote", "Project scope with levels, pins, and composite items"],
+          ["Service Quote", "Service-oriented work — customer / site focused"],
+          ["Project Quote", "Project scope with levels, pins, and prebuilds"],
         ]
       ),
       label("Typical flow"),
       ol([
         "Create a quote from Quotes, or from a project (Quote project).",
-        "Select client, site, project (as needed), line items / composites, and assignees.",
+        "Select customer, site, project (as needed), line items / prebuilds, and assignees.",
         "Update status, export (PDF / Excel / CSV), or send as your process requires.",
         "Review the public pin preview when sharing scoped pin content.",
       ]),
-      p("Quotes can be created from the Quotes module or directly from a Project using the Quote action. Status updates and PDF / Excel / CSV export remain available. Project Quote PDFs can include drawing snapshots and hyperlinks that let clients open a public view of scoped pins."),
+      p("Quotes can be created from the Quotes module or directly from a Project using the Quote action. Status updates and PDF / Excel / CSV export remain available. Project Quote PDFs can include drawing snapshots and hyperlinks that let customers open a public view of scoped pins."),
       label("Connected to"),
-      p("Client, Site, Project, Contacts, Tags, Composites, Users. Also created from project header Quote. Shown on project Quotes tab."),
+      p("Customer, Site, Project, Contacts, Tags, Prebuilds, Users. Also created from project header Quote. Shown on project Quotes tab."),
       label("Tips"),
       ul([
         "Project quotes need a project with pins already placed for accurate scope.",
@@ -647,10 +647,10 @@ const SECTIONS: DocSection[] = [
       ]),
 
       h3("5.7 Invoices"),
-      p("Purpose — bill clients for completed or agreed work."),
+      p("Purpose — bill customers for completed or agreed work."),
       label("List page"),
       ul([
-        "Search; Status; Client; Card / Table",
+        "Search; Status; Customer; Card / Table",
         "Create Invoice",
         "Mass update / delete / export",
         "Statuses: Draft · Sent · Paid · Pending · Overdue",
@@ -659,14 +659,14 @@ const SECTIONS: DocSection[] = [
       table(
         ["Field", "Why it matters"],
         [
-          ["Client", "Who is billed"],
+          ["Customer", "Who is billed"],
           ["Contact", "Invoice recipient"],
           ["Invoice number", "Document identity"],
           ["Project", "Optional project link"],
           ["Issue / Due dates", "Billing schedule"],
           ["Payment terms", "Net 7/15/30/45 or Due on receipt"],
           ["Bill to / Ship to", "Addresses"],
-          ["Notes", "Client-facing and internal"],
+          ["Notes", "Customer-facing and internal"],
           ["Line items", "Group → product, qty, rate, discount, tax"],
         ]
       ),
@@ -680,7 +680,7 @@ const SECTIONS: DocSection[] = [
       ),
       p("Actions: Preview, Download PDF, Send, Export."),
       label("Connected to"),
-      p("Client, Contact, Project, Groups/Items. Can sync via Zoho (invoices resource)."),
+      p("Customer, Contact, Project, Catalogue/Items. Can sync via Zoho (invoices resource)."),
       label("Tips"),
       ul([
         "Add clear line items with quantities and rates.",
@@ -688,10 +688,10 @@ const SECTIONS: DocSection[] = [
       ]),
 
       h3("5.8 Purchase orders"),
-      p("Purpose — order goods from vendors for projects or catalog items."),
+      p("Purpose — order goods from suppliers for projects or catalog items."),
       label("List page"),
       ul([
-        "Search; Status; Vendor; Card / Table",
+        "Search; Status; Supplier; Card / Table",
         "Create purchase order",
         "Statuses: Draft · Sent · Approved · Received · Cancelled",
         "No shared mass-action bar",
@@ -700,14 +700,14 @@ const SECTIONS: DocSection[] = [
       table(
         ["Field", "Why it matters"],
         [
-          ["Vendor", "Who you buy from"],
-          ["Contact", "Vendor contact"],
+          ["Supplier", "Who you buy from"],
+          ["Contact", "Supplier contact"],
           ["PO number", "Document identity"],
           ["Project", "Optional link"],
           ["Issue / Due dates", "Schedule"],
           ["Payment terms", "Commercial terms"],
           ["Addresses", "Billing / shipping / other"],
-          ["Notes", "Vendor and internal notes"],
+          ["Notes", "Supplier and internal notes"],
           ["Line items", "Group → product, quantity, unit price (amount = unit price × qty)"],
         ]
       ),
@@ -720,10 +720,10 @@ const SECTIONS: DocSection[] = [
         ]
       ),
       label("Connected to"),
-      p("Vendor → Contacts → PO → Items / Groups / Projects. Zoho can sync purchase orders."),
+      p("Supplier → Contacts → PO → Items / Catalogue / Projects. Zoho can sync purchase orders."),
       label("Tips"),
       ul([
-        "Vendor and at least one address are required.",
+        "Supplier and at least one address are required.",
         "Each line needs a product.",
       ]),
 
@@ -734,19 +734,19 @@ const SECTIONS: DocSection[] = [
         "Search; Job status; Assigned worker; Category; Active",
         "Card / Table, Add",
         "Mass update / delete / export",
-        "Mass-update fields include title, description, client, project, site, job status, start date (Form is not available in job mass update)",
+        "Mass-update fields include title, description, customer, project, site, job status, start date (Form is not available in job mass update)",
       ]),
       label("Create / Edit — important fields"),
       table(
         ["Field", "Why it matters"],
         [
           ["Title / Description", "What the job is"],
-          ["Client / Project / Site", "Context"],
+          ["Customer / Project / Site", "Context"],
           ["Assigned worker", "Who does the work"],
           ["Start / End", "Schedule"],
           ["Job status", "Workflow state"],
           ["Forms / Checklists", "Field capture requirements"],
-          ["Work scope (project jobs)", "Levels / plots / composites / pins"],
+          ["Work scope (project jobs)", "Levels / plots / prebuilds / pins"],
         ]
       ),
       label("Create jobs"),
@@ -758,7 +758,7 @@ const SECTIONS: DocSection[] = [
       table(
         ["Area", "What you do"],
         [
-          ["Overview", "Status, workers, dates, related client / site / project"],
+          ["Overview", "Status, workers, dates, related customer / site / project"],
           ["Forms / checklists", "Fill assigned forms"],
           ["Drawings & pins", "Open pin detail under the job when pins are linked"],
           ["Materials / Dispatch / Returns", "Request and track materials for this job"],
@@ -766,14 +766,14 @@ const SECTIONS: DocSection[] = [
           ["QR codes", "Assign or view codes linked to the job"],
         ]
       ),
-      note("You can mass-update fields such as title, description, client, project, site, status, and start date. The form field is not part of job mass update — assign and complete forms on the job or pin instead.", "Mass update on jobs"),
+      note("You can mass-update fields such as title, description, customer, project, site, status, and start date. The form field is not part of job mass update — assign and complete forms on the job or pin instead.", "Mass update on jobs"),
       label("Service vs. Project jobs"),
-      p("Jobs are the operational tasks assigned to field operatives to deliver services for clients. SimHo provides two job types:"),
+      p("Jobs are the operational tasks assigned to field operatives to deliver services for customers. SimHo provides two job types:"),
       ul([
         "Service Jobs — manually created jobs that are independent of project pins. Typically used for surveys, inspections, or other standalone field activities.",
         "Project Jobs — jobs created from a Project by selecting one or more pins across one or multiple drawings. A collection of selected pins becomes a single job, assigned to an operative.",
       ]),
-      p("On the Job Detail page, operatives can view every pin included in the job together with a preview of its location on the project drawing. Each pin displays the assigned product or composite item, required quantity, forms to complete, and any product guidance or attachment documents needed to perform the work."),
+      p("On the Job Detail page, operatives can view every pin included in the job together with a preview of its location on the project drawing. Each pin displays the assigned product or prebuild, required quantity, forms to complete, and any product guidance or attachment documents needed to perform the work."),
       label("Project workflow"),
       ol([
         "Complete the work for each assigned pin.",
@@ -782,7 +782,7 @@ const SECTIONS: DocSection[] = [
         "The completed job is then available for review and approval by the administrator or managing director, as part of the quality and completion process.",
       ]),
       label("Connected to"),
-      p("Client, Project, Site, Forms, Checklists, QR, Composites, Material Requests, Dispatches, Returns, Pin detail."),
+      p("Customer, Project, Site, Forms, Checklists, QR, Prebuilds, Material Requests, Dispatches, Returns, Pin detail."),
       label("Tips"),
       ul([
         "Use the correct Service / Project flyout category.",
@@ -817,39 +817,39 @@ const SECTIONS: DocSection[] = [
         "Generate in batches sized for your field process.",
       ]),
 
-      h3("5.11 Groups, Items, Composite items"),
+      h3("5.11 Catalogue, Items, Prebuilds"),
       p("Purpose — the product catalog used across drawings, quotes, POs, and material flows."),
       table(
         ["Module", "Role"],
         [
-          ["Groups", "Named buckets for organising composites"],
+          ["Catalogue", "Named buckets for organising prebuilds"],
           ["Items", "Individual products / SKUs, with unit types"],
-          ["Composite items", "Bundled catalogue lines placed on drawings and quotes"],
+          ["Prebuilds", "Bundled catalogue lines placed on drawings and quotes"],
         ]
       ),
-      label("Groups"),
+      label("Catalogue"),
       ul([
-        "List page — search, Card / Table, Add group, mass update / delete / export.",
-        "Create / Edit fields — Group name (bucket label), Composite rows (linked composites + abbreviation).",
-        "Detail page — overview and linked composites (qty / cost / sell where shown).",
-        "Connected to — Composite items; used in the drawing editor and quoting.",
-        "Tips — create groups before composites; abbreviations matter on drawings.",
+        "List page — search, Card / Table, Add catalogue, mass update / delete / export.",
+        "Create / Edit fields — Catalogue name (bucket label), Prebuild rows (linked prebuilds + abbreviation).",
+        "Detail page — overview and linked prebuilds (qty / cost / sell where shown).",
+        "Connected to — Prebuilds; used in the drawing editor and quoting.",
+        "Tips — create catalogue entries before prebuilds; abbreviations matter on drawings.",
       ]),
       label("Items"),
       ul([
-        "List page — search, Card / Table, Add, mass update / delete / export; row action Make composite (use carefully).",
+        "List page — search, Card / Table, Add, mass update / delete / export; row action Make Prebuild (use carefully).",
         "Create / Edit fields — Name / SKU (identity), Quantity / Unit (stock measure, unit types from Settings), Cost / Sell (commercial values), Dimensions / Weight (logistics), Attachments (specs / images).",
-        "Connected to — Composite components; Invoice / PO / Material lines; Zoho items sync.",
+        "Connected to — Prebuild components; Invoice / PO / Material lines; Zoho items sync.",
         "Tips — keep SKUs unique and clean; use unit types from Settings for consistency.",
       ]),
-      label("Composite items"),
+      label("Prebuilds"),
       ul([
-        "List page — search, Group filter, Card / Table, Add, mass update / delete / export (including move to group).",
-        "Create / Edit fields — Name / SKU (identity), Group (required catalog bucket), Installation type (drives which forms appear for pins), Unit / Qty (measure), Cost / Sell / Installation cost (pricing, fixed or rate × hours), Components (item + quantity rows), Attachments (guidance documents shown on pins/jobs).",
-        "Connected to — Pins, Quotes, Jobs, Groups, POs. Installation type must align with project forms.",
-        "Tips — create the group first; if the drawing editor says no form matches the installation type, fix Settings / Project forms / Installation type mapping.",
+        "List page — search, Catalogue filter, Card / Table, Add, mass update / delete / export (including move to catalogue).",
+        "Create / Edit fields — Name / SKU (identity), Catalogue (required catalogue bucket), Installation type (drives which forms appear for pins), Unit / Qty (measure), Cost / Sell / Installation cost (pricing, fixed or rate × hours), Components (item + quantity rows), Attachments (guidance documents shown on pins/jobs).",
+        "Connected to — Pins, Quotes, Jobs, Catalogue, POs. Installation type must align with project forms.",
+        "Tips — create the catalogue entry first; if the drawing editor says no form matches the installation type, fix Settings / Project forms / Installation type mapping.",
       ]),
-      p("Keep catalog data clean before placing pins or building quotes — pin product names and quote lines come from here."),
+      p("Keep catalogue data clean before placing pins or building quotes — pin product names and quote lines come from here."),
 
       h3("5.12 Material Requests → Dispatches → Returns"),
       p("Purpose — move materials from warehouse to field and back."),
@@ -894,12 +894,12 @@ const SECTIONS: DocSection[] = [
     icon: Workflow,
     dek: "Six real sequences, start to finish.",
     blocks: [
-      h3("Workflow A — New client project to field completion"),
+      h3("Workflow A — New customer project to field completion"),
       ol([
         "Settings — confirm project types, pin statuses, job statuses, checklist types, and forms exist.",
-        "Clients — create client → add contacts → add sites.",
-        "Projects — create project linked to client and site(s).",
-        "Catalog — ensure items / composite items / groups are ready.",
+        "Customers — create customer → add contacts → add sites.",
+        "Projects — create project linked to customer and site(s).",
+        "Catalog — ensure items / prebuilds / groups are ready.",
         "Drawings — upload drawings; place pins (product, qty, status, form).",
         "Locations — review pins; open pin details to verify forms / images.",
         "Jobs — create project jobs from locations; assign technicians and dates.",
@@ -910,23 +910,23 @@ const SECTIONS: DocSection[] = [
       ]),
       h3("Workflow B — Quote a project"),
       ol([
-        "Complete enough project scope (drawings / pins / composites) for accurate pricing.",
+        "Complete enough project scope (drawings / pins / prebuilds) for accurate pricing.",
         "From the project, start a Project Quote — or create one under Quotes → Project Quote.",
-        "Select client, site, project, and scoped lines.",
+        "Select customer, site, project, and scoped lines.",
         "Export / send; track status on the Quotes list and project Quotes tab.",
       ]),
       h3("Workflow C — Service work without a full project build"),
       ol([
-        "Create Client and Site.",
+        "Create Customer and Site.",
         "Create a Service Quote if commercial approval is needed.",
         "Create a Service Job.",
         "Assign workers, fill forms, update status, optionally use materials and QR codes.",
       ]),
-      h3("Workflow D — Buy materials from a vendor"),
+      h3("Workflow D — Buy materials from a supplier"),
       ol([
-        "Create Vendor (+ vendor type) and contacts.",
-        "Ensure Items / Groups exist.",
-        "Create a Purchase Order with vendor, project (optional), and line items.",
+        "Create Supplier (+ supplier type) and contacts.",
+        "Ensure Items / Catalogue exist.",
+        "Create a Purchase Order with supplier, project (optional), and line items.",
         "Track fulfilment outside or alongside material request / dispatch processes, as your team defines.",
       ]),
       h3("Workflow E — Materials in / out"),
@@ -986,7 +986,7 @@ const SECTIONS: DocSection[] = [
         [
           ["Project Types", "Project classification; linked to forms / checklists"],
           ["Installation Types", "Installation classification"],
-          ["Vendor Types", "Vendor classification"],
+          ["Supplier Types", "Supplier classification"],
           ["Unit Types", "Units for catalog items"],
           ["Checklist Types", "Checklists used on jobs"],
           ["Project / Pin / Job / Material Statuses", "Workflow labels and colours"],
@@ -1007,9 +1007,9 @@ const SECTIONS: DocSection[] = [
       p("Connect your Zoho Inventory account with SimHo to automatically bring your business records into SimHo."),
       label("What can sync from Zoho Inventory"),
       ul([
-        "Items and composite items",
+        "Items and prebuilds",
         "Customers and contacts",
-        "Vendors and contacts",
+        "Suppliers and contacts",
         "Purchase orders",
         "Invoices",
       ]),
@@ -1018,7 +1018,7 @@ const SECTIONS: DocSection[] = [
         "Go to Settings → Integrations → Zoho Inventory → click Connect.",
         "Sign in to your Zoho account and allow SimHo to access your Zoho Inventory data.",
         "After connecting, open the Configuration tab.",
-        "Select a module, such as Items, Customers, or Vendors, and map the Zoho fields to the corresponding SimHo fields — for example, Zoho Item Name → SimHo Item Name.",
+        "Select a module, such as Items, Customers, or Suppliers, and map the Zoho fields to the corresponding SimHo fields — for example, Zoho Item Name → SimHo Item Name.",
         "Click Save Mapping. You must save the required field mappings before records from that module can be synced.",
         "Click Pull Historical Data for the respective module to import your existing Zoho Inventory records into SimHo.",
         "The Webhooks tab provides details to set up a webhook in your Zoho Inventory platform, so new or updated records in Zoho Inventory are automatically synced with SimHo.",
@@ -1032,14 +1032,14 @@ const SECTIONS: DocSection[] = [
     icon: ListChecks,
     dek: "The checklist for onboarding a brand-new workspace.",
     blocks: [
-      p("Use this checklist when onboarding a client team:"),
+      p("Use this checklist when onboarding a customer team:"),
       ol([
         "Company settings and users / roles",
         "Customization — types, statuses, tags, titles, unit types, checklist types",
         "Forms and project-form assignments",
-        "Catalog — groups → items → composite items",
-        "Clients → contacts → sites",
-        "Vendors → vendor contacts (if purchasing)",
+        "Catalog — groups → items → prebuilds",
+        "Customers → contacts → sites",
+        "Suppliers → supplier contacts (if purchasing)",
         "First project → drawings → pins",
         "Quote / job processes",
         "Material request → dispatch → return (if warehouse is in scope)",
@@ -1058,11 +1058,11 @@ const SECTIONS: DocSection[] = [
       table(
         ["Role focus", "Typical modules"],
         [
-          ["Sales / account", "Clients, Contacts, Sites, Quotes, Invoices"],
+          ["Sales / account", "Customers, Contacts, Sites, Quotes, Invoices"],
           ["Project manager", "Projects, Drawings, Locations, Jobs, Quotes, QA"],
           ["Technician / field", "Jobs, Forms, Pin detail, Materials on job, QR"],
           ["Warehouse", "Items, Material Requests, Dispatches, Returns, POs"],
-          ["Purchasing", "Vendors, Purchase orders, Items / Groups"],
+          ["Purchasing", "Suppliers, Purchase orders, Items / Catalogue"],
           ["Admin", "Settings, Users, Customization, Forms, Integrations"],
         ]
       ),
@@ -1099,12 +1099,12 @@ const SECTIONS: DocSection[] = [
     num: "13",
     title: "Support & handover notes",
     icon: LifeBuoy,
-    dek: "Handing this guide to a client team.",
+    dek: "Handing this guide to a customer team.",
     blocks: [
-      p("When handing this guide to a client team:"),
+      p("When handing this guide to a customer team:"),
       ol([
         "Walk through Workflow A once with sample data.",
-        "Confirm Settings values match the client's real statuses and types.",
+        "Confirm Settings values match the customer's real statuses and types.",
         "Train field users on Jobs, Forms, and Pin detail.",
         "Train warehouse users on Material Requests → Dispatches → Returns.",
         "Train admins on Customization, Users, and Integrations.",
@@ -1283,7 +1283,7 @@ function Block({ block, id, highlightQuery }: { block: Block; id?: string; highl
 
 function ConnectionDiagram() {
   const branches = [
-    { root: "Clients", feeds: ["Contacts", "Sites", "Quotes / Invoices"] },
+    { root: "Customers", feeds: ["Contacts", "Sites", "Quotes / Invoices"] },
     { root: "Projects", feeds: ["Drawings", "Locations", "Jobs", "Quotes", "Forms"] },
     { root: "Pins", feeds: ["Pin forms / QA", "Job forms / QA"] },
     { root: "Materials", feeds: ["Dispatch", "Returns", "QR codes"] },
@@ -1291,7 +1291,7 @@ function ConnectionDiagram() {
   return (
     <div className="space-y-8">
       <p className="leading-7 text-slate-600 dark:text-slate-300">
-        The core delivery chain, root to leaf. Each node feeds the ones beneath it — Clients
+        The core delivery chain, root to leaf. Each node feeds the ones beneath it — Customers
         anchor Projects, Projects surface Pins, and Pins drive Materials and QR tracking.
       </p>
       <div className="rounded-xl border border-slate-200 bg-[linear-gradient(rgba(148,163,184,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.08)_1px,transparent_1px)] bg-[length:20px_20px] p-6 dark:border-slate-800 dark:bg-slate-950/60 sm:p-8">
@@ -1321,16 +1321,16 @@ function ConnectionDiagram() {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
           <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider" style={{ color: ACCENT_COLOR }}>
-            Vendor side
+            Supplier side
           </p>
-          <Chain nodes={["Vendors", "Contacts", "Purchase Orders", "Items / Groups / Projects"]} />
+          <Chain nodes={["Suppliers", "Contacts", "Purchase Orders", "Items / Catalogue / Projects"]} />
         </div>
         <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
           <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider" style={{ color: ACCENT_COLOR }}>
             Catalog feeds
           </p>
           <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
-            Groups / Items / Composites feed Pins, Quotes, POs, and Materials.
+            Catalogue / Items / Prebuilds feed Pins, Quotes, POs, and Materials.
           </p>
         </div>
       </div>
@@ -1550,7 +1550,7 @@ export default function SimHoDocs() {
               <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-wider" style={{ color: ACCENT_COLOR }}>
-                    Client teams · PMs · Field coordinators · Sales · Warehouse · Admins
+                    Customer teams · PMs · Field coordinators · Sales · Warehouse · Admins
                   </p>
                   <h1 className="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
                     SimHo User Guide
@@ -1586,7 +1586,7 @@ export default function SimHoDocs() {
                 <div className="space-y-3">
                   <Chain
                     nodes={[
-                      "Client",
+                      "Customer",
                       "Sites / Contacts",
                       "Project",
                       "Drawings",
@@ -1596,8 +1596,8 @@ export default function SimHoDocs() {
                       "Quotes / Invoices",
                     ]}
                   />
-                  <Chain nodes={["Vendor", "Contacts", "Purchase Orders", "Items / Groups"]} />
-                  <Chain nodes={["Items / Composites", "Material Requests", "Dispatches", "Returns"]} />
+                  <Chain nodes={["Supplier", "Contacts", "Purchase Orders", "Items / Catalogue"]} />
+                  <Chain nodes={["Items / Prebuilds", "Material Requests", "Dispatches", "Returns"]} />
                 </div>
               </div>
             </div>

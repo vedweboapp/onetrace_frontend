@@ -20,6 +20,10 @@ import { routes } from "@/shared/config/routes";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import { DetailMultiValue, DetailMultiValueItem } from "@/shared/components/layout/detail-multi-value";
 import {
+  DetailBusinessCard,
+  type DetailBusinessCardField,
+} from "@/shared/components/layout/detail-business-card";
+import {
   DetailMetricCard,
   DetailMetricsGrid,
   DetailPagePadding,
@@ -148,6 +152,7 @@ export function ProjectDetailBody({
   statusOptions = [],
   siteOptions = [],
   onSaved,
+  businessCardFields,
 }: {
   detail: Project;
   dateFmt: Intl.DateTimeFormat;
@@ -159,6 +164,7 @@ export function ProjectDetailBody({
   siteOptions?: CheckmarkSelectOption[];
   /** Refresh detail after a successful quick-edit PATCH. */
   onSaved?: () => void;
+  businessCardFields?: DetailBusinessCardField[];
 }) {
   const t = useTranslations("Dashboard.projects");
   const tMeta = useTranslations("Dashboard.common.detail");
@@ -257,6 +263,9 @@ export function ProjectDetailBody({
   return (
     <DetailPagePadding>
       <div className={detailPageStackClassName}>
+        {businessCardFields && businessCardFields.length > 0 ? (
+          <DetailBusinessCard fields={businessCardFields} />
+        ) : null}
         <DetailPanelCard title={t("detail.sectionOverview")}>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Left 2 columns: fields and description */}

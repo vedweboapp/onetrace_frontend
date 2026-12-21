@@ -75,11 +75,25 @@ import {
   FormSubsection,
   DimensionsLwhInput,
   InputWithEndSelect,
+  LineItemsAddBar,
+  LineItemsAddButton,
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
   MoneyInput,
   NumericInput,
+  QtyStepper,
   SurfaceShell,
   surfaceInputClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
+import {
+  CompositePartHoursCell,
+  CompositePartPriceCells,
+  compositePartColumns,
+} from "@/features/composite-items/components/composite-part-cells";
 import { parseOrgMoneyOrNull } from "@/shared/money/format-money.util";
 
 type Props = {
@@ -309,6 +323,22 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
   const itemSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
     () => itemOptions.map((it) => ({ value: String(it.id), label: it.name })),
     [itemOptions],
+  );
+  const itemById = React.useMemo(() => new Map(itemOptions.map((it) => [String(it.id), it])), [itemOptions]);
+  const partColumns = React.useMemo(
+    () =>
+      compositePartColumns(
+        {
+          name: tModal("partName"),
+          costPrice: tModal("partCostPrice"),
+          sellPrice: tModal("partSellPrice"),
+          markup: tModal("partMarkup"),
+          quantity: tModal("componentQuantity"),
+          installHours: tModal("partInstallHours"),
+        },
+        { nameRequired: true },
+      ),
+    [tModal],
   );
 
   const draftReturnTo = React.useMemo(() => {
@@ -1049,7 +1079,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="overflow-visible rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -1238,54 +1268,74 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                 </FieldGroup>
               </FormFieldRow>
             </FormSubsection>
-            <FormSubsection title={tModal("components")}>
-              {itemsError ? <p className="mb-1.5 text-sm text-amber-700 dark:text-amber-300">{itemsError}</p> : null}
-              <div className="space-y-2">
-                {rows.map((r, idx) => (
-                  <div key={r.id} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-                    <div className="min-w-0 w-full sm:max-w-[22rem] sm:flex-1">
-                      <span className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">{tModal("childItem")}<span className="ml-1 text-red-500">*</span></span>
-                      <CheckmarkSelect
-                        listLabel={tModal("childItem")}
-                        buttonAriaLabel={tModal("childItem")}
-                        value={r.child_item}
-                        onChange={(v) => updateRowChildItem(r.id, v)}
-                        options={itemOptionsForRow(r.id)}
-                        emptyLabel={tModal("childItemPlaceholder")}
-                        disabled={submitting || noItems}
-                        portaled
-                        searchable
-                        className="w-full"
-                        onAdd={
-                          itemQuickCreate.onAdd
-                            ? () => {
-                                pendingItemRowRef.current = r.id;
-                                itemQuickCreate.onAdd?.();
-                              }
-                            : undefined
-                        }
-                        addAriaLabel={itemQuickCreate.addAriaLabel}
-                        addLabel={itemQuickCreate.addLabel}
+            <div className="space-y-2">
+              {itemsError ? <p className="text-sm text-amber-700 dark:text-amber-300">{itemsError}</p> : null}
+              <LineItemsCard
+                title={tModal("components")}
+                count={tModal("componentCount", { count: rows.filter((r) => r.child_item).length })}
+              >
+                <LineItemsTable
+                  minWidth="min-w-[52rem]"
+                  columns={partColumns}
+                >
+                  {rows.map((r) => (
+                    <LineItemsRow key={r.id}>
+                      <LineItemsCell>
+                        <CheckmarkSelect
+                          listLabel={tModal("childItem")}
+                          buttonAriaLabel={tModal("childItem")}
+                          value={r.child_item}
+                          onChange={(v) => updateRowChildItem(r.id, v)}
+                          options={itemOptionsForRow(r.id)}
+                          emptyLabel={tModal("childItemPlaceholder")}
+                          disabled={submitting || noItems}
+                          portaled
+                          searchable
+                          size="sm"
+                          className="w-full"
+                          onAdd={
+                            itemQuickCreate.onAdd
+                              ? () => {
+                                  pendingItemRowRef.current = r.id;
+                                  itemQuickCreate.onAdd?.();
+                                }
+                              : undefined
+                          }
+                          addAriaLabel={itemQuickCreate.addAriaLabel}
+                          addLabel={itemQuickCreate.addLabel}
+                        />
+                      </LineItemsCell>
+                      <CompositePartPriceCells item={itemById.get(r.child_item)} />
+                      <LineItemsCell align="center">
+                        <QtyStepper
+                          value={Math.max(1, Number.parseInt(r.quantity, 10) || 1)}
+                          disabled={submitting}
+                          ariaLabel={tModal("componentQuantity")}
+                          onChange={(n) =>
+                            setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: String(n) } : x)))
+                          }
+                        />
+                      </LineItemsCell>
+                      <CompositePartHoursCell item={itemById.get(r.child_item)} />
+                      <LineItemsRemoveCell
+                        label={tModal("removeComponent")}
+                        disabled={submitting || rows.length <= 1}
+                        onRemove={() => removeRow(r.id)}
                       />
-                    </div>
-                    <div className="w-[5.5rem] shrink-0">
-                      <span className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">{tModal("componentQuantity")}</span>
-                      <NumericInput
-                        integer
-                        value={r.quantity}
-                        onChange={(v) => setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: v } : x)))}
-                        disabled={submitting}
-                      />
-                    </div>
-                    <div className="flex shrink-0 gap-2 pb-px">
-                      <AppButton type="button" variant="secondary" size="sm" onClick={() => removeRow(r.id)} disabled={submitting || rows.length <= 1}>{tModal("removeComponent")}</AppButton>
-                      {idx === rows.length - 1 ? <AppButton type="button" variant="secondary" size="sm" onClick={() => setRows((prev) => [...prev, { id: nextRowId(), child_item: "", quantity: "1" }])} disabled={submitting}>{tModal("addComponent")}</AppButton> : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    </LineItemsRow>
+                  ))}
+                </LineItemsTable>
+                <LineItemsAddBar>
+                  <LineItemsAddButton
+                    disabled={submitting}
+                    onClick={() => setRows((prev) => [...prev, { id: nextRowId(), child_item: "", quantity: "1" }])}
+                  >
+                    {tModal("addComponent")}
+                  </LineItemsAddButton>
+                </LineItemsAddBar>
+              </LineItemsCard>
               {componentsInvalid ? <FieldErrorText>{tModal("atLeastOneComponentError")}</FieldErrorText> : null}
-            </FormSubsection>
+            </div>
             <div className="space-y-3">
               <FormFieldRow cols="2" from="md" className="gap-4">
                 <FieldGroup label={tModal("costPrice")} htmlFor={costId} required>

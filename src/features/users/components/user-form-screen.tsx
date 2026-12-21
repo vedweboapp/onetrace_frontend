@@ -24,6 +24,7 @@ import { DuplicateEntryFieldError } from "@/shared/form/components/duplicate-ent
 import { useDuplicateEntryConflict } from "@/shared/form/hooks/use-duplicate-entry-conflict";
 import { EntityAddressesFields } from "@/shared/components/form/entity-addresses-fields";
 import { UserAvailabilityFields } from "@/features/users/components/user-availability-fields";
+import { UserEmergencyContactsFields } from "@/features/users/components/user-emergency-contacts-fields";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
 import { routes } from "@/shared/config/routes";
 import { buildEntityDetailHrefAfterSave } from "@/shared/utils/detail-from-list.util";
@@ -44,6 +45,7 @@ import {
   SurfaceTextField,
   SurfaceShell,
   type InputWithEndSelectOption,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 export function UserFormScreen({ mode, userId }: { mode: "create" | "edit"; userId?: number }) {
@@ -241,7 +243,7 @@ export function UserFormScreen({ mode, userId }: { mode: "create" | "edit"; user
           </div>
         }
       />
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -429,6 +431,46 @@ export function UserFormScreen({ mode, userId }: { mode: "create" | "edit"; user
                 <FieldErrorText>{errors.base_pay?.message}</FieldErrorText>
               </FieldGroup>
             </FormFieldRow>
+
+            <FormFieldRow cols="2" from="md">
+              <SurfaceTextField
+                register={register}
+                name="bank_account_name"
+                id="user-bank-account-name"
+                label={t("fields.bankAccountName")}
+                kind="name"
+                disabled={saving}
+                error={errors.bank_account_name?.message}
+              />
+              <SurfaceTextField
+                register={register}
+                name="bank_sort_code"
+                id="user-bank-sort-code"
+                label={t("fields.bankSortCode")}
+                disabled={saving}
+                placeholder={t("placeholders.bankSortCode")}
+                error={errors.bank_sort_code?.message}
+              />
+            </FormFieldRow>
+            <FormFieldRow cols="2" from="md">
+              <SurfaceTextField
+                register={register}
+                name="bank_account_number"
+                id="user-bank-account-number"
+                label={t("fields.bankAccountNumber")}
+                disabled={saving}
+                placeholder={t("placeholders.bankAccountNumber")}
+                error={errors.bank_account_number?.message}
+              />
+            </FormFieldRow>
+
+            <UserEmergencyContactsFields
+              control={control}
+              register={register}
+              errors={errors}
+              disabled={saving}
+              phoneCountry={phoneCountry}
+            />
 
             <UserAvailabilityFields control={control} errors={errors} disabled={saving} />
 

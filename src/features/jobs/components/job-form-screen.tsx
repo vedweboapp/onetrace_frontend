@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Trash2 } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -65,13 +64,20 @@ import {
   FieldErrorText,
   FieldGroup,
   FormFieldRow,
-  MoneyInput,
-  NumericInput,
+  LineItemsAddBar,
+  LineItemsAddButton,
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
+  LineItemsTotalBar,
   MultiCheckSelect,
-  RequiredMark,
+  QtyStepper,
   SurfaceShell,
   surfaceInputClassName,
   surfaceTextareaClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 type Props = {
@@ -638,10 +644,10 @@ export function JobFormScreen({ mode, jobId }: Props) {
       }
       if (selectTarget === "group") {
         setValue("job_meta_items.0.group", selectId, { shouldDirty: true, shouldValidate: true });
-        setGroupOptions((prev) => ensureCheckmarkOption(prev, selectId, `Group #${selectId}`));
+        setGroupOptions((prev) => ensureCheckmarkOption(prev, selectId, `Catalogue #${selectId}`));
         try {
           const g = await fetchGroup(Number.parseInt(selectId, 10));
-          const label = g.name?.trim() || `Group #${g.id}`;
+          const label = g.name?.trim() || `Catalogue #${g.id}`;
           setGroupOptions((prev) => ensureCheckmarkOption(prev, String(g.id), label));
           setValue("job_meta_items.0.group_name", label, { shouldDirty: true });
         } catch {
@@ -968,7 +974,7 @@ export function JobFormScreen({ mode, jobId }: Props) {
         }
       />
 
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -1286,47 +1292,23 @@ export function JobFormScreen({ mode, jobId }: Props) {
             </section>
 
             {!isProjectJob && (
-              <section className="space-y-6">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    {t("sections.jobMeta")}
-                  </h2>
-                  <AppButton
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    disabled={saving}
-                    onClick={() =>
-                      append({
-                        group: "",
-                        group_name: "",
-                        item: "",
-                        item_name: "",
-                        quantity: "1",
-                        rate: "",
-                      })
-                    }
+              <section>
+                <LineItemsCard
+                  title={t("sections.jobMeta")}
+                  count={t("lineItems.itemCount", {
+                    count: (jobMetaItems ?? []).filter((r) => r?.item).length,
+                  })}
+                >
+                  <LineItemsTable
+                    minWidth="min-w-[46rem]"
+                    columns={[
+                      { id: "group", header: tGroups("title"), width: "w-[28%]" },
+                      { id: "item", header: tItems("title"), required: true },
+                      { id: "qty", header: t("lineItems.qty"), width: "w-[8.5rem]", align: "center" },
+                      { id: "rate", header: t("lineItems.rate"), width: "w-[8rem]", align: "right" },
+                      { id: "amount", header: t("lineItems.amount"), width: "w-[8rem]", align: "right" },
+                    ]}
                   >
-                    <Plus className="size-4" aria-hidden />
-                    {t("lineItems.addItem")}
-                  </AppButton>
-                </div>
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                  <table className="w-full min-w-[720px] text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:bg-slate-900/60">
-                        <th className="px-3 py-2">{tGroups("title")}</th>
-                        <th className="px-3 py-2">
-                          {tItems("title")}
-                          <RequiredMark alwaysVisible />
-                        </th>
-                        <th className="px-3 py-2">{t("lineItems.qty")}</th>
-                        <th className="px-3 py-2">{t("lineItems.rate")}</th>
-                        <th className="px-3 py-2">{t("lineItems.amount")}</th>
-                        <th className="px-3 py-2 w-12" />
-                      </tr>
-                    </thead>
-                    <tbody>
                       {fields.map((field, index) => {
                         const row = jobMetaItems[index];
                         const qty = parseMoneyValue(row?.quantity);
@@ -1342,8 +1324,8 @@ export function JobFormScreen({ mode, jobId }: Props) {
                           row?.item ?? "",
                         );
                         return (
-                          <tr key={field.id} className="border-b border-slate-100 dark:border-slate-800">
-                            <td className="px-3 py-2 align-top">
+                          <LineItemsRow key={field.id}>
+                            <LineItemsCell className="align-top">
                               <Controller
                                 control={control}
                                 name={`job_meta_items.${index}.group`}
@@ -1373,9 +1355,9 @@ export function JobFormScreen({ mode, jobId }: Props) {
                                   />
                                 )}
                               />
-                            </td>
-                            <td className="px-3 py-2 align-top">
-                              <div className="space-y-2">
+                            </LineItemsCell>
+                            <LineItemsCell className="align-top">
+                              <div className="space-y-1">
                                 <Controller
                                   control={control}
                                   name={`job_meta_items.${index}.item`}
@@ -1433,62 +1415,60 @@ export function JobFormScreen({ mode, jobId }: Props) {
                                 />
                                 <FieldErrorText>{errors.job_meta_items?.[index]?.item?.message}</FieldErrorText>
                               </div>
-                            </td>
-                            <td className="px-3 py-2 align-top">
-                              <NumericInput
-                                size="sm"
-                                integer
-                                value={row?.quantity ?? ""}
-                                invalid={Boolean(errors.job_meta_items?.[index]?.quantity)}
+                            </LineItemsCell>
+                            <LineItemsCell align="center" className="align-top">
+                              <QtyStepper
+                                value={Math.max(1, Number.parseInt(row?.quantity ?? "", 10) || 1)}
+                                min={1}
                                 disabled={saving}
+                                ariaLabel={t("lineItems.qty")}
                                 onChange={(next) =>
-                                  setValue(`job_meta_items.${index}.quantity`, next, {
+                                  setValue(`job_meta_items.${index}.quantity`, String(next), {
                                     shouldDirty: true,
                                     shouldValidate: true,
                                   })
                                 }
                               />
                               <FieldErrorText>{errors.job_meta_items?.[index]?.quantity?.message}</FieldErrorText>
-                            </td>
-                            <td className="px-3 py-2 align-top">
+                            </LineItemsCell>
+                            <LineItemsCell align="right" className="tabular-nums text-slate-500 dark:text-slate-400">
                               <input type="hidden" {...register(`job_meta_items.${index}.rate`)} />
-                              <MoneyInput
-                                size="sm"
-                                readOnly
-                                tabIndex={-1}
-                                aria-readonly
-                                value={row?.rate ?? ""}
-                              />
-                            </td>
-                            <td className="px-3 py-2 align-middle">
-                              <div className="flex h-8 items-center tabular-nums font-medium">
-                                {formatMoneyDisplay(amount, locale)}
-                              </div>
-                            </td>
-                            <td className="px-3 py-2 align-top">
-                              <AppButton
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                disabled={saving || fields.length <= 1}
-                                onClick={() => remove(index)}
-                                aria-label={t("lineItems.remove")}
-                              >
-                                <Trash2 className="size-4 text-red-600" aria-hidden />
-                              </AppButton>
-                            </td>
-                          </tr>
+                              {row?.rate ? formatMoneyDisplay(rate, locale) : "—"}
+                            </LineItemsCell>
+                            <LineItemsCell align="right" className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                              {formatMoneyDisplay(amount, locale)}
+                            </LineItemsCell>
+                            <LineItemsRemoveCell
+                              label={t("lineItems.remove")}
+                              disabled={saving || fields.length <= 1}
+                              onRemove={() => remove(index)}
+                            />
+                          </LineItemsRow>
                         );
                       })}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="ml-auto max-w-xs rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{t("fields.scopeTotal")}</span>
-                    <span className="text-xl font-bold tabular-nums">{formatMoneyDisplay(scopeTotal, locale)}</span>
-                  </div>
-                </div>
+                  </LineItemsTable>
+                  <LineItemsAddBar>
+                    <LineItemsAddButton
+                      disabled={saving}
+                      onClick={() =>
+                        append({
+                          group: "",
+                          group_name: "",
+                          item: "",
+                          item_name: "",
+                          quantity: "1",
+                          rate: "",
+                        })
+                      }
+                    >
+                      {t("lineItems.addItem")}
+                    </LineItemsAddButton>
+                  </LineItemsAddBar>
+                  <LineItemsTotalBar
+                    label={t("fields.scopeTotal")}
+                    amount={formatMoneyDisplay(scopeTotal, locale)}
+                  />
+                </LineItemsCard>
               </section>
             )}
 

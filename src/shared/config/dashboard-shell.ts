@@ -4,7 +4,7 @@ import { cn } from "@/core/utils/http.util";
  * Single horizontal inset for the dashboard toolbar, mobile tab bar, `<main>` body, and headings.
  * Keeps screen titles vertically stacked with header controls so left/right edges align.
  */
-export const dashboardContentHorizontalGutterClassName = cn("px-4 lg:px-6");
+export const dashboardContentHorizontalGutterClassName = cn("px-4 lg:px-5");
 
 /** Applied to `<main>` so page content shares the same left/right gutters as the dashboard header row. */
 export const dashboardMainGutterClassName = cn(dashboardContentHorizontalGutterClassName);
@@ -14,9 +14,9 @@ export const dashboardMainGutterClassName = cn(dashboardContentHorizontalGutterC
  */
 export const dashboardPageContainerClassName = cn("w-full min-w-0");
 
-/** List table shell flush under the page subheader (full-bleed with header). */
+/** List table shell under the page subheader (inside gutters — avoids side clipping). */
 export const dashboardListTableShellClassName = cn(
-  "-mx-4 rounded-none border-x-0 border-t-0 shadow-none ring-0 lg:-mx-6",
+  "w-full min-w-0 rounded-none border-0 shadow-none ring-0",
 );
 
 /** Wrapper for list / fill-height dashboard pages (prefer over `h-full`). */

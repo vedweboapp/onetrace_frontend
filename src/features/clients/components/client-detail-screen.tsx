@@ -20,6 +20,7 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
   EntityDetailTabLoadingState,
+  EntityHistoryTab,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
@@ -49,6 +50,7 @@ export function ClientDetailScreen({ clientId, className }: Props) {
       { id: "projects", label: t("detail.tabs.projects") },
       { id: "attachments", label: t("detail.tabs.attachments") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "history", label: tCommon("historyTab.title") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [t, tAudit, tCommon],
@@ -93,7 +95,6 @@ export function ClientDetailScreen({ clientId, className }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
-
       headerExtension={
         <CustomizableAppTabs
           tabs={detailTabs}
@@ -158,6 +159,11 @@ export function ClientDetailScreen({ clientId, className }: Props) {
             <ClientAttachmentsTab detail={detail} onSaved={retry} />
           ) : detail && activeTab === "notes" ? (
             <EntityNotesTab detailPath={CLIENT_PATHS.detail(detail.id)} />
+          ) : detail && activeTab === "history" ? (
+            <EntityHistoryTab
+              scope={{ kind: "client", id: detail.id }}
+              categories={["jobs", "quotations", "invoices"]}
+            />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.client}

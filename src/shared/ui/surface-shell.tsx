@@ -11,8 +11,9 @@ export function SurfaceShell({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm",
-        "ring-1 ring-slate-950/[0.03] dark:border-slate-800 dark:bg-slate-950 dark:ring-white/[0.04]",
+        // Default: seamless page surface (no floating child card). Lists/details add borders as needed.
+        "overflow-hidden rounded-none border-0 bg-transparent shadow-none ring-0",
+        "dark:bg-transparent",
         // Detail pages pass overflow-visible so only the dashboard main pane scrolls.
         className,
       )}

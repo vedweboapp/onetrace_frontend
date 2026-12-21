@@ -81,6 +81,19 @@ export type { InputWithEndSelectOption } from "./input-with-end-select";
 export { DimensionsLwhInput, DIMENSION_UNIT_OPTIONS } from "./dimensions-lwh-input";
 export { MoneyInput, OrgMoneyPlainInput } from "./money-input";
 export { NumericInput } from "./numeric-input";
+export {
+  LineItemsAddBar,
+  LineItemsAddButton,
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsIconButton,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
+  LineItemsTotalBar,
+  QtyStepper,
+} from "./line-items-table";
+export type { LineItemsColumn } from "./line-items-table";
 export { CheckmarkSelect } from "./checkmark-select";
 export type { CheckmarkSelectOption } from "./checkmark-select";
 export { LockedSurfaceField, lockedSurfaceFieldClassName } from "./locked-surface-field";
@@ -123,8 +136,11 @@ export {
   ListPageEmptyStates,
   listPageSurfaceShellClassName,
   listPageRootClassName,
+  listPageEmbeddedToolbarClassName,
   listPageCardScrollClassName,
   dashboardScrollablePageClassName,
+  dashboardPageSurfaceClassName,
+  dashboardFormBodyClassName,
   type ListPageEmptyStatesProps,
   type ListPageOnboardingEmptyProps,
 } from "./list-page-empty-states";

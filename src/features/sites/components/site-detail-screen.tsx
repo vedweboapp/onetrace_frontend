@@ -16,8 +16,13 @@ import {
   EntityDetailErrorState,
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
+  EntityHistoryTab,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
+import {
+  detailCardRefName,
+  detailCardText,
+} from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
@@ -49,7 +54,6 @@ export function SiteDetailScreen({ siteId }: Props) {
   const tCommon = useTranslations("Dashboard.common");
   const tabsStorageKey = useTabOrderStorageKey("siteDetail");
   const [clientNameById, setClientNameById] = React.useState<Record<number, string>>({});
-  const [clientOptions, setClientOptions] = React.useState<{ value: string; label: string }[]>([]);
   const [activeTab, setActiveTab] = React.useState("details");
 
   const detailTabs = React.useMemo<AppTabItem[]>(
@@ -57,6 +61,7 @@ export function SiteDetailScreen({ siteId }: Props) {
       { id: "details", label: tAudit("tabDetails") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
+      { id: "history", label: tCommon("historyTab.title") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
@@ -69,18 +74,14 @@ export function SiteDetailScreen({ siteId }: Props) {
         const { items } = await fetchClientsPage(1, 20, { is_active: true, dropdown: true });
         if (!cancelled) {
           const mapped: Record<number, string> = {};
-          const options: { value: string; label: string }[] = [];
           for (const row of items) {
             mapped[row.id] = row.name;
-            options.push({ value: String(row.id), label: row.name });
           }
           setClientNameById(mapped);
-          setClientOptions(options);
         }
       } catch {
         if (!cancelled) {
           setClientNameById({});
-          setClientOptions([]);
         }
       }
     })();
@@ -141,15 +142,33 @@ export function SiteDetailScreen({ siteId }: Props) {
           ) : detail && activeTab === "details" ? (
             <SiteDetailBody
               detail={detail}
-              clientName={siteClientName(detail, clientNameById)}
-              clientOptions={clientOptions}
               dateFmt={dateFmt}
               onSaved={retry}
+              businessCardFields={[
+                { key: "name", label: t("fields.siteName"), value: detailCardText(detail.site_name) },
+                {
+                  key: "client",
+                  label: t("fields.client"),
+                  value: detailCardText(
+                    siteClientName(detail, clientNameById) || detailCardRefName(detail.client),
+                  ),
+                },
+                {
+                  key: "status",
+                  label: t("fields.status"),
+                  value: detail.is_active ? t("status.active") : t("status.inactive"),
+                },
+              ]}
             />
           ) : detail && activeTab === "attachments" ? (
             <SiteAttachmentsTab detail={detail} onSaved={retry} />
           ) : detail && activeTab === "notes" ? (
             <EntityNotesTab detailPath={SITE_PATHS.detail(detail.id)} />
+          ) : detail && activeTab === "history" ? (
+            <EntityHistoryTab
+              scope={{ kind: "site", id: detail.id }}
+              categories={["quotations"]}
+            />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.site}

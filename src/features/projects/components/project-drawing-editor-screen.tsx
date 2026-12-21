@@ -702,7 +702,7 @@ export function ProjectDrawingEditorScreen({ projectId, drawingId }: Props) {
         setGroups(results[1].value.items);
       }
 
-      // 3. Composite Items
+      // 3. Prebuilds
       if (results[2].status === "fulfilled") {
         setItems(results[2].value.items);
       }

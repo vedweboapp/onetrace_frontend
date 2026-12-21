@@ -13,11 +13,13 @@ import {
 import {
   validateGroupCompositeRows,
   normalizeGroupAbbreviation,
+  fillGroupRowWithItem,
   GROUP_ABBREVIATION_MAX_LENGTH,
   type GroupCompositeRowError,
 } from "@/features/groups/utils/group-composite-rows.util";
-import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
-import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
+import { fetchItemsPage } from "@/features/items/api/item.api";
+import { ItemSourceSearch } from "@/features/items/components/item-source-search";
+import type { Item } from "@/features/items/types/item.types";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { routes } from "@/shared/config/routes";
 import { buildEntityDetailHrefAfterSave } from "@/shared/utils/detail-from-list.util";
@@ -34,8 +36,13 @@ import {
   FieldGroup,
   FieldErrorText,
   FormFieldRow,
-  RequiredMark,
   fieldErrorTextClassName,
+  LineItemsAddBar,
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
   surfaceInputClassName,
 } from "@/shared/ui";
 
@@ -45,41 +52,27 @@ type Props = {
   mode: "create" | "edit";
   group: Group | null;
   onSaved: () => void;
+  /** When false, stay on the current page after save (e.g. quote Parts & Labour). Default true. */
+  navigateAfterSave?: boolean;
 };
 
 type CompositeRow = { id: string; item: string; abbreviation: string };
+
+/** Above AppModal (`z-[9999999]`) so parent/item lists stay clickable. */
+const MODAL_DROPDOWN_Z_INDEX = 10_000_001;
 
 function nextRowId(): string {
   return `group-comp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-const COMPOSITE_ITEMS_GRID =
-  "grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:gap-x-3";
-
-const compositeHeaderCellClassName =
-  "hidden border-b border-slate-100 bg-slate-50/95 px-3 py-2 text-sm font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-300 sm:block";
-
-function compositeItemCellClassName(rowIndex: number) {
-  return cn(
-    "min-w-0 px-3 py-2",
-    rowIndex > 0 && "border-t border-slate-100 dark:border-slate-800",
-  );
-}
-
-function compositeAbbreviationCellClassName(rowIndex: number) {
-  return cn("px-3 py-2", rowIndex > 0 && "sm:border-t sm:border-slate-100 dark:sm:border-slate-800");
-}
-
-function compositeActionsCellClassName(rowIndex: number) {
-  return cn(
-    // Start-align so Remove sits next to Abbreviation; column width follows the
-    // widest row (Remove + Add row) and justify-end would leave a large gap.
-    "flex flex-wrap items-center gap-2 px-3 py-2",
-    rowIndex > 0 && "sm:border-t sm:border-slate-100 dark:sm:border-slate-800",
-  );
-}
-
-export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
+export function GroupFormModal({
+  open,
+  onClose,
+  mode,
+  group,
+  onSaved,
+  navigateAfterSave = true,
+}: Props) {
   const t = useTranslations("Dashboard.groups.modal");
   const router = useRouter();
   const pathname = usePathname();
@@ -89,18 +82,15 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
   const [name, setName] = React.useState("");
   const [parent, setParent] = React.useState("");
   const [rows, setRows] = React.useState<CompositeRow[]>([{ id: nextRowId(), item: "", abbreviation: "" }]);
-  const [compositeOptions, setCompositeOptions] = React.useState<CompositeItem[]>([]);
+  const [compositeOptions, setCompositeOptions] = React.useState<Item[]>([]);
   const [groupOptions, setGroupOptions] = React.useState<CheckmarkSelectOption[]>([]);
   const [compositeLoadError, setCompositeLoadError] = React.useState<string | null>(null);
   const [parentLoadError, setParentLoadError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [nameTouched, setNameTouched] = React.useState(false);
-  const [itemsTouched, setItemsTouched] = React.useState(false);
   const [rowErrors, setRowErrors] = React.useState<Record<string, GroupCompositeRowError>>({});
 
   const nameInvalid = nameTouched && name.trim().length === 0;
-  const hasAtLeastOneItem = rows.some((r) => r.item.trim().length > 0);
-  const itemsInvalid = itemsTouched && !hasAtLeastOneItem;
   const compositeSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
     () => compositeOptions.map((opt) => ({ value: String(opt.id), label: opt.name })),
     [compositeOptions],
@@ -135,13 +125,13 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
     (async () => {
       setCompositeLoadError(null);
       setParentLoadError(null);
-      const [compositesResult, groupsResult] = await Promise.allSettled([
-        fetchCompositeItemsPage(1, 20, { dropdown: true }),
+      const [itemsResult, groupsResult] = await Promise.allSettled([
+        fetchItemsPage(1, 20, { isActive: true, dropdown: true }),
         fetchGroupsPage(1, 20, { dropdown: true }),
       ]);
       if (cancelled) return;
-      if (compositesResult.status === "fulfilled") {
-        setCompositeOptions(compositesResult.value.items);
+      if (itemsResult.status === "fulfilled") {
+        setCompositeOptions(itemsResult.value.items);
       } else {
         setCompositeLoadError(t("compositeLoadError"));
       }
@@ -181,9 +171,13 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
       setRows([{ id: nextRowId(), item: "", abbreviation: "" }]);
     }
     setNameTouched(false);
-    setItemsTouched(false);
     setRowErrors({});
   }, [open, mode, group]);
+
+  const pickedItemIds = React.useMemo(
+    () => new Set(rows.map((r) => Number(r.item)).filter((n) => Number.isFinite(n) && n > 0)),
+    [rows],
+  );
 
   function normalizeRows(next: CompositeRow[]): CompositeRow[] {
     return next.length > 0 ? next : [{ id: nextRowId(), item: "", abbreviation: "" }];
@@ -205,12 +199,7 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setNameTouched(true);
-    setItemsTouched(true);
     if (!name.trim()) return;
-    if (!hasAtLeastOneItem) {
-      setRowErrors({});
-      return;
-    }
 
     const { items: compositeItems, errors } = validateGroupCompositeRows(rows, {
       compositeItemRequired: t("compositeItemRequired"),
@@ -238,7 +227,9 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
       toastSuccess(mode === "edit" ? t("updatedToast") : t("createdToast"));
       onSaved();
       onClose();
-      router.push(buildEntityDetailHrefAfterSave(routes.dashboard.groups, saved.id, routes.dashboard.groups));
+      if (navigateAfterSave) {
+        router.push(buildEntityDetailHrefAfterSave(routes.dashboard.groups, saved.id, routes.dashboard.groups));
+      }
     } catch (error) {
       toastApiError(error);
     } finally {
@@ -298,6 +289,7 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
               clearable
               clearAriaLabel={t("parentClearAria")}
               portaled
+              portalZIndex={MODAL_DROPDOWN_Z_INDEX}
               searchable
               className="w-full"
             />
@@ -311,27 +303,19 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
           {compositeLoadError ? (
             <p className="text-sm text-amber-700 dark:text-amber-300">{compositeLoadError}</p>
           ) : null}
-          <div
-            className={cn(
-              "overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950",
-              compositeLoadError ? "mt-2" : undefined,
-            )}
-          >
-            <div className={COMPOSITE_ITEMS_GRID}>
-              <span className={compositeHeaderCellClassName}>
-                {t("compositeItem")}
-                <RequiredMark alwaysVisible />
-              </span>
-              <span className={compositeHeaderCellClassName}>
-                {t("abbreviation")}
-                <RequiredMark alwaysVisible />
-              </span>
-              <span className={compositeHeaderCellClassName} aria-hidden />
-              {rows.map((row, idx) => {
+          <LineItemsCard className={compositeLoadError ? "mt-2" : undefined}>
+            <LineItemsTable
+              minWidth="min-w-[30rem]"
+              columns={[
+                { id: "item", header: t("compositeItem"), required: true },
+                { id: "abbr", header: t("abbreviation"), width: "w-[11rem]", required: true },
+              ]}
+            >
+              {rows.map((row) => {
                 const errors = rowErrors[row.id];
                 return (
-                <React.Fragment key={row.id}>
-                  <div className={compositeItemCellClassName(idx)}>
+                <LineItemsRow key={row.id}>
+                  <LineItemsCell className="align-top">
                     <CheckmarkSelect
                       listLabel={t("compositeItem")}
                       buttonAriaLabel={t("compositeItem")}
@@ -345,7 +329,9 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
                       disabled={submitting}
                       invalid={Boolean(errors?.item)}
                       portaled
+                      portalZIndex={MODAL_DROPDOWN_Z_INDEX}
                       searchable
+                      size="sm"
                       className="w-full"
                       onAdd={
                         compositeQuickCreate.onAdd
@@ -359,8 +345,8 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
                       addLabel={compositeQuickCreate.addLabel}
                     />
                     {errors?.item ? <p className={fieldErrorTextClassName}>{errors.item}</p> : null}
-                  </div>
-                  <div className={compositeAbbreviationCellClassName(idx)}>
+                  </LineItemsCell>
+                  <LineItemsCell className="align-top">
                     <input
                       type="text"
                       autoComplete="off"
@@ -375,48 +361,46 @@ export function GroupFormModal({ open, onClose, mode, group, onSaved }: Props) {
                       placeholder={t("abbreviationPlaceholder")}
                       className={cn(
                         surfaceInputClassName,
-                        "w-full",
+                        "h-8 w-full text-sm",
                         errors?.abbreviation && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
                       )}
                     />
                     {errors?.abbreviation ? (
                       <p className={fieldErrorTextClassName}>{errors.abbreviation}</p>
                     ) : null}
-                  </div>
-                  <div className={compositeActionsCellClassName(idx)}>
-                    <AppButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={submitting || rows.length <= 1}
-                      onClick={() => {
-                        setRowErrors((prev) => {
-                          const { [row.id]: _, ...rest } = prev;
-                          return rest;
-                        });
-                        setRows((prev) => normalizeRows(prev.filter((x) => x.id !== row.id)));
-                      }}
-                    >
-                      {t("removeCompositeItem")}
-                    </AppButton>
-                    {idx === rows.length - 1 ? (
-                      <AppButton
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={submitting}
-                        onClick={() => setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "" }])}
-                      >
-                        {t("addCompositeItem")}
-                      </AppButton>
-                    ) : null}
-                  </div>
-                </React.Fragment>
+                  </LineItemsCell>
+                  <LineItemsRemoveCell
+                    label={t("removeCompositeItem")}
+                    disabled={submitting || (rows.length <= 1 && !row.item && !row.abbreviation)}
+                    onRemove={() => {
+                      setRowErrors((prev) => {
+                        const { [row.id]: _, ...rest } = prev;
+                        return rest;
+                      });
+                      setRows((prev) => normalizeRows(prev.filter((x) => x.id !== row.id)));
+                    }}
+                  />
+                </LineItemsRow>
                 );
               })}
-            </div>
-          </div>
-          {itemsInvalid ? <p className={fieldErrorTextClassName}>{t("atLeastOneCompositeItemError")}</p> : null}
+            </LineItemsTable>
+            <LineItemsAddBar>
+              <ItemSourceSearch
+                sources={["prebuild", "item"]}
+                disabled={submitting}
+                excludeIds={pickedItemIds}
+                onPick={(pick) => {
+                  if (pick.item) {
+                    const picked = pick.item;
+                    setCompositeOptions((prev) =>
+                      prev.some((o) => o.id === picked.id) ? prev : [...prev, picked],
+                    );
+                  }
+                  setRows((prev) => fillGroupRowWithItem(prev, String(pick.itemId), nextRowId));
+                }}
+              />
+            </LineItemsAddBar>
+          </LineItemsCard>
         </div>
       </form>
     </AppModal>

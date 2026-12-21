@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { fetchItem, fetchItemsPage } from "@/features/items/api/item.api";
 import type { Item } from "@/features/items/types/item.types";
@@ -12,15 +11,25 @@ import {
 } from "@/features/items/utils/item-pricing.util";
 import { resolveItemType } from "@/features/items/utils/item-type.util";
 import type { QuotationDraftServiceLine } from "@/features/quotations/types/quotation-draft.types";
-import { QuotationDraftPriceTotalBar } from "@/features/quotations/components/quotation-draft-composite-lines";
+import { LineDecimalInput, LineMoneyInput } from "@/features/quotations/components/quotation-draft-composite-lines";
 import { draftServiceLineTotal } from "@/features/quotations/utils/quotation-draft-compute.util";
 import { newQuotationDraftId } from "@/features/quotations/utils/quotation-draft-id.util";
 import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
 import { serviceLineSellPrice } from "@/features/quotations/utils/quotation-section-type.util";
 import { useQuickCreate } from "@/shared/hooks/use-quick-create";
 import { useQuickCreateReturn, type QuickCreateSelectApplied } from "@/shared/hooks/use-quick-create-return";
-import { AppButton, CheckmarkSelect, MoneyInput, NumericInput, surfaceInputClassName } from "@/shared/ui";
-import { cn } from "@/core/utils/http.util";
+import {
+  CheckmarkSelect,
+  LineItemsAddBar,
+  LineItemsAddButton,
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
+  LineItemsTotalBar,
+  type LineItemsColumn,
+} from "@/shared/ui";
 
 type Props = {
   services: QuotationDraftServiceLine[];
@@ -50,7 +59,7 @@ function serviceFromItem(row: Item): QuotationDraftServiceLine {
     markup_percentage: defaultMarkup,
     default_markup: defaultMarkup,
     selling_price: sell,
-    time_hours: 1,
+    time_hours: parseItemNumber(row.installation_hours) > 0 ? parseItemNumber(row.installation_hours) : 1,
   };
 }
 
@@ -198,14 +207,111 @@ export function QuotationDraftSectionServices({
 
   if (!showAddForm && services.length === 0) return null;
 
+  const columns: LineItemsColumn[] = [
+    { id: "labour", header: t("serviceItem") },
+    { id: "time", header: t("partsLabourColTime"), width: "w-[5.5rem]", align: "right" },
+    { id: "cost", header: t("partsLabourColCostPrice"), width: "w-[7.5rem]", align: "right" },
+    { id: "markup", header: t("partsLabourColMarkup"), width: "w-[6rem]", align: "right" },
+    { id: "sell", header: t("partsLabourColSellPrice"), width: "w-[7.5rem]", align: "right" },
+    { id: "total", header: t("lineTotal"), width: "w-[7rem]", align: "right" },
+  ];
+  const readCell = "block text-right tabular-nums text-slate-600 dark:text-slate-300";
+
   return (
-    <div className="space-y-3">
-      {!readOnly && showAddForm ? (
-        <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/40">
-          <div className="w-full max-w-xs sm:w-72">
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-              {t("serviceItem")}
-            </label>
+    <LineItemsCard>
+      {services.length > 0 ? (
+        <LineItemsTable columns={columns} removable={!readOnly} minWidth="min-w-[46rem]">
+          {services.map((row, index) => {
+            const label =
+              row.item_name?.trim() ||
+              options.find((o) => o.id === row.item_id)?.name?.trim() ||
+              (row.item_id != null ? `#${row.item_id}` : "—");
+            const hours = lineHours(row);
+            const editable = !readOnly;
+            return (
+              <LineItemsRow key={row.id}>
+                <LineItemsCell className="font-medium text-slate-900 dark:text-slate-100">
+                  <span className="block truncate">{label}</span>
+                </LineItemsCell>
+                <LineItemsCell>
+                  {editable ? (
+                    <LineDecimalInput
+                      value={hours}
+                      disabled={saving}
+                      ariaLabel={t("serviceTimeHours")}
+                      onCommit={(next) => patchService(index, { time_hours: next })}
+                    />
+                  ) : (
+                    <span className={readCell}>{hours}</span>
+                  )}
+                </LineItemsCell>
+                <LineItemsCell>
+                  {editable ? (
+                    <LineMoneyInput
+                      value={row.cost_price}
+                      disabled={saving}
+                      ariaLabel={t("serviceCostPrice")}
+                      onCommit={(cost) =>
+                        patchService(index, {
+                          cost_price: cost,
+                          selling_price: serviceLineSellPrice(cost, row.markup_percentage),
+                        })
+                      }
+                    />
+                  ) : (
+                    <span className={readCell}>{formatMoneyDisplay(row.cost_price, loc)}</span>
+                  )}
+                </LineItemsCell>
+                <LineItemsCell>
+                  {editable ? (
+                    <LineDecimalInput
+                      value={row.markup_percentage}
+                      disabled={saving}
+                      suffix="%"
+                      ariaLabel={t("serviceMarkup")}
+                      onCommit={(raw) => {
+                        const markup = clampQuoteMarkup(raw, lineDefaultMarkup(row));
+                        patchService(index, {
+                          markup_percentage: markup,
+                          selling_price: serviceLineSellPrice(row.cost_price, markup),
+                        });
+                      }}
+                    />
+                  ) : (
+                    <span className={readCell}>{row.markup_percentage}%</span>
+                  )}
+                </LineItemsCell>
+                <LineItemsCell>
+                  {editable ? (
+                    <LineMoneyInput
+                      value={row.selling_price}
+                      disabled={saving}
+                      ariaLabel={t("serviceSellPrice")}
+                      onCommit={(sell) => patchService(index, { selling_price: sell })}
+                    />
+                  ) : (
+                    <span className={readCell}>{formatMoneyDisplay(row.selling_price, loc)}</span>
+                  )}
+                </LineItemsCell>
+                <LineItemsCell align="right" className="font-semibold tabular-nums text-slate-900 dark:text-slate-50">
+                  {formatMoneyDisplay(draftServiceLineTotal(row), loc)}
+                </LineItemsCell>
+                {!readOnly ? (
+                  <LineItemsRemoveCell
+                    label={t("serviceRemove")}
+                    disabled={saving}
+                    onRemove={() => removeService(index)}
+                  />
+                ) : null}
+              </LineItemsRow>
+            );
+          })}
+        </LineItemsTable>
+      ) : null}
+
+      {!readOnly && showAddForm && services.length === 0 ? (
+        <LineItemsAddBar className="border-t-0">
+          <div className="w-full sm:w-72">
             <CheckmarkSelect
               listLabel={t("serviceItem")}
               buttonAriaLabel={t("serviceItem")}
@@ -213,151 +319,55 @@ export function QuotationDraftSectionServices({
               value={pickId}
               disabled={saving}
               searchable
+              size="sm"
               className="w-full"
+              emptyLabel={t("serviceSelect")}
               onChange={setPickId}
               onAdd={itemQuickCreate.onAdd}
               addAriaLabel={itemQuickCreate.addAriaLabel}
               addLabel={itemQuickCreate.addLabel}
             />
           </div>
-          <AppButton type="button" variant="secondary" size="sm" disabled={saving || !pickId} onClick={addService}>
+          <LineItemsAddButton disabled={saving || !pickId} onClick={addService}>
             {t("serviceAdd")}
-          </AppButton>
-        </div>
+          </LineItemsAddButton>
+        </LineItemsAddBar>
       ) : null}
 
-      {services.length === 0 ? (
-        showAddForm ? <p className="text-sm text-slate-500 dark:text-slate-400">{t("serviceEmpty")}</p> : null
-      ) : (
-        <ul className="space-y-2">
-          {services.map((row, index) => {
-            const label =
-              row.item_name?.trim() ||
-              options.find((o) => o.id === row.item_id)?.name?.trim() ||
-              (row.item_id != null ? `#${row.item_id}` : "—");
-            const hours = lineHours(row);
-            return (
-              <li
-                key={row.id}
-                className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-950"
-              >
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {label}
-                  </p>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">
-                      {formatMoneyDisplay(draftServiceLineTotal(row), loc)}
-                    </span>
-                    {!readOnly ? (
-                      <button
-                        type="button"
-                        className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800"
-                        aria-label={t("serviceRemove")}
-                        disabled={saving}
-                        onClick={() => removeService(index)}
-                      >
-                        <Trash2 className="size-4" aria-hidden />
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                      {t("serviceCostPrice")}
-                    </label>
-                    <MoneyInput
-                      value={String(row.cost_price)}
-                      disabled={saving || readOnly}
-                      className="w-full"
-                      onChange={(e) => {
-                        const cost = Number.parseFloat(e.target.value) || 0;
-                        patchService(index, {
-                          cost_price: cost,
-                          selling_price: serviceLineSellPrice(cost, row.markup_percentage),
-                        });
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                      {t("serviceMarkup")}
-                    </label>
-                    <NumericInput
-                      value={String(row.markup_percentage)}
-                      disabled={saving || readOnly}
-                      maxDecimals={2}
-                      trimTrailingZeros
-                      variant="plain"
-                      className={cn(surfaceInputClassName, "w-full")}
-                      onChange={(v) => {
-                        const parsed = Number.parseFloat(v);
-                        const markup = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-                        patchService(index, {
-                          markup_percentage: markup,
-                          selling_price: serviceLineSellPrice(row.cost_price, markup),
-                        });
-                      }}
-                      onBlur={() => {
-                        const floor = lineDefaultMarkup(row);
-                        const markup = clampQuoteMarkup(row.markup_percentage, floor);
-                        if (markup === row.markup_percentage) return;
-                        patchService(index, {
-                          markup_percentage: markup,
-                          selling_price: serviceLineSellPrice(row.cost_price, markup),
-                        });
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                      {t("serviceSellPrice")}
-                    </label>
-                    <MoneyInput
-                      value={String(row.selling_price)}
-                      disabled={saving || readOnly}
-                      className="w-full"
-                      onChange={(e) => {
-                        const sell = Number.parseFloat(e.target.value) || 0;
-                        patchService(index, { selling_price: sell });
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                      {t("serviceTimeHours")}
-                    </label>
-                    <NumericInput
-                      value={String(hours)}
-                      disabled={saving || readOnly}
-                      maxDecimals={2}
-                      trimTrailingZeros
-                      variant="plain"
-                      className={cn(surfaceInputClassName, "w-full")}
-                      onChange={(v) => {
-                        const next = Number.parseFloat(v);
-                        patchService(index, {
-                          time_hours: Number.isFinite(next) && next >= 0 ? next : 0,
-                        });
-                      }}
-                    />
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {services.length === 0 && showAddForm ? (
+        <p className="border-t border-slate-100 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          {t("serviceEmpty")}
+        </p>
+      ) : null}
+
+      {!readOnly && showAddForm && services.length > 0 ? (
+        <LineItemsAddBar>
+          <div className="w-full sm:w-72">
+            <CheckmarkSelect
+              listLabel={t("serviceItem")}
+              buttonAriaLabel={t("serviceItem")}
+              options={selectOptions}
+              value={pickId}
+              disabled={saving}
+              searchable
+              size="sm"
+              className="w-full"
+              emptyLabel={t("serviceSelect")}
+              onChange={setPickId}
+              onAdd={itemQuickCreate.onAdd}
+              addAriaLabel={itemQuickCreate.addAriaLabel}
+              addLabel={itemQuickCreate.addLabel}
+            />
+          </div>
+          <LineItemsAddButton disabled={saving || !pickId} onClick={addService}>
+            {t("serviceAdd")}
+          </LineItemsAddButton>
+        </LineItemsAddBar>
+      ) : null}
 
       {services.length > 0 ? (
-        <QuotationDraftPriceTotalBar
-          label={t("serviceTotal")}
-          amount={servicesTotal}
-          locale={loc}
-          showMenuSpacer={false}
-        />
+        <LineItemsTotalBar label={t("serviceTotal")} amount={formatMoneyDisplay(servicesTotal, loc)} />
       ) : null}
-    </div>
+    </LineItemsCard>
   );
 }

@@ -65,9 +65,9 @@ function TableTruncatedCell({
 }
 
 const TRUNCATE_MAX = {
-  sm: "max-w-[14rem]",
-  md: "max-w-[16rem]",
-  lg: "max-w-[20rem]",
+  sm: "min-w-[10rem] max-w-[18rem]",
+  md: "min-w-[12rem] max-w-[22rem]",
+  lg: "min-w-[14rem] max-w-[28rem]",
 } as const;
 
 function formatEntityTableDate(
@@ -168,30 +168,34 @@ function entityTableTdClassName<T>(column: EntityTableColumn<T>, wrap: boolean):
   switch (column.variant) {
     case "primary":
       return cn(
-        "font-semibold",
+        "min-w-[12rem] max-w-[24rem] font-semibold",
         entityNameLinkClassName,
-        wrap ? "whitespace-normal break-words" : "truncate",
+        wrap ? "whitespace-normal break-words" : "overflow-hidden",
       );
     case "truncate": {
       if (wrap) return "whitespace-normal break-words";
-      const max = column.maxWidth ? TRUNCATE_MAX[column.maxWidth] : TRUNCATE_MAX.sm;
-      return cn(max, "truncate");
+      const max = column.maxWidth ? TRUNCATE_MAX[column.maxWidth] : TRUNCATE_MAX.md;
+      return cn(max, "overflow-hidden");
     }
     case "link": {
       if (wrap) return "whitespace-normal break-words";
-      const max = column.maxWidth ? TRUNCATE_MAX[column.maxWidth] : TRUNCATE_MAX.sm;
-      return cn(max, "truncate");
+      const max = column.maxWidth ? TRUNCATE_MAX[column.maxWidth] : TRUNCATE_MAX.md;
+      return cn(max, "overflow-hidden");
     }
     case "text":
     case "muted":
     case "phone":
-      return wrap ? "whitespace-normal break-words" : "truncate";
+      return wrap
+        ? "min-w-[8rem] max-w-[20rem] whitespace-normal break-words"
+        : "min-w-[8rem] max-w-[20rem] overflow-hidden";
     case "mono":
-      return "font-mono text-xs";
+      return "whitespace-nowrap font-mono text-xs";
     case "tabular":
-      return "tabular-nums";
+      return "whitespace-nowrap tabular-nums";
     case "date":
       return "overflow-hidden tabular-nums whitespace-nowrap";
+    case "actions":
+      return "w-12 min-w-12 max-w-12 overflow-visible";
     default:
       return undefined;
   }
@@ -239,78 +243,85 @@ export function EntityDataTable<T extends { id: number | string }>({
   const wrap = textMode === "wrap";
   const showEmptyMessage = rows.length === 0 && Boolean(emptyMessage);
 
-  return (
-    <div
-      className={cn(
-        "relative flex flex-col overflow-hidden",
-        fillHeight ? "min-h-0 flex-1" : "w-full shrink-0",
-      )}
-    >
-      {/* Pinned to the table viewport — left of the vertical scrollbar so it never overlaps. */}
-      {!hideTextModeToggle ? (
-        <div className="pointer-events-none absolute right-4 top-1.5 z-30 sm:right-5 sm:top-2">
-          <div className="pointer-events-auto rounded-md bg-slate-100/95 shadow-sm ring-1 ring-slate-200/80 backdrop-blur-sm dark:bg-slate-800/95 dark:ring-slate-700">
-            <DataTableTextModeToggle variant="header" className="shrink-0" />
-          </div>
-        </div>
-      ) : null}
+  const table = (
+    <DataTable className={cn("[&_thead_th:last-child]:pr-10 [&_tbody_td:last-child]:pr-10", className)} textWrap={wrap}>
+      <DataTableHead>
+        <tr>
+          {columns.map((col) => (
+            <DataTableTh
+              key={col.id}
+              narrow={col.narrow && col.variant !== "selection"}
+              compact={col.variant === "selection"}
+              className={columnHeaderClassName(col)}
+            >
+              {col.headerSrOnly ? <span className="sr-only">{col.header}</span> : col.header}
+            </DataTableTh>
+          ))}
+        </tr>
+      </DataTableHead>
+      <DataTableBody>
+        {showEmptyMessage ? (
+          <DataTableEmptyRow colSpan={columns.length} message={emptyMessage} />
+        ) : (
+          rows.map((row) => {
+            const highlightId = rowHighlightId?.(row) ?? row.id;
+            return (
+              <DataTableRow
+                key={row.id}
+                data-list-row-id={highlightId}
+                className={getRowClassName?.(row)}
+                clickable={clickable}
+                onClick={clickable ? () => onRowClick(row) : undefined}
+              >
+                {columns.map((col) => {
+                  const isolateClick = col.variant === "actions" || col.variant === "selection";
+                  return (
+                    <DataTableTd
+                      key={col.id}
+                      narrow={col.narrow && col.variant !== "selection"}
+                      compact={col.variant === "selection"}
+                      className={columnCellClassName(col, wrap)}
+                      onPointerDown={isolateClick ? (e) => e.stopPropagation() : undefined}
+                      onMouseDown={isolateClick ? (e) => e.stopPropagation() : undefined}
+                      onClick={isolateClick ? (e) => e.stopPropagation() : undefined}
+                      onKeyDown={isolateClick ? (e) => e.stopPropagation() : undefined}
+                    >
+                      {renderEntityTableCell(col, row, wrap)}
+                    </DataTableTd>
+                  );
+                })}
+              </DataTableRow>
+            );
+          })
+        )}
+      </DataTableBody>
+    </DataTable>
+  );
 
-      <DataTableScroll
-        className={cn(!fillHeight && "flex-none overflow-x-auto overflow-y-visible", scrollClassName)}
-      >
-        <DataTable className={cn("[&_thead_th:last-child]:pr-12", className)} textWrap={wrap}>
-          <DataTableHead>
-            <tr>
-              {columns.map((col) => (
-                <DataTableTh
-                  key={col.id}
-                  narrow={col.narrow && col.variant !== "selection"}
-                  compact={col.variant === "selection"}
-                  className={columnHeaderClassName(col)}
-                >
-                  {col.headerSrOnly ? <span className="sr-only">{col.header}</span> : col.header}
-                </DataTableTh>
-              ))} 
-            </tr>
-          </DataTableHead>
-          <DataTableBody>
-            {showEmptyMessage ? (
-              <DataTableEmptyRow colSpan={columns.length} message={emptyMessage} />
-            ) : (
-              rows.map((row) => {
-                const highlightId = rowHighlightId?.(row) ?? row.id;
-                return (
-                  <DataTableRow
-                    key={row.id}
-                    data-list-row-id={highlightId}
-                    className={getRowClassName?.(row)}
-                    clickable={clickable}
-                    onClick={clickable ? () => onRowClick(row) : undefined}
-                  >
-                    {columns.map((col) => {
-                      const isolateClick = col.variant === "actions" || col.variant === "selection";
-                      return (
-                        <DataTableTd
-                          key={col.id}
-                          narrow={col.narrow && col.variant !== "selection"}
-                          compact={col.variant === "selection"}
-                          className={columnCellClassName(col, wrap)}
-                          onPointerDown={isolateClick ? (e) => e.stopPropagation() : undefined}
-                          onMouseDown={isolateClick ? (e) => e.stopPropagation() : undefined}
-                          onClick={isolateClick ? (e) => e.stopPropagation() : undefined}
-                          onKeyDown={isolateClick ? (e) => e.stopPropagation() : undefined}
-                        >
-                          {renderEntityTableCell(col, row, wrap)}
-                        </DataTableTd>
-                      );
-                    })}
-                  </DataTableRow>
-                );
-              })
-            )}
-          </DataTableBody>
-        </DataTable>
-      </DataTableScroll>
+  const textModeToggle = !hideTextModeToggle ? (
+    <div className="pointer-events-none absolute right-2 top-1.5 z-30 sm:right-3">
+      <div className="pointer-events-auto rounded-md border border-slate-200/90 bg-white/95 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95">
+        <DataTableTextModeToggle variant="header" className="shrink-0" />
+      </div>
+    </div>
+  ) : null;
+
+  // Content-height mode (embedded hosts): avoid DataTableScroll's flex-1 + overflow-auto.
+  // CSS coerces `overflow-x-auto` + `overflow-y-visible` into both-auto, nesting a vertical
+  // scrollbar in quote/tab panes — use a plain horizontal-only wrapper instead.
+  if (!fillHeight) {
+    return (
+      <div className="relative w-full shrink-0">
+        {textModeToggle}
+        <div className={cn("w-full overflow-x-auto", scrollClassName)}>{table}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {textModeToggle}
+      <DataTableScroll className={scrollClassName}>{table}</DataTableScroll>
     </div>
   );
 }
