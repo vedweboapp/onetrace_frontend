@@ -2,8 +2,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { usePathname, useRouter } from "@/i18n/navigation";
-import { useSearchParams } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
 import { fetchClient, fetchClientsPage } from "@/features/clients/api/client.api";
@@ -41,6 +40,10 @@ import {
   EntityDetailScreen,
   EntityDetailTabLoadingState,
   EntityHistoryTab,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
 } from "@/shared/components/entity";
 import {
   detailCardRefName,
@@ -55,7 +58,6 @@ import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key"
 import { buildEntityDetailHrefAfterSave, buildProjectOverviewHref } from "@/shared/utils/detail-from-list.util";
 import {
   AppButton,
-  CustomizableAppTabs,
   type AppTabItem,
   CheckmarkSelect,
   ConfirmDialog,
@@ -77,8 +79,6 @@ export function ProjectDetailScreen({ projectId }: Props) {
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const dateFmt = useDashboardDateFormat();
   const dateOnlyFmt = useDashboardDateFormat({ dateOnly: true });
   const projectTabsStorageKey = useTabOrderStorageKey("projectDetail");
@@ -90,7 +90,6 @@ export function ProjectDetailScreen({ projectId }: Props) {
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [quoting, setQuoting] = React.useState(false);
-  const [activeTab, setActiveTab] = React.useState("details");
   const [togglingActive, setTogglingActive] = React.useState(false);
   /** Data-driven related tabs: Quotes/Location after a quote exists; Jobs after a job exists. */
   const [hasQuotations, setHasQuotations] = React.useState(false);
@@ -195,44 +194,34 @@ export function ProjectDetailScreen({ projectId }: Props) {
     };
   }, [projectId]);
 
+  // Full-screen tools stay as tabs (Drawings, Quotes, Location map); everything else is a related list.
   const detailTabs = React.useMemo<AppTabItem[]>(() => {
-    // Details → Drawings → Forms → Quotes/Location → Jobs → Attachments → Notes → History → Timeline
     const tabs: AppTabItem[] = [
-      { id: "details", label: t("detail.tabs.details") },
+      { id: "details", label: tCommon("relatedList.overview") },
       { id: "drawings", label: t("detail.tabs.drawings") },
-      { id: "forms", label: t("detail.tabs.forms") },
     ];
     if (hasQuotations) {
       tabs.push({ id: "quotations", label: t("detail.tabs.quotations") });
       tabs.push({ id: "location", label: t("detail.tabs.location") });
     }
-    if (hasJobs) {
-      tabs.push({ id: "jobs", label: t("detail.tabs.jobs") });
-    }
-    tabs.push({ id: "attachments", label: t("detail.tabs.attachments") });
-    tabs.push({ id: "notes", label: tCommon("notesTab.title") });
-    tabs.push({ id: "history", label: tCommon("historyTab.title") });
     tabs.push({ id: "timeline", label: tAudit("tabTimeline") });
     return tabs;
-  }, [hasQuotations, hasJobs, t, tAudit, tCommon]);
+  }, [hasQuotations, t, tAudit, tCommon]);
 
-  const allowedDetailTabIds = React.useMemo(() => new Set(detailTabs.map((x) => x.id)), [detailTabs]);
+  const related = React.useMemo<RelatedListNavItem[]>(() => {
+    const items: RelatedListNavItem[] = [{ id: "forms", label: t("detail.tabs.forms") }];
+    if (hasJobs) items.push({ id: "jobs", label: t("detail.tabs.jobs") });
+    items.push({ id: "attachments", label: t("detail.tabs.attachments") });
+    items.push({ id: "notes", label: tCommon("notesTab.title") });
+    items.push({ id: "history", label: tCommon("historyTab.title"), defaultOpen: false });
+    return items;
+  }, [hasJobs, t, tCommon]);
 
-  React.useEffect(() => {
-    const tab = searchParams.get("tab");
-    if (!tab || !allowedDetailTabIds.has(tab)) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setActiveTab(tab);
-    const p = new URLSearchParams(searchParams.toString());
-    p.delete("tab");
-    const qs = p.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname);
-  }, [searchParams, pathname, router, allowedDetailTabIds]);
-
-  React.useEffect(() => {
-    if (allowedDetailTabIds.has(activeTab)) return;
-    setActiveTab("details");
-  }, [activeTab, allowedDetailTabIds]);
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: ["forms", "jobs", "attachments", "notes", "history"],
+    defaultTab: "details",
+  });
 
   React.useEffect(() => {
     if (!detailForClient) {
@@ -329,14 +318,15 @@ export function ProjectDetailScreen({ projectId }: Props) {
         retry: t("detail.retry"),
       }}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={setActiveTab}
+          onValueChange={changeTab}
+          overviewTabId="details"
           storageKey={projectTabsStorageKey}
           ariaLabel={t("detail.tabsAria")}
           panelIdPrefix="project-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
       }
       actions={({ detail, listBack, retry }) => (
@@ -486,9 +476,38 @@ export function ProjectDetailScreen({ projectId }: Props) {
         >
           {loading && activeTab === "details" ? (
             <EntityDetailLoadingSkeleton fill />
-          ) : error && activeTab === "details" ? (
+          ) : error ? (
             <EntityDetailErrorState fill message={error} retryLabel={t("detail.retry")} onRetry={retry} />
+          ) : loading ? (
+            <EntityDetailTabLoadingState />
           ) : detail && activeTab === "details" ? (
+            <EntityRelatedListLayout
+              scope="project"
+              sections={related.map((s) => ({
+                ...s,
+                render: () => {
+                  switch (s.id) {
+                    case "forms":
+                      return <ProjectFormsTab />;
+                    case "jobs":
+                      return <ProjectJobsTab projectId={detail.id} />;
+                    case "attachments":
+                      return <ProjectAttachmentsTab detail={detail} onSaved={retry} />;
+                    case "notes":
+                      return <EntityNotesTab detailPath={PROJECT_PATHS.detail(detail.id)} />;
+                    case "history":
+                      return (
+                        <EntityHistoryTab
+                          scope={{ kind: "project", id: detail.id }}
+                          categories={["jobs", "quotations"]}
+                        />
+                      );
+                    default:
+                      return null;
+                  }
+                },
+              }))}
+              overview={
             <ProjectDetailBody
               detail={detail}
               dateFmt={dateFmt}
@@ -523,29 +542,14 @@ export function ProjectDetailScreen({ projectId }: Props) {
                 },
               ]}
             />
-          ) : loading ? (
-            <EntityDetailTabLoadingState />
-          ) : error ? (
-            <EntityDetailErrorState fill message={error} retryLabel={t("detail.retry")} onRetry={retry} />
+              }
+            />
           ) : detail && activeTab === "drawings" ? (
             <ProjectDrawingsTab projectId={detail.id} />
-          ) : detail && activeTab === "forms" ? (
-            <ProjectFormsTab />
-          ) : detail && activeTab === "jobs" ? (
-            <ProjectJobsTab projectId={detail.id} />
           ) : detail && activeTab === "quotations" ? (
             <ProjectQuotationsTab projectId={detail.id} />
           ) : detail && activeTab === "location" ? (
             <ProjectPinsListTab sites={detail.sites} />
-          ) : detail && activeTab === "attachments" ? (
-            <ProjectAttachmentsTab detail={detail} onSaved={retry} />
-          ) : detail && activeTab === "notes" ? (
-            <EntityNotesTab detailPath={PROJECT_PATHS.detail(detail.id)} />
-          ) : detail && activeTab === "history" ? (
-            <EntityHistoryTab
-              scope={{ kind: "project", id: detail.id }}
-              categories={["jobs", "quotations"]}
-            />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.project}

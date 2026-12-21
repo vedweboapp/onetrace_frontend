@@ -383,6 +383,11 @@
         "copyTo": "Copiar a",
         "moreActions": "Más acciones"
       },
+      "relatedList": {
+        "title": "Lista relacionada",
+        "sections": "Secciones",
+        "overview": "Resumen"
+      },
       "notesTab": {
         "title": "Notas",
         "noteTitle": "Título",
@@ -698,6 +703,7 @@
       "profiles": "Perfiles",
       "personalProfile": "Perfil personal",
       "companySettings": "Ajustes de la empresa",
+      "inventory": "Inventario",
       "documentation": "Documentación",
       "formBuilder": "Módulos",
       "projectForms": "Project Forms",
@@ -1458,6 +1464,14 @@
         "left": "Izquierda",
         "right": "Derecha"
       },
+      "labelAlignLabel": "Alineación de etiquetas",
+      "labelAligns": {
+        "left": "Izquierda",
+        "right": "Derecha"
+      },
+      "labelAlignSampleShort": "Nombre",
+      "labelAlignSampleLong": "Número de teléfono",
+      "labelAlignTopHint": "La alineación se aplica cuando las etiquetas están a la izquierda o derecha del campo.",
       "requiredIndicatorLabel": "Indicador de campo obligatorio",
       "requiredIndicatorHint": "Cómo se marcan los campos obligatorios en la aplicación.",
       "requiredIndicators": {
@@ -6220,6 +6234,180 @@
     "settings": {
       "title": "Ajustes",
       "body": "Aquí irán los ajustes de cuenta y espacio de trabajo."
+    },
+    "inventorySettings": {
+      "metaTitle": "Ajustes de inventario",
+      "tabsAria": "Secciones de ajustes de inventario",
+      "tabs": {
+        "general": "General",
+        "items": "Artículos",
+        "quotations": "Cotizaciones",
+        "labourRates": "Tarifas de mano de obra"
+      },
+      "save": "Guardar cambios",
+      "discard": "Descartar",
+      "retry": "Reintentar",
+      "unsavedChanges": "Tienes cambios sin guardar.",
+      "unsavedElsewhere": "Tienes cambios sin guardar en General, Artículos o Cotizaciones.",
+      "savedToast": "Ajustes de inventario guardados",
+      "saveError": "No se pudieron guardar los ajustes de inventario. Inténtalo de nuevo.",
+      "loadFallback": "No se pudieron cargar los ajustes guardados. Se muestran los valores predeterminados; al guardar se almacenarán.",
+      "general": {
+        "title": "Preferencias generales",
+        "description": "Controla cómo se lleva el stock y las unidades predeterminadas de los artículos.",
+        "stockSection": "Control de stock",
+        "stockSectionHint": "Se aplica a todos los bienes del catálogo.",
+        "enableStockTracking": "Controlar cantidades en stock",
+        "enableStockTrackingHint": "Actualiza la cantidad disponible con recepciones, despachos y devoluciones.",
+        "allowNegativeStock": "Permitir stock negativo",
+        "allowNegativeStockHint": "Permite despachar aunque la cantidad disponible no sea suficiente.",
+        "notifyReorder": "Avisar en nivel de reorden",
+        "notifyReorderHint": "Resalta los artículos cuando su cantidad llega al nivel de reorden.",
+        "unitsSection": "Unidades predeterminadas",
+        "unitsSectionHint": "Se preseleccionan al crear artículos. Cada artículo puede cambiarlas.",
+        "dimensionUnit": "Unidad de dimensión",
+        "weightUnit": "Unidad de peso",
+        "quantityDecimals": "Decimales de cantidad",
+        "quantityDecimalsHint": "Ejemplo: {sample}"
+      },
+      "items": {
+        "title": "Preferencias de artículos",
+        "description": "Elige qué campos deben ser únicos y cuál se codifica en el código de barras.",
+        "barcodeSection": "Código de barras",
+        "barcodeSectionHint": "Genera códigos de barras a partir de uno de los campos únicos.",
+        "enableBarcode": "Generar códigos de barras",
+        "enableBarcodeHint": "Se crea un código de barras a partir del campo seleccionado al guardar el artículo.",
+        "barcodeFormat": "Formato de código",
+        "barcodeFormatHint": "Elige la simbología que admiten tus lectores y etiquetas.",
+        "formats": {
+          "code128": "Code 128",
+          "ean13": "EAN-13",
+          "upca": "UPC-A",
+          "qr": "Código QR"
+        },
+        "formatNumericWarning": "{field} puede contener letras, pero este formato solo codifica números. Code 128 o QR es más seguro.",
+        "fieldsSection": "Campos únicos",
+        "fieldsSectionHint": "Los campos únicos no pueden repetirse entre artículos. El campo del código de barras siempre es único.",
+        "colField": "Campo",
+        "colUnique": "Único",
+        "colBarcode": "Código de barras",
+        "fields": {
+          "name": "Nombre del artículo",
+          "sku": "SKU",
+          "upc": "UPC",
+          "ean": "EAN",
+          "mpn": "MPN",
+          "isbn": "ISBN"
+        },
+        "fieldHints": {
+          "name": "Nombre visible del artículo",
+          "sku": "Unidad de mantenimiento de stock",
+          "upc": "Código universal de producto (12 dígitos)",
+          "ean": "Número de artículo internacional (13 dígitos)",
+          "mpn": "Número de pieza del fabricante",
+          "isbn": "Número internacional normalizado del libro"
+        },
+        "uniqueAria": "Hacer único {field}",
+        "lockedByBarcode": "Obligatorio porque este campo se usa para el código de barras",
+        "useForBarcode": "Usar",
+        "barcodeSelected": "Campo de código",
+        "autoMarkedUnique": "{field} se marcó como único porque los códigos de barras deben ser únicos.",
+        "barcodeDisabledNote": "Activa la generación de códigos de barras para elegir el campo.",
+        "barcodeFieldRequired": "Selecciona un campo de código de barras o desactiva la generación.",
+        "previewSection": "Vista previa",
+        "previewSectionHint": "Cómo se verá una etiqueta con la selección actual (valor de ejemplo).",
+        "previewField": "Campo",
+        "previewFormat": "Formato",
+        "previewSample": "Ejemplo"
+      },
+      "quotations": {
+        "title": "Preferencias de cotizaciones",
+        "description": "Valores predeterminados al crear cotizaciones.",
+        "numberingSection": "Numeración y validez",
+        "numberingSectionHint": "Cómo se ven los números de cotización y cuánto tiempo son válidas.",
+        "prefix": "Prefijo del número",
+        "prefixPreview": "El siguiente número será",
+        "validity": "Válida por",
+        "validityHint": "La fecha de vencimiento se fija estos días después de la fecha de la cotización.",
+        "validityInvalid": "La validez debe ser de al menos 1 día.",
+        "days": "días",
+        "pricingSection": "Precios",
+        "pricingSectionHint": "Valores iniciales para precios de líneas y mano de obra.",
+        "defaultMarkup": "Margen predeterminado",
+        "defaultMarkupHint": "Se usa cuando un artículo no tiene margen propio.",
+        "defaultLabourRate": "Tarifa de mano de obra predeterminada",
+        "noLabourRate": "Sin predeterminada",
+        "noLabourRatesYet": "Aún no hay tarifas activas",
+        "clearLabourRate": "Quitar tarifa predeterminada",
+        "manageLabourRates": "Gestionar tarifas",
+        "termsSection": "Términos y condiciones predeterminados",
+        "termsSectionHint": "Se rellenan en cada cotización nueva. Se pueden editar por cotización.",
+        "termsPlaceholder": "p. ej. Precios válidos por 30 días. Se requiere un 50% de anticipo para confirmar."
+      },
+      "labourRates": {
+        "title": "Tarifas de mano de obra",
+        "description": "Tarifas para cotizar la mano de obra en cotizaciones y trabajos.",
+        "add": "Añadir tarifa",
+        "edit": "Editar",
+        "delete": "Eliminar",
+        "activate": "Activar",
+        "deactivate": "Desactivar",
+        "setDefault": "Marcar como predeterminada",
+        "defaultBadge": "Predeterminada",
+        "searchPlaceholder": "Buscar tarifas",
+        "table": {
+          "name": "Nombre",
+          "rate": "Tarifa",
+          "status": "Estado",
+          "created": "Creada",
+          "actions": "Acciones"
+        },
+        "status": {
+          "active": "Activa",
+          "inactive": "Inactiva"
+        },
+        "units": {
+          "per_hour": "Por hora",
+          "per_day": "Por día",
+          "fixed": "Fija"
+        },
+        "unitsShort": {
+          "per_hour": "/ h",
+          "per_day": "/ día",
+          "fixed": "fija"
+        },
+        "emptyTitle": "Aún no hay tarifas",
+        "emptyDescription": "Añade tarifas como Instalador, Electricista u Horas extra para reutilizarlas en cotizaciones.",
+        "loadError": "No se pudieron cargar las tarifas. Inténtalo de nuevo.",
+        "saveError": "No se pudo guardar la tarifa. Inténtalo de nuevo.",
+        "pageLabel": "Mostrando {start}-{end} de {total} tarifas",
+        "modal": {
+          "createTitle": "Nueva tarifa",
+          "editTitle": "Editar tarifa",
+          "name": "Nombre",
+          "namePlaceholder": "p. ej. Instalador",
+          "rate": "Tarifa",
+          "unit": "Se cobra",
+          "description": "Descripción",
+          "descriptionPlaceholder": "Nota opcional para tu equipo",
+          "default": "Tarifa predeterminada",
+          "defaultHint": "Se preselecciona al añadir mano de obra a una cotización.",
+          "active": "Activa",
+          "activeHint": "Las tarifas inactivas no se pueden elegir en cotizaciones nuevas.",
+          "save": "Guardar",
+          "cancel": "Cancelar"
+        },
+        "validationName": "Introduce un nombre.",
+        "validationRate": "Introduce una tarifa de 0 o más.",
+        "created": "Tarifa creada",
+        "saved": "Tarifa actualizada",
+        "deleted": "Tarifa eliminada",
+        "defaultSetToast": "Tarifa predeterminada actualizada",
+        "activatedToast": "Tarifa activada",
+        "deactivatedToast": "Tarifa desactivada",
+        "deleteConfirmTitle": "¿Eliminar esta tarifa?",
+        "deleteConfirmBody": "Las cotizaciones existentes conservan sus precios. Esta acción no se puede deshacer."
+      }
     },
     "taxes": {
       "metaTitle": "Impuestos",

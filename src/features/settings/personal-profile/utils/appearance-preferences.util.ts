@@ -6,6 +6,7 @@ import type {
   DashboardSidebarLayout,
   DetailRowLineStyle,
   DetailRowLineWidth,
+  FormLabelAlign,
   FormLabelPlacement,
   RequiredFieldIndicator,
 } from "../store/dashboard-appearance.store";
@@ -35,6 +36,8 @@ export type ApiAppearancePreferences = {
   };
   dashboard_layout?: string;
   page_label_position?: string;
+  /** Text alignment of side labels: "left" | "right". */
+  page_label_alignment?: string;
   mandatory_field_display?: string;
   /** Detail-page field row divider (Appearance → Form layout). */
   detail_row_line?: {
@@ -56,6 +59,7 @@ export const DEFAULT_API_APPEARANCE_PREFERENCES: Required<
     | "language"
     | "dashboard_layout"
     | "page_label_position"
+    | "page_label_alignment"
     | "mandatory_field_display"
     | "font"
     | "accent"
@@ -67,6 +71,7 @@ export const DEFAULT_API_APPEARANCE_PREFERENCES: Required<
   language: "en",
   dashboard_layout: "lithium",
   page_label_position: "left",
+  page_label_alignment: "right",
   mandatory_field_display: "asterisk",
   font: {
     family: "inter",
@@ -95,6 +100,7 @@ export type AppearanceStoreSlice = {
   fontSize: DashboardFontSize;
   sidebarLayout: DashboardSidebarLayout;
   formLabelPlacement: FormLabelPlacement;
+  formLabelAlign: FormLabelAlign;
   requiredIndicator: RequiredFieldIndicator;
   detailRowLineWidth: DetailRowLineWidth;
   detailRowLineStyle: DetailRowLineStyle;
@@ -180,6 +186,7 @@ function looksLikeAppearancePreferences(value: object): boolean {
     "language" in value ||
     "dashboard_layout" in value ||
     "page_label_position" in value ||
+    "page_label_alignment" in value ||
     "mandatory_field_display" in value ||
     "detail_row_line" in value ||
     "error_message" in value ||
@@ -252,6 +259,9 @@ export function appearanceStoreFromApiPreferences(
   if (prefs.page_label_position) {
     out.formLabelPlacement = API_LABEL_TO_STORE[prefs.page_label_position] ?? "left";
   }
+  if (prefs.page_label_alignment === "left" || prefs.page_label_alignment === "right") {
+    out.formLabelAlign = prefs.page_label_alignment;
+  }
   if (prefs.mandatory_field_display) {
     out.requiredIndicator =
       API_REQUIRED_TO_STORE[prefs.mandatory_field_display] ?? "asterisk";
@@ -294,6 +304,7 @@ export function buildApiAppearancePreferences(input: {
     },
     dashboard_layout: store.sidebarLayout,
     page_label_position: store.formLabelPlacement,
+    page_label_alignment: store.formLabelAlign,
     mandatory_field_display:
       store.requiredIndicator === "redLine" ? "red_line" : "asterisk",
     detail_row_line: {

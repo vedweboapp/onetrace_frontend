@@ -24,11 +24,15 @@ import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailDeleteEditActions,
   EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
 } from "@/shared/components/entity";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { ConfirmDialog, type AppTabItem } from "@/shared/ui";
 import {
   EntityPathBreadcrumb,
   type EntityPathSegment,
@@ -63,7 +67,6 @@ export function GroupDetailScreen({
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
   const tabsStorageKey = useTabOrderStorageKey("groupDetail");
-  const [activeTab, setActiveTab] = React.useState("details");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [detailForDelete, setDetailForDelete] = React.useState<Group | null>(null);
@@ -153,13 +156,26 @@ export function GroupDetailScreen({
 
   const detailTabs = React.useMemo<AppTabItem[]>(
     () => [
-      { id: "details", label: tAudit("tabDetails") },
-      { id: "attachments", label: tCommon("attachmentsTab.title") },
-      { id: "notes", label: tCommon("notesTab.title") },
+      { id: "details", label: tCommon("relatedList.overview") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
   );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
+      { id: "attachments", label: tCommon("attachmentsTab.title") },
+      { id: "notes", label: tCommon("notesTab.title") },
+    ],
+    [tCommon],
+  );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "details",
+    syncUrl: !embedded,
+  });
 
   return (
     <EntityDetailScreen
@@ -179,14 +195,15 @@ export function GroupDetailScreen({
       }}
       headerExtension={
         embedded ? undefined : (
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={setActiveTab}
+          onValueChange={changeTab}
+          overviewTabId="details"
           storageKey={tabsStorageKey}
           ariaLabel={t("detail.backAria")}
           panelIdPrefix="group-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
         )
       }
@@ -216,18 +233,17 @@ export function GroupDetailScreen({
         />
       }
     >
-      {({ detail, dateFmt, retry }) =>
-        !embedded && activeTab === "attachments" ? (
-          <GroupAttachmentsTab detail={detail} onSaved={retry} />
-        ) : !embedded && activeTab === "notes" ? (
-          <EntityNotesTab detailPath={GROUP_PATHS.detail(detail.id)} />
-        ) : !embedded && activeTab === "timeline" ? (
-          <EntityAuditTimeline
-            module={AUDIT_TRAIL_MODULES.group}
-            objectId={detail.id}
-            dateFmt={dateFmt}
-          />
-        ) : (
+      {({ detail, dateFmt, retry }) => {
+        if (!embedded && activeTab === "timeline") {
+          return (
+            <EntityAuditTimeline
+              module={AUDIT_TRAIL_MODULES.group}
+              objectId={detail.id}
+              dateFmt={dateFmt}
+            />
+          );
+        }
+        const body = (
           <GroupDetailBody
             detail={detail}
             dateFmt={dateFmt}
@@ -244,8 +260,24 @@ export function GroupDetailScreen({
                 : undefined
             }
           />
-        )
-      }
+        );
+        if (embedded) return body;
+        return (
+          <EntityRelatedListLayout
+            scope="group"
+            overview={body}
+            sections={related.map((s) => ({
+              ...s,
+              render: () =>
+                s.id === "attachments" ? (
+                  <GroupAttachmentsTab detail={detail} onSaved={retry} />
+                ) : (
+                  <EntityNotesTab detailPath={GROUP_PATHS.detail(detail.id)} />
+                ),
+            }))}
+          />
+        );
+      }}
     </EntityDetailScreen>
   );
 }

@@ -17,6 +17,10 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
   EntityHistoryTab,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import {
@@ -26,7 +30,7 @@ import {
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import type { AppTabItem } from "@/shared/ui";
 
 function siteClientId(site: Site): number | null {
   if (typeof site.client === "number" && Number.isFinite(site.client) && site.client > 0) return site.client;
@@ -54,18 +58,28 @@ export function SiteDetailScreen({ siteId }: Props) {
   const tCommon = useTranslations("Dashboard.common");
   const tabsStorageKey = useTabOrderStorageKey("siteDetail");
   const [clientNameById, setClientNameById] = React.useState<Record<number, string>>({});
-  const [activeTab, setActiveTab] = React.useState("details");
-
   const detailTabs = React.useMemo<AppTabItem[]>(
     () => [
-      { id: "details", label: tAudit("tabDetails") },
-      { id: "attachments", label: tCommon("attachmentsTab.title") },
-      { id: "notes", label: tCommon("notesTab.title") },
-      { id: "history", label: tCommon("historyTab.title") },
+      { id: "details", label: tCommon("relatedList.overview") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
   );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
+      { id: "attachments", label: tCommon("attachmentsTab.title") },
+      { id: "notes", label: tCommon("notesTab.title") },
+      { id: "history", label: tCommon("historyTab.title"), defaultOpen: false },
+    ],
+    [tCommon],
+  );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "details",
+  });
 
   React.useEffect(() => {
     let cancelled = false;
@@ -111,14 +125,15 @@ export function SiteDetailScreen({ siteId }: Props) {
         retry: t("detail.retry"),
       }}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={setActiveTab}
+          onValueChange={changeTab}
+          overviewTabId="details"
           storageKey={tabsStorageKey}
           ariaLabel={tAudit("tabTimeline")}
           panelIdPrefix="site-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
       }
       actions={({ listBack }) => (
@@ -140,6 +155,24 @@ export function SiteDetailScreen({ siteId }: Props) {
           ) : error ? (
             <EntityDetailErrorState message={error} retryLabel={t("detail.retry")} onRetry={retry} />
           ) : detail && activeTab === "details" ? (
+            <EntityRelatedListLayout
+              scope="site"
+              sections={related.map((s) => ({
+                ...s,
+                render: () => {
+                  switch (s.id) {
+                    case "attachments":
+                      return <SiteAttachmentsTab detail={detail} onSaved={retry} />;
+                    case "notes":
+                      return <EntityNotesTab detailPath={SITE_PATHS.detail(detail.id)} />;
+                    case "history":
+                      return <EntityHistoryTab scope={{ kind: "site", id: detail.id }} categories={["quotations"]} />;
+                    default:
+                      return null;
+                  }
+                },
+              }))}
+              overview={
             <SiteDetailBody
               detail={detail}
               dateFmt={dateFmt}
@@ -160,14 +193,7 @@ export function SiteDetailScreen({ siteId }: Props) {
                 },
               ]}
             />
-          ) : detail && activeTab === "attachments" ? (
-            <SiteAttachmentsTab detail={detail} onSaved={retry} />
-          ) : detail && activeTab === "notes" ? (
-            <EntityNotesTab detailPath={SITE_PATHS.detail(detail.id)} />
-          ) : detail && activeTab === "history" ? (
-            <EntityHistoryTab
-              scope={{ kind: "site", id: detail.id }}
-              categories={["quotations"]}
+              }
             />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline

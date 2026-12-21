@@ -79,6 +79,7 @@ export const routes = {
     settingsProfiles: "/settings/profiles",
     settingsPersonalProfile: "/settings/personal-profile",
     settingsCompanySettings: "/settings/company-settings",
+    settingsInventory: "/settings/inventory",
     documentation: "/documentation",
     settingsModules: "/settings/modules",
     settingsProjectForms: "/settings/project-type-forms",

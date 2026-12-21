@@ -1216,18 +1216,6 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                 />
               </FieldGroup>
             </FormFieldRow>
-            <FormFieldRow cols="2" from="md" className="gap-4">
-              <FieldGroup label={tModal("installationHours")} htmlFor="composite-installation-hours">
-                <NumericInput
-                  id="composite-installation-hours"
-                  maxDecimals={2}
-                  value={installationHours}
-                  onChange={setInstallationHours}
-                  placeholder={tModal("installationHoursPlaceholder")}
-                  disabled={submitting}
-                />
-              </FieldGroup>
-            </FormFieldRow>
             <FormSubsection title={tModal("fulfilmentDetails")}>
               <FormFieldRow cols="2" from="md" className="gap-4">
                 <FieldGroup label={tModal("dimensions")} htmlFor="composite-dimensions">

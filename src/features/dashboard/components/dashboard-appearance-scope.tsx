@@ -131,6 +131,7 @@ export function DashboardAppearanceScope({ children, className }: Props) {
     fontSize,
     sidebarLayout,
     formLabelPlacement,
+    formLabelAlign,
     requiredIndicator,
     detailRowLineWidth,
     detailRowLineStyle,
@@ -143,6 +144,7 @@ export function DashboardAppearanceScope({ children, className }: Props) {
       fontSize: s.fontSize,
       sidebarLayout: s.sidebarLayout,
       formLabelPlacement: s.formLabelPlacement,
+      formLabelAlign: s.formLabelAlign,
       requiredIndicator: s.requiredIndicator,
       detailRowLineWidth: s.detailRowLineWidth,
       detailRowLineStyle: s.detailRowLineStyle,
@@ -222,6 +224,7 @@ export function DashboardAppearanceScope({ children, className }: Props) {
     root.setAttribute("data-font-size", String(fontSize));
     root.setAttribute("data-font-family", fontFamily);
     root.setAttribute("data-form-label", formLabelPlacement);
+    root.setAttribute("data-form-label-align", formLabelAlign);
     root.setAttribute("data-required-indicator", requiredIndicator);
     root.setAttribute("data-detail-row-line-width", detailRowLineWidth);
     root.setAttribute("data-detail-row-line-style", detailRowLineStyle);
@@ -231,6 +234,7 @@ export function DashboardAppearanceScope({ children, className }: Props) {
     fontFamily,
     fontSize,
     formLabelPlacement,
+    formLabelAlign,
     requiredIndicator,
     detailRowLineWidth,
     detailRowLineStyle,
@@ -249,6 +253,7 @@ export function DashboardAppearanceScope({ children, className }: Props) {
       style={style}
       data-sidebar-layout={sidebarLayout}
       data-form-label={formLabelPlacement}
+      data-form-label-align={formLabelAlign}
       data-required-indicator={requiredIndicator}
       data-detail-row-line-width={detailRowLineWidth}
       data-detail-row-line-style={detailRowLineStyle}

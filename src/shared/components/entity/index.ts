@@ -30,6 +30,14 @@ export { entityCol } from "./entity-table-columns";
 export type { EntityTableColumn, EntityTableCellVariant, ColumnLayoutOpts } from "./entity-table-columns";
 export { entityResponsiveClass } from "./entity-table-columns";
 export { EntityHistoryTab } from "./entity-history-tab";
+export {
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  RelatedListToggle,
+  requestRelatedListSection,
+  useRelatedListDetailTabs,
+} from "./entity-related-list";
+export type { RelatedListNavItem, RelatedListSection } from "./entity-related-list";
 export type {
   EntityHistoryCategory,
   EntityHistoryScope,

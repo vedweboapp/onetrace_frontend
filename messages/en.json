@@ -389,6 +389,11 @@
         "copyTo": "Copy to",
         "moreActions": "More actions"
       },
+      "relatedList": {
+        "title": "Related List",
+        "sections": "Sections",
+        "overview": "Overview"
+      },
       "notesTab": {
         "title": "Notes",
         "noteTitle": "Title",
@@ -705,6 +710,7 @@
       "profiles": "Profiles",
       "personalProfile": "Personal Profile",
       "companySettings": "Company Settings",
+      "inventory": "Inventory",
       "documentation": "Documentation",
       "formBuilder": "Modules",
       "projectForms": "Project Forms",
@@ -1473,6 +1479,14 @@
         "left": "Left",
         "right": "Right"
       },
+      "labelAlignLabel": "Label Alignment",
+      "labelAligns": {
+        "left": "Left",
+        "right": "Right"
+      },
+      "labelAlignSampleShort": "Name",
+      "labelAlignSampleLong": "Phone number",
+      "labelAlignTopHint": "Alignment applies when labels are placed left or right of the field.",
       "requiredIndicatorLabel": "Required Field Indicator",
       "requiredIndicatorHint": "How mandatory fields are marked across the app.",
       "requiredIndicators": {
@@ -6244,6 +6258,180 @@
     "settings": {
       "title": "Settings",
       "body": "Account and workspace settings will go here."
+    },
+    "inventorySettings": {
+      "metaTitle": "Inventory Settings",
+      "tabsAria": "Inventory settings sections",
+      "tabs": {
+        "general": "General",
+        "items": "Items",
+        "quotations": "Quotations",
+        "labourRates": "Labour Rates"
+      },
+      "save": "Save Changes",
+      "discard": "Discard",
+      "retry": "Retry",
+      "unsavedChanges": "You have unsaved changes.",
+      "unsavedElsewhere": "You have unsaved changes in General, Items or Quotations.",
+      "savedToast": "Inventory settings saved",
+      "saveError": "Could not save inventory settings. Try again.",
+      "loadFallback": "Couldn't load saved settings. Showing defaults — saving will store them.",
+      "general": {
+        "title": "General Preferences",
+        "description": "Control how stock is tracked and the default units used across items.",
+        "stockSection": "Stock Tracking",
+        "stockSectionHint": "Applies to all goods in your catalogue.",
+        "enableStockTracking": "Track stock quantities",
+        "enableStockTrackingHint": "Keep on-hand quantity updated from receives, dispatches and returns.",
+        "allowNegativeStock": "Allow negative stock",
+        "allowNegativeStockHint": "Let dispatches go ahead even when quantity on hand is not enough.",
+        "notifyReorder": "Notify at reorder level",
+        "notifyReorderHint": "Highlight items when their quantity falls to the reorder level.",
+        "unitsSection": "Default Units",
+        "unitsSectionHint": "Pre-selected when creating new items. Each item can still override them.",
+        "dimensionUnit": "Dimension unit",
+        "weightUnit": "Weight unit",
+        "quantityDecimals": "Quantity decimal places",
+        "quantityDecimalsHint": "Example: {sample}"
+      },
+      "items": {
+        "title": "Item Preferences",
+        "description": "Choose which item fields must be unique and which one is encoded in barcodes.",
+        "barcodeSection": "Barcode",
+        "barcodeSectionHint": "Generate barcodes for items from one of their unique fields.",
+        "enableBarcode": "Generate barcodes for items",
+        "enableBarcodeHint": "A barcode is created from the selected field when an item is saved.",
+        "barcodeFormat": "Barcode format",
+        "barcodeFormatHint": "Pick the symbology your scanners and labels support.",
+        "formats": {
+          "code128": "Code 128",
+          "ean13": "EAN-13",
+          "upca": "UPC-A",
+          "qr": "QR Code"
+        },
+        "formatNumericWarning": "{field} can contain letters, but this format only encodes numbers. Code 128 or QR Code is safer.",
+        "fieldsSection": "Unique Fields",
+        "fieldsSectionHint": "Unique fields can't repeat across items. The barcode field is always unique.",
+        "colField": "Field",
+        "colUnique": "Unique",
+        "colBarcode": "Barcode",
+        "fields": {
+          "name": "Item Name",
+          "sku": "SKU",
+          "upc": "UPC",
+          "ean": "EAN",
+          "mpn": "MPN",
+          "isbn": "ISBN"
+        },
+        "fieldHints": {
+          "name": "Display name of the item",
+          "sku": "Stock keeping unit",
+          "upc": "Universal Product Code (12 digits)",
+          "ean": "International Article Number (13 digits)",
+          "mpn": "Manufacturer Part Number",
+          "isbn": "International Standard Book Number"
+        },
+        "uniqueAria": "Make {field} unique",
+        "lockedByBarcode": "Required because this field is used for barcodes",
+        "useForBarcode": "Use",
+        "barcodeSelected": "Barcode field",
+        "autoMarkedUnique": "{field} was marked as unique because barcode values must be unique.",
+        "barcodeDisabledNote": "Turn on barcode generation above to choose a barcode field.",
+        "barcodeFieldRequired": "Select a barcode field, or turn barcode generation off.",
+        "previewSection": "Preview",
+        "previewSectionHint": "How a label will look with the current choice (sample value).",
+        "previewField": "Field",
+        "previewFormat": "Format",
+        "previewSample": "Sample"
+      },
+      "quotations": {
+        "title": "Quotation Preferences",
+        "description": "Defaults applied when creating new quotations.",
+        "numberingSection": "Numbering & Validity",
+        "numberingSectionHint": "How new quotation numbers look and how long they stay valid.",
+        "prefix": "Quotation number prefix",
+        "prefixPreview": "Next number looks like",
+        "validity": "Valid for",
+        "validityHint": "Expiry date is set this many days after the quote date.",
+        "validityInvalid": "Quotation validity must be at least 1 day.",
+        "days": "days",
+        "pricingSection": "Pricing",
+        "pricingSectionHint": "Starting values for line pricing and labour.",
+        "defaultMarkup": "Default markup",
+        "defaultMarkupHint": "Used when an item has no markup of its own.",
+        "defaultLabourRate": "Default labour rate",
+        "noLabourRate": "No default",
+        "noLabourRatesYet": "No active labour rates yet",
+        "clearLabourRate": "Clear default labour rate",
+        "manageLabourRates": "Manage labour rates",
+        "termsSection": "Default Terms & Conditions",
+        "termsSectionHint": "Pre-filled on every new quotation. Can be edited per quote.",
+        "termsPlaceholder": "e.g. Prices are valid for 30 days. 50% deposit required to confirm the order."
+      },
+      "labourRates": {
+        "title": "Labour Rates",
+        "description": "Rates used to price labour on quotations and jobs.",
+        "add": "Add Labour Rate",
+        "edit": "Edit",
+        "delete": "Delete",
+        "activate": "Activate",
+        "deactivate": "Deactivate",
+        "setDefault": "Set as default",
+        "defaultBadge": "Default",
+        "searchPlaceholder": "Search labour rates",
+        "table": {
+          "name": "Name",
+          "rate": "Rate",
+          "status": "Status",
+          "created": "Created",
+          "actions": "Actions"
+        },
+        "status": {
+          "active": "Active",
+          "inactive": "Inactive"
+        },
+        "units": {
+          "per_hour": "Per hour",
+          "per_day": "Per day",
+          "fixed": "Fixed"
+        },
+        "unitsShort": {
+          "per_hour": "/ hr",
+          "per_day": "/ day",
+          "fixed": "fixed"
+        },
+        "emptyTitle": "No Labour Rates Yet",
+        "emptyDescription": "Add rates like Installer, Electrician or Overtime to reuse them on quotations.",
+        "loadError": "Could not load labour rates. Try again.",
+        "saveError": "Could not save the labour rate. Try again.",
+        "pageLabel": "Showing {start}-{end} of {total} labour rates",
+        "modal": {
+          "createTitle": "New Labour Rate",
+          "editTitle": "Edit Labour Rate",
+          "name": "Name",
+          "namePlaceholder": "e.g. Installer",
+          "rate": "Rate",
+          "unit": "Charged",
+          "description": "Description",
+          "descriptionPlaceholder": "Optional note shown to your team",
+          "default": "Default rate",
+          "defaultHint": "Pre-selected when adding labour to a quotation.",
+          "active": "Active",
+          "activeHint": "Inactive rates can't be picked on new quotations.",
+          "save": "Save",
+          "cancel": "Cancel"
+        },
+        "validationName": "Enter a name.",
+        "validationRate": "Enter a rate of 0 or more.",
+        "created": "Labour rate created",
+        "saved": "Labour rate updated",
+        "deleted": "Labour rate deleted",
+        "defaultSetToast": "Default labour rate updated",
+        "activatedToast": "Labour rate activated",
+        "deactivatedToast": "Labour rate deactivated",
+        "deleteConfirmTitle": "Delete This Labour Rate?",
+        "deleteConfirmBody": "Existing quotations keep their prices. This action cannot be undone."
+      }
     },
     "taxes": {
       "metaTitle": "Taxes",

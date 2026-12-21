@@ -17,7 +17,14 @@ import {
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 import { PurchaseReceiveAttachmentsTab } from "@/features/purchase-receives/components/purchase-receive-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
-import { EntityDetailEditButton, EntityDetailScreen } from "@/shared/components/entity";
+import {
+  EntityDetailEditButton,
+  EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
+} from "@/shared/components/entity";
 import {
   DetailBusinessCard,
   DetailBusinessCardAvatar,
@@ -27,7 +34,6 @@ import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { CustomizableAppTabs } from "@/shared/ui";
 import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 
 type Props = {
@@ -50,7 +56,6 @@ export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
     [],
   );
 
-  const [activeTab, setActiveTab] = React.useState<"overview" | "lineItems" | "attachments" | "notes" | "timeline">("overview");
   const [vendorNames, setVendorNames] = React.useState<Record<number, string>>({});
 
   React.useEffect(() => {
@@ -87,13 +92,25 @@ export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
   const detailTabs = React.useMemo(
     () => [
       { id: "overview", label: t("tabs.overview") },
+      { id: "timeline", label: tAudit("tabTimeline") },
+    ],
+    [t, tAudit],
+  );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
       { id: "lineItems", label: t("tabs.lineItems") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
-      { id: "timeline", label: tAudit("tabTimeline") },
     ],
-    [t, tAudit, tCommon],
+    [t, tCommon],
   );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "overview",
+  });
 
   return (
     <EntityDetailScreen<PurchaseReceiveDetail>
@@ -158,11 +175,15 @@ export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
         );
       }}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={(id) => setActiveTab(id as "overview" | "lineItems" | "attachments" | "notes" | "timeline")}
+          onValueChange={changeTab}
+          overviewTabId="overview"
           storageKey={tabsStorageKey}
+          ariaLabel={t("detail.backAria")}
+          panelIdPrefix="purchase-receive-detail-tab"
         />
       }
       actions={({ listBack }) => (
@@ -190,33 +211,15 @@ export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
             </div>
           );
         }
-        if (activeTab === "attachments") {
-          return (
-            <div
-              role="tabpanel"
-              id={`purchase-receive-detail-tab-${activeTab}`}
-              aria-labelledby={`purchase-receive-detail-tab-trigger-${activeTab}`}
-              className={entityDetailTabPanelClassName}
-            >
-              <PurchaseReceiveAttachmentsTab
-                detail={detail}
-                onSaved={retry}
-              />
-            </div>
-          );
-        }
-        if (activeTab === "notes") {
-          return (
-            <div
-              role="tabpanel"
-              id={`purchase-receive-detail-tab-${activeTab}`}
-              aria-labelledby={`purchase-receive-detail-tab-trigger-${activeTab}`}
-              className={entityDetailTabPanelClassName}
-            >
-              <EntityNotesTab detailPath={PURCHASE_RECEIVE_PATHS.detail(detail.id)} />
-            </div>
-          );
-        }
+        const body = (bodyTab: "overview" | "lineItems") => (
+          <PurchaseReceiveDetailBody
+            detail={detail}
+            activeTab={bodyTab}
+            statusLabel={statusLabel}
+            vendorNames={vendorNames}
+            dateFmt={dateFmt}
+          />
+        );
         return (
           <div
             role="tabpanel"
@@ -224,12 +227,20 @@ export function PurchaseReceiveDetailScreen({ purchaseReceiveId }: Props) {
             aria-labelledby={`purchase-receive-detail-tab-trigger-${activeTab}`}
             className={entityDetailTabPanelClassName}
           >
-            <PurchaseReceiveDetailBody
-              detail={detail}
-              activeTab={activeTab}
-              statusLabel={statusLabel}
-              vendorNames={vendorNames}
-              dateFmt={dateFmt}
+            <EntityRelatedListLayout
+              scope="purchaseReceive"
+              overview={body("overview")}
+              sections={related.map((s) => ({
+                ...s,
+                render: () =>
+                  s.id === "lineItems" ? (
+                    body("lineItems")
+                  ) : s.id === "attachments" ? (
+                    <PurchaseReceiveAttachmentsTab detail={detail} onSaved={retry} />
+                  ) : (
+                    <EntityNotesTab detailPath={PURCHASE_RECEIVE_PATHS.detail(detail.id)} />
+                  ),
+              }))}
             />
           </div>
         );
