@@ -83,7 +83,7 @@ export function DetailPageHeader({
               </Link>
             ) : null}
             <div className="min-w-0 flex-1">
-              <h1 className="min-w-0 truncate text-[15px] font-semibold leading-tight tracking-tight text-slate-900 dark:text-slate-100">
+              <h1 className="min-w-0 truncate text-base font-semibold leading-tight tracking-[-0.01em] text-slate-900 dark:text-slate-100">
                 {titleLoading ? <DetailPageHeaderTitleSkeleton /> : title}
               </h1>
               {titleLoading && title ? <span className="sr-only">{title}</span> : null}

@@ -131,14 +131,8 @@ export function EntityAttachmentsTab({
         loadError={null}
         isEmpty={rows.length === 0}
         toolbar={
-          <div className={detailTabToolbarClassName}>
-            <div className="min-w-0 flex-1 text-left">
-              <h2 className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-                {t("title")}
-              </h2>
-              <p className="mt-0.5 max-w-2xl text-sm text-slate-500 dark:text-slate-400">{t("subtitle")}</p>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">{addFilesButton}</div>
+          <div className={cn(detailTabToolbarClassName, "justify-end")} aria-label={t("title")}>
+            {addFilesButton}
           </div>
         }
         loadingFallback={null}

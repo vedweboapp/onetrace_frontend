@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import type { Vendor, VendorTypeValue } from "@/features/vendors/types/vendor.types";
+import type { Vendor, VendorTypeRef, VendorTypeValue } from "@/features/vendors/types/vendor.types";
+import { getVendorTypeRows } from "@/features/vendors/utils/vendor-nested-fields.util";
+import { VendorTypeChipGroup } from "@/features/vendor-types/components/vendor-type-chip";
 import {
   CheckmarkSelect,
   LineItemsAddBar,
@@ -18,6 +20,7 @@ export type ItemSupplierOption = {
   value: string;
   label: string;
   type?: string;
+  typeRows?: VendorTypeRef[];
   email?: string;
   phone?: string;
 };
@@ -26,16 +29,24 @@ function formatVendorTypes(raw: VendorTypeValue | undefined): string {
   if (!raw) return "";
   const list = Array.isArray(raw) ? raw : [raw];
   const names = list
-    .map((entry) => (typeof entry === "object" && entry !== null ? entry.name?.trim() : ""))
+    .map((entry: unknown) =>
+      typeof entry === "string"
+        ? entry.trim()
+        : typeof entry === "object" && entry !== null && "name" in entry && typeof (entry as { name?: unknown }).name === "string"
+          ? (entry as { name: string }).name.trim()
+          : "",
+    )
     .filter((n): n is string => Boolean(n));
   return names.join(", ");
 }
 
 export function vendorToSupplierOption(v: Vendor): ItemSupplierOption {
+  const typeRows = getVendorTypeRows(v);
   return {
     value: String(v.id),
     label: v.name,
-    type: formatVendorTypes(v.vendor_types ?? v.types ?? v.type),
+    type: typeRows.map((t) => t.name).join(", ") || formatVendorTypes(v.vendor_types ?? v.types ?? v.type),
+    typeRows,
     email: v.email?.trim() ?? "",
     phone: v.phone?.trim() ?? "",
   };
@@ -143,7 +154,11 @@ export function ItemSuppliersTable({
                 />
               </LineItemsCell>
               <LineItemsCell className={mutedCell}>
-                {picked?.type || "—"}
+                {picked?.typeRows && picked.typeRows.length > 0 ? (
+                  <VendorTypeChipGroup rows={picked.typeRows} maxVisible={2} />
+                ) : (
+                  picked?.type || "—"
+                )}
               </LineItemsCell>
               <LineItemsCell className={mutedCell}>
                 {picked?.email || "—"}

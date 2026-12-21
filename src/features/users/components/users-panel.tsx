@@ -135,19 +135,22 @@ export function UsersPanel() {
       c.text("profile", t("table.profile"), (r) => profileLabel(r)),
       c.text("invite", t("table.inviteStatus"), (r) => r.user_detail.invite_status ?? "—"),
       c.date("created", t("table.created"), (r) => r.created_at, dateFmt),
-      c.actions("actions", t("table.actions"), (row) => (
-        <DataTableRowActionsMenu
-          menuAriaLabel={tList("openRowActions")}
-          items={[
-            {
-              id: "edit",
-              label: t("edit"),
-              icon: Pencil,
-              onSelect: () => router.push(buildPathWithStoredBack(`${pathname}/${row.id}/edit`, listHref)),
-            },
-          ]}
-        />
-      )),
+      c.custom("actions", "", (row) => (
+        <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          <button
+            type="button"
+            title={t("edit")}
+            aria-label={t("edit")}
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(buildPathWithStoredBack(`${pathname}/${row.id}/edit`, listHref));
+            }}
+            className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          >
+            <Pencil className="size-3.5" />
+          </button>
+        </div>
+      ), { headerClassName: "w-16 text-right", cellClassName: "w-16 text-right" }),
     ];
   }, [t, tList, dateFmt, router, pathname, listHref]);
 

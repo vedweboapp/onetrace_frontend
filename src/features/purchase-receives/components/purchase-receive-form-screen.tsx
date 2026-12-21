@@ -227,9 +227,9 @@ export function PurchaseReceiveFormScreen({ mode, purchaseReceiveId }: Props) {
         ) : screenError ? (
           <p className="p-6 text-sm text-red-600 dark:text-red-400">{screenError}</p>
         ) : (
-          <form id="pr-upsert-form" className="space-y-10 p-4 sm:p-6" noValidate onSubmit={handleSubmit(submit)}>
+          <form id="pr-upsert-form" className="dashboard-form-body" noValidate onSubmit={handleSubmit(submit)}>
             <section className="space-y-6">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <h2 className="dashboard-form-section-title">
                 {t("sections.basic")}
               </h2>
               <FormFieldRow cols="2">
@@ -339,7 +339,7 @@ export function PurchaseReceiveFormScreen({ mode, purchaseReceiveId }: Props) {
 
             <section className="space-y-4">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <h2 className="dashboard-form-section-title">
                   {t("sections.lineItems")}
                 </h2>
                 <AppButton
@@ -458,7 +458,7 @@ export function PurchaseReceiveFormScreen({ mode, purchaseReceiveId }: Props) {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <h2 className="dashboard-form-section-title">
                 {t("sections.notes")}
               </h2>
               <FieldGroup label={t("fields.notes")} htmlFor="pr-notes">

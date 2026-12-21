@@ -27,15 +27,15 @@ export { FormFieldSpanFull as DetailFieldSpanFull };
 
 /** Vertical stack for detail sections with clear CRM-style horizontal rules. */
 export const detailPageStackClassName =
-  "flex flex-col divide-y divide-slate-200/90 dark:divide-slate-800";
+  "flex flex-col divide-y divide-slate-100 dark:divide-slate-800/80";
 
 /** Flat detail body: no extra padding inside the white record shell. */
 export const detailPageBodyPaddingClassName = "!px-0 !py-0 sm:!px-0 sm:!py-0";
 
 /** Shared flat section chrome (title row + body padding). */
 export const detailFlatSectionHeaderClassName =
-  "flex flex-row items-center justify-between gap-2 px-4 py-2.5 sm:px-5 sm:py-3";
-export const detailFlatSectionBodyClassName = "px-4 pt-2.5 pb-4 sm:px-5 sm:pt-3 sm:pb-4";
+  "flex flex-row items-center justify-between gap-2 px-4 pt-4 pb-1 sm:px-5";
+export const detailFlatSectionBodyClassName = "px-4 pt-1 pb-4 sm:px-5";
 export const detailFlatSectionTitleClassName =
   "text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100";
 

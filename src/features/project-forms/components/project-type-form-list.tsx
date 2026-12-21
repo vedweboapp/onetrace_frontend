@@ -276,7 +276,7 @@ const ProjectTypeFormList = () => {
     const pageRange = getListPageRange(pagination);
 
     return (
-            <div className="flex h-full min-h-0 flex-1 flex-col gap-2 overflow-hidden sm:gap-3">
+            <div className="flex h-[calc(100dvh-5.5rem)] min-h-0 flex-col gap-2 overflow-hidden sm:gap-3">
             <div className="flex shrink-0 items-center justify-between gap-3">
                 <ListPageSearchField 
                     value={search}
@@ -336,15 +336,15 @@ const ProjectTypeFormList = () => {
                                     wrap ? "table-auto" : "table-fixed",
                                 )}
                             >
-                                <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50">
+                                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
                                     <tr>
-                                        <th className="px-4 py-3 text-left font-semibold text-slate-700 dark:text-slate-300">{t("table.formName")}</th>
-                                        <th className="px-4 py-3 text-left font-semibold text-slate-700 dark:text-slate-300">{t("table.apiName")}</th>
-                                        <th className="px-4 py-3 text-left font-semibold text-slate-700 dark:text-slate-300">{t("table.projectType")}</th>
-                                        <th className="px-4 py-3 text-left font-semibold text-slate-700 dark:text-slate-300">{t("table.installationType")}</th>
-                                        <th className="px-4 py-3 text-left font-semibold text-slate-700 dark:text-slate-300">{t("table.created")}</th>
-                                        <th className="px-4 py-3 text-left font-semibold text-slate-700 dark:text-slate-300">{t("table.updated")}</th>
-                                        <th className="px-4 py-3 pr-6 text-right font-semibold text-slate-700 dark:text-slate-300 w-24">Action</th>
+                                        <th className="px-4 py-3 text-left">{t("table.formName")}</th>
+                                        <th className="px-4 py-3 text-left">{t("table.apiName")}</th>
+                                        <th className="px-4 py-3 text-left">{t("table.projectType")}</th>
+                                        <th className="px-4 py-3 text-left">{t("table.installationType")}</th>
+                                        <th className="px-4 py-3 text-left">{t("table.created")}</th>
+                                        <th className="px-4 py-3 text-left">{t("table.updated")}</th>
+                                        <th className="w-24 px-4 py-3 pr-6 text-right" />
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -364,10 +364,10 @@ const ProjectTypeFormList = () => {
                                                         `${routes.dashboard.settingsProjectForms}/create?purpose=edit_project_form&layout_id=${row.id}`,
                                                     )
                                                 }
-                                                className="cursor-pointer border-b border-slate-100 hover:bg-slate-50/50 dark:border-slate-800 dark:hover:bg-slate-900/30"
+                                                className="group cursor-pointer border-b border-slate-100 hover:bg-slate-50/50 dark:border-slate-800 dark:hover:bg-slate-900/30"
                                             >
                                                 <td className={cn("px-4 py-3", cellTextClass)} title={!wrap ? name : undefined}>
-                                                    <span className={cn("font-medium text-slate-800 dark:text-slate-100", cellTextClass)}>
+                                                    <span className={cn("font-medium text-[color:var(--dash-accent)] hover:underline", cellTextClass)}>
                                                         {name}
                                                     </span>
                                                 </td>
@@ -410,36 +410,30 @@ const ProjectTypeFormList = () => {
                                                         </div>
                                                     )}
                                                 </td>
-                                                <td className="px-4 py-3 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
-                                                    <DataTableRowActionsMenu
-                                                        menuAriaLabel="Form actions"
-                                                        items={
-                                                            activeTab === "drafts"
-                                                                ? [
-                                                                      {
-                                                                          id: "edit",
-                                                                          label: "Edit",
-                                                                          icon: Pencil,
-                                                                          onSelect: () => handleEditForm(row),
-                                                                      },
-                                                                      {
-                                                                          id: "publish",
-                                                                          label: "Publish",
-                                                                          icon: Send,
-                                                                          onSelect: () => void handlePublishForm(row),
-                                                                          disabled: togglingId === row.id,
-                                                                      },
-                                                                  ]
-                                                                : [
-                                                                      {
-                                                                          id: "edit",
-                                                                          label: "Edit",
-                                                                          icon: Pencil,
-                                                                          onSelect: () => handleEditForm(row),
-                                                                      },
-                                                                  ]
-                                                        }
-                                                    />
+                                                <td className="w-24 px-4 py-3 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
+                                                    <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                                                        {activeTab === "drafts" ? (
+                                                            <button
+                                                                type="button"
+                                                                disabled={togglingId === row.id}
+                                                                onClick={() => void handlePublishForm(row)}
+                                                                title="Publish"
+                                                                aria-label="Publish"
+                                                                className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-[color:var(--dash-accent)] disabled:opacity-50 dark:hover:bg-slate-800"
+                                                            >
+                                                                <Send className="size-3.5" />
+                                                            </button>
+                                                        ) : null}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleEditForm(row)}
+                                                            title="Edit"
+                                                            aria-label="Edit"
+                                                            className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                                                        >
+                                                            <Pencil className="size-3.5" />
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );

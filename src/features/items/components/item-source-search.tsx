@@ -74,7 +74,9 @@ export function ItemSourceSearch({
   const [panelStyle, setPanelStyle] = React.useState<React.CSSProperties | null>(null);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
-  const [source, setSource] = React.useState<ItemSource>(sources[0] ?? "item");
+  const [source, setSource] = React.useState<"all" | ItemSource>(
+    sources.length > 1 ? "all" : (sources[0] ?? "item"),
+  );
   const [items, setItems] = React.useState<Item[]>([]);
   const [prebuilds, setPrebuilds] = React.useState<CompositeItem[]>([]);
   const [catalogue, setCatalogue] = React.useState<CatalogueRow[]>([]);
@@ -195,30 +197,67 @@ export function ItemSourceSearch({
       return out;
     }
 
-    const list: Item[] = source === "prebuild" ? (prebuilds as unknown as Item[]) : items;
-    for (const row of list) {
-      if (excludeIds?.has(row.id)) continue;
-      const name = row.name?.trim() || `#${row.id}`;
-      if (!match(name, row.sku != null ? String(row.sku) : "")) continue;
-      out.push({
-        key: String(row.id),
-        itemId: row.id,
-        name,
-        item: row,
-        source,
-        subtitle: row.sku ? String(row.sku) : undefined,
-        hours: parseItemNumber(row.installation_hours),
-      });
-      if (out.length >= MAX_RESULTS) break;
-    }
-    return out;
-  }, [catalogue, excludeIds, itemById, items, prebuilds, query, source]);
+    const appendItems = (list: Item[], rowSource: ItemSource, seenIds: Set<number>) => {
+      for (const row of list) {
+        if (excludeIds?.has(row.id) || seenIds.has(row.id)) continue;
+        const name = row.name?.trim() || `#${row.id}`;
+        if (!match(name, row.sku != null ? String(row.sku) : "")) continue;
+        seenIds.add(row.id);
+        out.push({
+          key: `${rowSource}-${row.id}`,
+          itemId: row.id,
+          name,
+          item: row,
+          source: rowSource,
+          subtitle: row.sku ? String(row.sku) : undefined,
+          hours: parseItemNumber(row.installation_hours),
+        });
+        if (out.length >= MAX_RESULTS) break;
+      }
+    };
 
-  const labels: Record<ItemSource, string> = {
+    if (source === "all") {
+      const seenIds = new Set<number>();
+      if (sources.includes("prebuild")) appendItems(prebuilds as unknown as Item[], "prebuild", seenIds);
+      if (sources.includes("item") && out.length < MAX_RESULTS) appendItems(items, "item", seenIds);
+      if (sources.includes("catalogue") && out.length < MAX_RESULTS) {
+        for (const { entry, groupId, groupName } of catalogue) {
+          if (excludeIds?.has(entry.item) || seenIds.has(entry.item)) continue;
+          const row = itemById.get(entry.item) ?? null;
+          const name = entry.item_name?.trim() || row?.name?.trim() || `#${entry.item}`;
+          if (!match(name, entry.abbreviation, groupName)) continue;
+          seenIds.add(entry.item);
+          const sell = parseItemNumber(entry.item_selling_price ?? entry.selling_price);
+          out.push({
+            key: `cat-${groupId}-${entry.item}`,
+            itemId: entry.item,
+            name,
+            item: row,
+            source: "catalogue",
+            groupId,
+            groupName,
+            catalogueSell: sell > 0 ? sell : undefined,
+            subtitle: groupName,
+            hours: parseItemNumber(row?.installation_hours),
+          });
+          if (out.length >= MAX_RESULTS) break;
+        }
+      }
+      return out;
+    }
+
+    const list: Item[] = source === "prebuild" ? (prebuilds as unknown as Item[]) : items;
+    appendItems(list, source, new Set<number>());
+    return out;
+  }, [catalogue, excludeIds, itemById, items, prebuilds, query, source, sources]);
+
+  const labels: Record<"all" | ItemSource, string> = {
+    all: "All",
     catalogue: t("catalogue"),
     prebuild: t("prebuild"),
     item: t("item"),
   };
+  const radioSources: Array<"all" | ItemSource> = sources.length > 1 ? ["all", ...sources] : sources;
 
   return (
     <div ref={rootRef} className={cn("relative w-full sm:w-80", className)}>
@@ -241,7 +280,7 @@ export function ItemSourceSearch({
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpen(false);
           }}
-          className="h-9 w-full rounded-md border border-slate-200 bg-white pl-8 pr-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          className="h-9 w-full rounded-md border border-slate-200 bg-white pl-8 pr-3 text-sm text-slate-900 outline-none transition focus:border-[color:var(--dash-accent,#111111)] focus:ring-2 focus:ring-[color:var(--dash-accent,#111111)]/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
         />
       </div>
       {open && panelStyle && typeof document !== "undefined" ? createPortal(
@@ -256,7 +295,7 @@ export function ItemSourceSearch({
               aria-label={t("sourceAria")}
               className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900/70"
             >
-              {sources.map((s) => (
+              {radioSources.map((s) => (
                 <label
                   key={s}
                   className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700 dark:text-slate-200"

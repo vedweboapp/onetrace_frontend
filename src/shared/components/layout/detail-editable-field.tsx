@@ -39,8 +39,8 @@ export const detailFieldLabelClassName = cn(
 /** Soft box shared by display + edit — weight/color match list table cells. */
 export const detailValueSurfaceClassName = cn(
   "detail-value-surface flex w-full min-w-0 min-h-[var(--detail-value-height,1.875rem)] items-center rounded-md px-2.5",
-  "text-[length:var(--dash-body-size,0.875rem)] font-normal leading-normal text-slate-700",
-  "dark:text-slate-300",
+  "text-[length:var(--dash-body-size,0.875rem)] font-normal leading-normal text-slate-800",
+  "dark:text-slate-200",
 );
 
 /** Bordered inline edit control — keeps inset padding even when top-label CSS flushes display values. */
@@ -647,7 +647,7 @@ export function DetailEditableField({
               detailValueSurfaceClassName,
               "break-words [overflow-wrap:anywhere]",
               canStartEdit &&
-                "cursor-pointer group-hover/field:bg-slate-100/90 dark:group-hover/field:bg-slate-800/80",
+                "cursor-pointer transition-shadow group-hover/field:shadow-[inset_0_0_0_1px_rgb(226_232_240)] dark:group-hover/field:shadow-[inset_0_0_0_1px_rgb(51_65_85)]",
               locked &&
                 "cursor-not-allowed bg-slate-50/90 dark:bg-slate-900/60",
               editBlocked && editable && "cursor-not-allowed opacity-70",

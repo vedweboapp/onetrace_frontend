@@ -256,7 +256,7 @@ export function UserFormScreen({ mode, userId }: { mode: "create" | "edit"; user
         ) : (
           <form
             id="user-upsert-screen-form"
-            className="space-y-6 p-4 sm:p-6"
+            className="dashboard-form-body"
             noValidate
             onSubmit={handleSubmit(submit)}
           >

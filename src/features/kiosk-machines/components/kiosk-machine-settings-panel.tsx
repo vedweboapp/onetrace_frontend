@@ -300,7 +300,7 @@ export function KioskMachineSettingsPanel() {
       const isActivating = activatingId === row.id;
       const showActivate = hasPairingCode(row);
       return (
-        <div className="flex shrink-0 flex-nowrap items-center justify-end gap-1">
+        <div className="flex shrink-0 flex-nowrap items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
           {showActivate ? (
             <button
               type="button"
@@ -357,12 +357,16 @@ export function KioskMachineSettingsPanel() {
         "created",
         t("table.created"),
         (row) => (
-          <span className="block text-slate-500 dark:text-slate-400">
+          <span className="block whitespace-nowrap pr-3 text-slate-500 dark:text-slate-400">
             {dateFmt.format(new Date(row.created_at))}
           </span>
         ),
+        { headerClassName: "min-w-[11rem]", cellClassName: "min-w-[11rem]" },
       ),
-      c.actions("actions", t("table.actions"), rowActions),
+      c.custom("actions", "", rowActions, {
+        headerClassName: "w-28 min-w-[7rem] text-right",
+        cellClassName: "w-28 min-w-[7rem] text-right",
+      }),
     ];
   }, [t, dateFmt, rowActions]);
 

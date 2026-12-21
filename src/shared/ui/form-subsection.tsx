@@ -12,8 +12,8 @@ export function FormSubsection({
   className?: string;
 }) {
   return (
-    <section className={cn("space-y-3 pt-1", className)}>
-      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
+    <section className={cn("form-subsection space-y-4", className)}>
+      <h3 className="dashboard-form-section-title">{title}</h3>
       {children}
     </section>
   );

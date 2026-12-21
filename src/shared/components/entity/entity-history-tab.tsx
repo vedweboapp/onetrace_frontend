@@ -66,11 +66,11 @@ export function EntityHistoryTab({
   if (categories.length === 0) return null;
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-4", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-3 pt-3", className)}>
       <div
         role="tablist"
         aria-label={t("categoriesAria")}
-        className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800"
+        className="flex flex-wrap gap-4 border-b border-slate-100 dark:border-slate-800"
       >
         {categories.map((id) => {
           const active = category === id;
@@ -82,9 +82,9 @@ export function EntityHistoryTab({
               aria-selected={active}
               onClick={() => setCategory(id)}
               className={cn(
-                "-mb-px border-b-2 px-3 py-2.5 text-sm font-semibold transition sm:px-4",
+                "-mb-px border-b-2 px-0.5 py-2 text-[13px] font-medium transition",
                 active
-                  ? "border-slate-900 text-slate-900 dark:border-sky-400 dark:text-sky-300"
+                  ? "border-[color:var(--dash-accent,#0f172a)] text-[color:var(--dash-accent,#0f172a)]"
                   : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200",
               )}
             >

@@ -7,7 +7,7 @@ export function DashboardChromeSlot() {
   const secondaryRow = useDashboardChromeStore((s) => s.secondaryRow);
   if (!secondaryRow) return null;
   return (
-    <div className="border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+    <div className="border-t border-slate-100 bg-white dark:border-slate-800/70 dark:bg-slate-950">
       {secondaryRow}
     </div>
   );

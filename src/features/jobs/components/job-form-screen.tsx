@@ -37,6 +37,7 @@ import { resolveDefaultJobStatusId } from "@/features/jobs/utils/job-default-sta
 import { fetchGroup, fetchGroupsPage } from "@/features/groups/api/group.api";
 import { formatMoneyDisplay, parseMoneyValue } from "@/features/invoices/utils/invoice-money.util";
 import { fetchItemsPage } from "@/features/items/api/item.api";
+import { ItemSourceSearch } from "@/features/items/components/item-source-search";
 import { fetchProject, fetchProjectsPage } from "@/features/projects/api/project.api";
 import { getProjectTypeId } from "@/features/projects/utils/project-type-id.util";
 import { fetchSite, fetchSitesPage } from "@/features/sites/api/site.api";
@@ -983,9 +984,9 @@ export function JobFormScreen({ mode, jobId }: Props) {
         ) : screenError ? (
           <p className="p-6 text-sm text-red-600 dark:text-red-400">{screenError}</p>
         ) : (
-          <form id="job-upsert-screen-form" className="space-y-8 p-4 sm:p-6" noValidate onSubmit={handleSubmit(submit)}>
+          <form id="job-upsert-screen-form" className="dashboard-form-body" noValidate onSubmit={handleSubmit(submit)}>
             <section className="space-y-6">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <h2 className="dashboard-form-section-title">
                 {t("sections.basic")}
               </h2>
               {/* <FieldGroup label={t("fields.title")} htmlFor="job-title" required>
@@ -1013,7 +1014,7 @@ export function JobFormScreen({ mode, jobId }: Props) {
             </section>
 
             <section className="space-y-6">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <h2 className="dashboard-form-section-title">
                 {t("sections.relations")}
               </h2>
               <FormFieldRow cols="2">
@@ -1155,6 +1156,35 @@ export function JobFormScreen({ mode, jobId }: Props) {
                       </FieldGroup>
                     )}
                   />
+                </FormFieldRow>
+              ) : null}
+
+              {!isProjectJob && (
+                <FormFieldRow cols="2">
+                  <Controller
+                    control={control}
+                    name="forms"
+                    render={({ field }) => (
+                      <FieldGroup label={t("fields.forms")} htmlFor="job-forms">
+                        <MultiCheckSelect
+                          id="job-forms"
+                          options={formOptions}
+                          values={field.value ?? []}
+                          onChange={(next) => field.onChange(next)}
+                          placeholder={t("fields.forms")}
+                          disabled={saving}
+                          invalid={!!errors.forms}
+                          listLabel={t("fields.forms")}
+                          portaled
+                          searchable
+                          onSearchChange={setFormSearch}
+                          onAdd={openFormsSettings}
+                          addAriaLabel={t("placeholders.addForm")}
+                          addLabel={t("placeholders.addForm")}
+                        />
+                      </FieldGroup>
+                    )}
+                  />
                   <Controller
                     control={control}
                     name="job_status"
@@ -1177,37 +1207,6 @@ export function JobFormScreen({ mode, jobId }: Props) {
                         />
                         <FieldErrorText>{errors.job_status?.message}</FieldErrorText>
                       </FieldGroup>
-                    )}
-                  />
-                </FormFieldRow>
-              ) : null}
-
-              {!isProjectJob && (
-                <FormFieldRow cols="1">
-                  <Controller
-                    control={control}
-                    name="forms"
-                    render={({ field }) => (
-                      <div>
-                        <FieldGroup label={t("fields.forms")} htmlFor="job-forms">
-                          <MultiCheckSelect
-                            id="job-forms"
-                            options={formOptions}
-                            values={field.value ?? []}
-                            onChange={(next) => field.onChange(next)}
-                            placeholder={t("fields.forms")}
-                            disabled={saving}
-                            invalid={!!errors.forms}
-                            listLabel={t("fields.forms")}
-                            portaled
-                            searchable
-                            onSearchChange={setFormSearch}
-                            onAdd={openFormsSettings}
-                            addAriaLabel={t("placeholders.addForm")}
-                            addLabel={t("placeholders.addForm")}
-                          />
-                        </FieldGroup>
-                      </div>
                     )}
                   />
                 </FormFieldRow>
@@ -1242,31 +1241,6 @@ export function JobFormScreen({ mode, jobId }: Props) {
                 <FormFieldRow cols="2">
                   <Controller
                     control={control}
-                    name="job_status"
-                    render={({ field }) => (
-                      <FieldGroup label={t("fields.jobStatus")} htmlFor="job-status">
-                        <CheckmarkSelect
-                          id="job-status"
-                          options={jobStatusOptions}
-                          value={field.value}
-                          onChange={field.onChange}
-                          emptyLabel={t("placeholders.jobStatus")}
-                          disabled={saving || jobStatusOptions.length === 0}
-                          invalid={!!errors.job_status}
-                          listLabel={t("fields.jobStatus")}
-                          portaled
-                          searchable
-                          onAdd={openJobStatusSettings}
-                          addAriaLabel="Create job status"
-                          addLabel="Create"
-                        />
-                        <FieldErrorText>{errors.job_status?.message}</FieldErrorText>
-                      </FieldGroup>
-                    )}
-                  />
-
-                  <Controller
-                    control={control}
                     name="checklists"
                     render={({ field }) => (
                       <FieldGroup required label={t("fields.checklists")} htmlFor="job-checklists">
@@ -1294,16 +1268,61 @@ export function JobFormScreen({ mode, jobId }: Props) {
             {!isProjectJob && (
               <section>
                 <LineItemsCard
-                  title={t("sections.jobMeta")}
+                  title="Parts"
                   count={t("lineItems.itemCount", {
                     count: (jobMetaItems ?? []).filter((r) => r?.item).length,
                   })}
+                  headerRight={
+                    <ItemSourceSearch
+                      sources={["catalogue", "prebuild", "item"]}
+                      disabled={saving}
+                      excludeIds={
+                        new Set(
+                          usedJobItemIds
+                            .map((id) => Number(id))
+                            .filter((n) => Number.isFinite(n) && n > 0),
+                        )
+                      }
+                      className="w-60 sm:w-72"
+                      onPick={(pick) => {
+                        const idStr = String(pick.itemId);
+                        const price =
+                          pick.catalogueSell ??
+                          (pick.item?.selling_price != null
+                            ? Number(pick.item.selling_price)
+                            : itemPriceById.get(pick.itemId));
+                        const rateStr =
+                          price != null && Number.isFinite(price) ? String(price) : "";
+                        const groupStr = pick.groupId ? String(pick.groupId) : "";
+                        const groupNameStr = pick.groupName ?? "";
+                        const emptyIdx = (jobMetaItems ?? []).findIndex((r) => !r?.item);
+                        if (emptyIdx >= 0) {
+                          setValue(`job_meta_items.${emptyIdx}.item`, idStr, { shouldDirty: true });
+                          setValue(`job_meta_items.${emptyIdx}.item_name`, pick.name, { shouldDirty: true });
+                          setValue(`job_meta_items.${emptyIdx}.group`, groupStr, { shouldDirty: true });
+                          setValue(`job_meta_items.${emptyIdx}.group_name`, groupNameStr, { shouldDirty: true });
+                          setValue(`job_meta_items.${emptyIdx}.quantity`, "1", { shouldDirty: true });
+                          if (rateStr) {
+                            setValue(`job_meta_items.${emptyIdx}.rate`, rateStr, { shouldDirty: true });
+                          }
+                        } else {
+                          append({
+                            group: groupStr,
+                            group_name: groupNameStr,
+                            item: idStr,
+                            item_name: pick.name,
+                            quantity: "1",
+                            rate: rateStr,
+                          });
+                        }
+                      }}
+                    />
+                  }
                 >
                   <LineItemsTable
-                    minWidth="min-w-[46rem]"
+                    minWidth="min-w-[38rem]"
                     columns={[
-                      { id: "group", header: tGroups("title"), width: "w-[28%]" },
-                      { id: "item", header: tItems("title"), required: true },
+                      { id: "item", header: tItems("title") },
                       { id: "qty", header: t("lineItems.qty"), width: "w-[8.5rem]", align: "center" },
                       { id: "rate", header: t("lineItems.rate"), width: "w-[8rem]", align: "right" },
                       { id: "amount", header: t("lineItems.amount"), width: "w-[8rem]", align: "right" },
@@ -1316,7 +1335,7 @@ export function JobFormScreen({ mode, jobId }: Props) {
                         const amount = qty * rate;
                         const filteredItems = checkmarkOptionsExcludingUsed(
                           ensureCheckmarkOption(
-                            itemOptionsForGroup(row?.group ?? ""),
+                            itemOptions,
                             row?.item ?? "",
                             row?.item_name,
                           ),
@@ -1325,37 +1344,6 @@ export function JobFormScreen({ mode, jobId }: Props) {
                         );
                         return (
                           <LineItemsRow key={field.id}>
-                            <LineItemsCell className="align-top">
-                              <Controller
-                                control={control}
-                                name={`job_meta_items.${index}.group`}
-                                render={({ field: groupField }) => (
-                                  <CheckmarkSelect
-                                    options={groupOptions}
-                                    value={groupField.value}
-                                    fallbackLabel={row?.group_name}
-                                    onChange={(v) => {
-                                      groupField.onChange(v);
-                                      setValue(`job_meta_items.${index}.group_name`, v ? (groupLabelById.get(v) ?? "") : "", {
-                                        shouldDirty: true,
-                                      });
-                                      setValue(`job_meta_items.${index}.item`, "", { shouldDirty: true });
-                                      setValue(`job_meta_items.${index}.item_name`, "", { shouldDirty: true });
-                                      setValue(`job_meta_items.${index}.rate`, "", { shouldDirty: true });
-                                    }}
-                                    emptyLabel={t("placeholders.plotGroup")}
-                                    disabled={saving}
-                                    portaled
-                                    searchable
-                                    size="sm"
-                                    clearable
-                                    className="h-8"
-                                    onAdd={groupQuickCreate.onAdd}
-                                    addAriaLabel={groupQuickCreate.addAriaLabel}
-                                  />
-                                )}
-                              />
-                            </LineItemsCell>
                             <LineItemsCell className="align-top">
                               <div className="space-y-1">
                                 <Controller
@@ -1474,7 +1462,7 @@ export function JobFormScreen({ mode, jobId }: Props) {
 
             {(isEdit && jobFromPins && projectId) || (isProjectJob && projectId) ? (
               <section className="space-y-4">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <h2 className="dashboard-form-section-title">
                   {t("sections.levels")}
                 </h2>
                 <JobFormLevelsSection

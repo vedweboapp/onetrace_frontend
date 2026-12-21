@@ -61,8 +61,7 @@ export type LineItemsColumn = {
 };
 
 function alignClass(align: LineItemsColumn["align"]) {
-  if (align === "right") return "text-right";
-  if (align === "center") return "text-center";
+  if (align === "right" || align === "center") return "text-center";
   return "text-left";
 }
 
@@ -98,7 +97,7 @@ export function LineItemsTable({
                 key={col.id}
                 scope="col"
                 className={cn(
-                  "whitespace-nowrap px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400",
+                  "whitespace-nowrap px-3 py-2.5 first:pl-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400",
                   alignClass(col.align),
                 )}
               >
@@ -133,7 +132,7 @@ export function LineItemsCell({
   return (
     <td
       colSpan={colSpan}
-      className={cn("px-3 py-2.5 align-middle text-[13px] text-slate-700 dark:text-slate-200", alignClass(align), className)}
+      className={cn("px-3 py-2.5 first:pl-4 align-middle text-[13px] text-slate-700 dark:text-slate-200", alignClass(align), className)}
     >
       {children}
     </td>
@@ -203,7 +202,7 @@ export function LineItemsAddBar({ children, className }: { children: ReactNode; 
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-2 border-t border-slate-200 px-3 py-3 dark:border-slate-700",
+        "flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-2.5 dark:border-slate-800",
         className,
       )}
     >

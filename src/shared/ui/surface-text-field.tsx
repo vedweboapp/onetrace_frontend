@@ -63,6 +63,14 @@ export function SurfaceTextField<TFieldValues extends FieldValues>({
     onChange: rhfSanitizeOnChange(kind, { maxLength: resolvedMaxLength }),
   });
 
+  const resolvedPlaceholder =
+    placeholder ??
+    (kind === "email"
+      ? "name@company.com"
+      : typeof label === "string" && label.trim()
+        ? `Enter ${label.replace(/[*:]/g, "").trim().toLowerCase()}`
+        : undefined);
+
   return (
     <FieldGroup label={label} htmlFor={id} required={required} className={className}>
       <input
@@ -70,7 +78,7 @@ export function SurfaceTextField<TFieldValues extends FieldValues>({
         type={inputType}
         autoComplete={autoComplete}
         disabled={disabled}
-        placeholder={placeholder}
+        placeholder={resolvedPlaceholder}
         maxLength={resolvedMaxLength}
         aria-invalid={hasError ? true : undefined}
         aria-describedby={errId}

@@ -143,7 +143,7 @@ export function DetailEntityAddressFields({
     >
       {blockHeading ? (
         <div className="mb-1 flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{blockHeading}</span>
+          <span className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-400 dark:text-slate-500">{blockHeading}</span>
         </div>
       ) : null}
 

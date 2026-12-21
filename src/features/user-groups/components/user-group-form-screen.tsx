@@ -196,7 +196,7 @@ export function UserGroupFormScreen({ mode, groupId }: { mode: "create" | "edit"
             <div className="h-40 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
           </div>
         ) : (
-          <div className="space-y-5 p-4 sm:p-6">
+          <div className="dashboard-form-body">
             <FieldGroup
               label={
                 <span>

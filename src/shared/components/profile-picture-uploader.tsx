@@ -98,7 +98,7 @@ const ProfilePictureUploader = ({
                 <button
                     type="button"
                     onClick={() => inputRef.current?.click()}
-                    className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-black text-white flex items-center justify-center shadow-md border-2 border-white hover:scale-105 transition"
+                    className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[color:var(--dash-accent,#111111)] text-[color:var(--dash-on-accent,#ffffff)] shadow-md transition hover:scale-105 hover:brightness-95 dark:border-slate-950"
                 >
                     <Pencil size={14} />
                 </button>

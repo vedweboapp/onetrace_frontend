@@ -168,6 +168,7 @@ export function DashboardAppearanceScope({ children, className }: Props) {
     "--dash-label-size": typeScale.label,
     "--dash-body-size": typeScale.body,
     "--dash-type-scale": typeScale.scale,
+    "--dash-text-2xs": typeScale.text2xs,
     "--dash-text-xs": typeScale.textXs,
     "--dash-text-sm": typeScale.textSm,
     "--dash-text-base": typeScale.textBase,
@@ -177,7 +178,7 @@ export function DashboardAppearanceScope({ children, className }: Props) {
     "--dash-detail-row-line-width": `${detailRowLineWidth}px`,
     "--dash-detail-row-line-style": detailRowLineStyle,
     fontFamily: "var(--dash-font-family)",
-    fontSize: "var(--dash-font-size)",
+    fontSize: "var(--dash-body-size)",
   } as CSSProperties;
 
   React.useEffect(() => {

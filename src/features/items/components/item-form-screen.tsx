@@ -260,7 +260,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     (async () => {
       setVendorsError(null);
       try {
-        const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
+        const { items } = await fetchVendorsPage(1, 100, { is_active: true });
         if (!cancelled) {
           setVendorOptions(items.map(vendorToSupplierOption));
         }
@@ -356,7 +356,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
   const reloadVendors = React.useCallback(async () => {
     setVendorsError(null);
     try {
-      const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
+      const { items } = await fetchVendorsPage(1, 100, { is_active: true });
       setVendorOptions(items.map(vendorToSupplierOption));
     } catch {
       setVendorsError(tModal("vendorsLoadError"));
@@ -522,9 +522,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
             <p className="text-sm text-red-600 dark:text-red-400">{screenError}</p>
           </div>
         ) : (
-          <form id="item-form-screen" className="space-y-5 p-4 sm:p-6" onSubmit={(e) => void submit(e)}>
-            <FormFieldRow cols="2" from="md" className="gap-4">
-              <FieldGroup label={tModal("name")} htmlFor={nameId} required className="md:col-span-2">
+          <form id="item-form-screen" className="dashboard-form-body" onSubmit={(e) => void submit(e)}>
+            <FormFieldRow cols="2" from="md">
+              <FieldGroup label={tModal("name")} htmlFor={nameId} required>
                 <input
                   id={nameId}
                   type="text"
@@ -548,11 +548,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                   />
                 ) : null}
               </FieldGroup>
-            </FormFieldRow>
 
-            {!isService ? (
-              <>
-                <FormFieldRow cols="2" from="md" className="gap-4">
+              {!isService ? (
+                <>
                   <FieldGroup label={tModal("sku")} htmlFor={skuId} required>
                     <input
                       id={skuId}
@@ -577,11 +575,11 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       />
                     ) : null}
                   </FieldGroup>
+
                   <FieldGroup label={tModal("quantity")} htmlFor={qtyId}>
                     <NumericInput id={qtyId} integer value={qty} onChange={setQty} disabled={submitting} />
                   </FieldGroup>
-                </FormFieldRow>
-                <FormFieldRow cols="2" from="md" className="gap-4">
+
                   <FieldGroup label={tModal("unitType")} htmlFor={unitId}>
                     <CheckmarkSelect
                       id={unitId}
@@ -604,11 +602,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{unitTypesError}</p>
                     ) : null}
                   </FieldGroup>
-                </FormFieldRow>
-              </>
-            ) : null}
+                </>
+              ) : null}
 
-            <FormFieldRow cols="2" from="md" className="gap-4">
               <FieldGroup label={tModal("costPrice")} htmlFor={costId} required>
                 <MoneyInput
                   id={costId}
@@ -628,6 +624,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                 />
                 <FieldErrorText>{costError}</FieldErrorText>
               </FieldGroup>
+
               <FieldGroup label={tModal("markup")} htmlFor={markupId}>
                 <NumericInput
                   id={markupId}
@@ -639,8 +636,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                   disabled={submitting}
                 />
               </FieldGroup>
-            </FormFieldRow>
-            <FormFieldRow cols="2" from="md" className="gap-4">
+
               <FieldGroup label={tModal("sellingPrice")} htmlFor={sellId} required>
                 <MoneyInput
                   id={sellId}
@@ -656,6 +652,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                 />
                 <FieldErrorText>{sellError}</FieldErrorText>
               </FieldGroup>
+
               {!isService ? (
                 <FieldGroup label={tModal("installationHours")} htmlFor="item-installation-hours">
                   <NumericInput

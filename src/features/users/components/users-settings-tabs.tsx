@@ -22,16 +22,18 @@ export function UsersSettingsTabs() {
   ];
 
   return (
-    <CustomizableAppTabs
-      tabs={tabs}
-      value={onGroups ? "groups" : "users"}
-      storageKey={tabsStorageKey}
-      ariaLabel={t("tabs.aria")}
-      panelIdPrefix="users-settings-tab"
-      className="mb-1"
-      onValueChange={(id) => {
-        router.push(id === "groups" ? groupsHref : usersHref);
-      }}
-    />
+    <div className="px-4 lg:px-5">
+      <CustomizableAppTabs
+        tabs={tabs}
+        value={onGroups ? "groups" : "users"}
+        storageKey={tabsStorageKey}
+        ariaLabel={t("tabs.aria")}
+        panelIdPrefix="users-settings-tab"
+        className="mb-1"
+        onValueChange={(id) => {
+          router.push(id === "groups" ? groupsHref : usersHref);
+        }}
+      />
+    </div>
   );
 }

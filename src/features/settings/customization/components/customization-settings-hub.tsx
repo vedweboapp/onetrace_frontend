@@ -23,15 +23,13 @@ export function CustomizationSettingsHub() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 px-4 pt-5 pb-6 lg:px-5">
       <div>
         <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{t("hubTitle")}</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-400">{t("hubDescription")}</p>
       </div>
 
-      <SurfaceShell className="rounded-none">
-        <div className="p-4 sm:p-6">
-          <ListPageCardGrid className="sm:grid-cols-1 lg:grid-cols-2">
+      <ListPageCardGrid className="sm:grid-cols-1 lg:grid-cols-2">
             {/* Dynamic regular items */}
             {CUSTOMIZATION_SETTINGS_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -81,9 +79,7 @@ export function CustomizationSettingsHub() {
                 aria-hidden
               />
             </Link>
-          </ListPageCardGrid>
-        </div>
-      </SurfaceShell>
+      </ListPageCardGrid>
     </div>
   );
 }

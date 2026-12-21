@@ -92,30 +92,39 @@ export function DataTablePaginationBar({
   const showPageNav = total_pages > 1;
   const pages = showPageNav ? buildPageList(current_page, total_pages) : [];
 
+  const focusRing =
+    "focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-slate-600 dark:focus-visible:ring-offset-slate-950";
+
   const btnBase = cn(
-    "inline-flex h-8 min-h-8 min-w-8 items-center justify-center rounded-md border px-2 text-xs font-medium transition outline-none",
-    "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+    "inline-flex h-7 min-h-7 min-w-7 items-center justify-center rounded-md border px-2 text-xs font-medium transition outline-none",
+    "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
     "disabled:pointer-events-none disabled:opacity-45",
-    "dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800",
-    "focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-slate-600 dark:focus-visible:ring-offset-slate-950",
+    "dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800",
+    focusRing,
   );
 
-  const activeBtn = cn(
-    "border-slate-900 bg-slate-900 text-white hover:bg-slate-900 dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-100",
+  const pageBtn = cn(
+    "inline-flex size-7 items-center justify-center rounded-md text-xs font-medium tabular-nums transition outline-none",
+    "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+    "dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100",
+    focusRing,
   );
+
+  const activeBtn =
+    "bg-[var(--dash-accent,#0f172a)] text-[var(--dash-on-accent,#fff)] hover:bg-[var(--dash-accent,#0f172a)] hover:text-[var(--dash-on-accent,#fff)]";
 
   return (
     <div
       className={cn(
         // Pin via flex (sibling of flex-1 scroll body) — avoid sticky, which can leave
         // an empty strip under the bar when the sidebar width reflows.
-        "z-20 flex shrink-0 items-center border-t border-slate-200 bg-slate-50/90 px-3 py-2 sm:px-4",
-        "dark:border-slate-800 dark:bg-slate-900/50",
+        "z-20 flex shrink-0 items-center border-t border-slate-100 bg-white px-3 py-1.5 sm:px-4",
+        "dark:border-slate-800 dark:bg-slate-950",
         className,
       )}
     >
-      <div className="flex w-full min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex w-full min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {pageSizeControl ? (
             <CheckmarkSelect
               listLabel={pageSizeControl.listLabel}
@@ -141,10 +150,10 @@ export function DataTablePaginationBar({
             />
           ) : null}
           {summary != null ? (
-            <p className="min-w-0 text-xs leading-normal text-slate-600 dark:text-slate-400">{summary}</p>
+            <p className="min-w-0 text-xs leading-normal text-slate-500 dark:text-slate-400">{summary}</p>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-1">
           {showPageNav ? (
             <>
               <button
@@ -155,7 +164,7 @@ export function DataTablePaginationBar({
               >
                 {prevLabel}
               </button>
-              <div className="flex items-center gap-0.5">
+              <div className="flex items-center gap-0.5 px-1">
                 {pages.map((p, i) =>
                   p === "ellipsis" ? (
                     <span
@@ -169,11 +178,7 @@ export function DataTablePaginationBar({
                     <button
                       key={p}
                       type="button"
-                      className={cn(
-                        btnBase,
-                        "size-8 min-h-8 min-w-8 px-0 tabular-nums",
-                        p === current_page && activeBtn,
-                      )}
+                      className={cn(pageBtn, p === current_page && activeBtn)}
                       aria-current={p === current_page ? "page" : undefined}
                       onClick={() => onPageSelect(p)}
                     >

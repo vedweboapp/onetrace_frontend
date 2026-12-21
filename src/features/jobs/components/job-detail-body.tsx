@@ -999,7 +999,7 @@ export function JobDetailBody({
 
         {!isProjectJob ? (
           <JobDetailWorkScopeEditor
-            title={t("detail.sectionWorkScope")}
+            title="Parts"
             detail={detail}
             onSave={(job_meta) => patchField({ job_meta })}
           />

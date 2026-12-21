@@ -341,14 +341,6 @@ export function InvoicesPanel() {
       c.custom("status", t("table.status"), (r) => (
         <InvoiceStatusBadge status={r.status} label={statusLabel(r.status)} />
       )),
-      c.actions("actions", tList("openRowActions"), (row) => (
-        <DataTableRowActionsMenu
-          menuAriaLabel={tList("openRowActions")}
-          items={[
-            { id: "edit", label: t("edit"), icon: Pencil, onSelect: () => openEdit(row.id) },
-          ]}
-        />
-      )),
     ];
   }, [t, tList, dateFmt, locale, clientLabelById, statusLabel, openEdit, massSel.tableColumn]);
 
@@ -522,14 +514,6 @@ export function InvoicesPanel() {
                       />
                     }
                     onCardClick={() => openDetail(row.id)}
-                    menu={
-                      <DataTableRowActionsMenu
-                        menuAriaLabel={tList("openRowActions")}
-                        items={[
-                          { id: "edit", label: t("edit"), icon: Pencil, onSelect: () => openEdit(row.id) },
-                        ]}
-                      />
-                    }
                   />
                 );
               })}

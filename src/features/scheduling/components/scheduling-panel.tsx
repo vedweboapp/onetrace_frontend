@@ -1424,7 +1424,12 @@ export function SchedulingPanel({
   }, [setSecondaryRow, syncUrl]);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+    <div
+      className={cn(
+        "flex min-h-0 min-w-0 w-full flex-col overflow-hidden",
+        syncUrl ? "flex-1 h-[calc(100dvh-3.5rem)]" : "shrink-0 h-[calc(100dvh-11rem)]",
+      )}
+    >
       {toolbarRow}
 
       {viewMode !== "month" ? (

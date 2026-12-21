@@ -116,19 +116,14 @@ function HistoryPanelChrome({
 }) {
   const t = useTranslations("Dashboard.common.historyTab");
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex shrink-0 flex-col gap-2 px-0.5 sm:px-1">
-        <EntityHistoryStatusFilters
-          options={statusOptions}
-          value={status}
-          onChange={onStatusChange}
-          allLabel={t("allStatuses")}
-          ariaLabel={t("statusFiltersAria")}
-        />
-        <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-50 sm:text-base">
-          {heading}
-        </h3>
-      </div>
+    <div className="flex min-w-0 flex-col" aria-label={heading}>
+      <EntityHistoryStatusFilters
+        options={statusOptions}
+        value={status}
+        onChange={onStatusChange}
+        allLabel={t("allStatuses")}
+        ariaLabel={t("statusFiltersAria")}
+      />
       <div className="min-w-0">{children}</div>
     </div>
   );

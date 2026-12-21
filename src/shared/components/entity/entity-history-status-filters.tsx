@@ -25,7 +25,7 @@ export function EntityHistoryStatusFilters({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+      className="flex flex-wrap items-center gap-1.5"
     >
       {chips.map((chip) => {
         const active = value === chip.value;
@@ -37,10 +37,10 @@ export function EntityHistoryStatusFilters({
             aria-selected={active}
             onClick={() => onChange(chip.value)}
             className={cn(
-              "rounded-full px-3 py-1.5 text-xs font-semibold transition sm:text-sm",
+              "inline-flex h-7 items-center rounded-full px-3 text-xs font-medium transition",
               active
-                ? "bg-slate-900 text-white shadow-sm dark:bg-sky-500 dark:text-slate-950"
-                : "bg-white text-slate-600 ring-1 ring-slate-200/90 hover:bg-slate-50 hover:text-slate-900 dark:bg-slate-950 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-slate-900 dark:hover:text-slate-50",
+                ? "bg-[color:var(--dash-accent,#0f172a)]/10 text-[color:var(--dash-accent,#0f172a)] ring-1 ring-[color:var(--dash-accent,#0f172a)]/30"
+                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900 dark:bg-slate-950 dark:text-slate-300 dark:ring-slate-700 dark:hover:text-slate-50",
             )}
           >
             {chip.label}

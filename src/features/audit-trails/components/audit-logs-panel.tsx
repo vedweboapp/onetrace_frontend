@@ -245,6 +245,7 @@ export function AuditLogsPanel() {
         <ListPageHeader
           filtersActive={filtersActive}
           title={t("title")}
+          description="Review activity, record changes, and user actions across your workspace."
           showViewToggle={false}
           controls={
             <div className="flex min-w-0 w-full flex-col gap-3">

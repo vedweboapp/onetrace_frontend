@@ -141,8 +141,8 @@ export function DataAdministrationHistoryList({ kind, loadPage }: Props) {
   }
 
   return (
-    <SurfaceShell className="rounded-xl">
-      <div className="space-y-4 p-4 sm:p-6">
+    <SurfaceShell className="overflow-hidden rounded-none border-x-0 border-t border-slate-200 shadow-none dark:border-slate-800">
+      <div>
         {loading && items.length === 0 ? (
           <div className="space-y-2 py-2">
             <div className="h-14 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -159,120 +159,141 @@ export function DataAdministrationHistoryList({ kind, loadPage }: Props) {
             compact
           />
         ) : (
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-            {items.map((row) => {
-              const when = dataAdminLogWhen(row);
-              const status = dataAdminLogStatus(row);
-              const format = dataAdminLogFormat(row);
-              const records = dataAdminRecordsCount(row);
-              const added = dataAdminCount(row.added_count ?? row.created_count);
-              const updated = dataAdminCount(row.updated_count);
-              const skipped = dataAdminCount(row.skipped_count);
-              const rowBusy = busy?.id === row.id;
-              const countParts = [
-                kind === "export" && records != null
-                  ? t("counts.exported", { count: records })
-                  : null,
-                kind === "import" && row.imported_records_count != null
-                  ? t("counts.imported", { count: row.imported_records_count })
-                  : null,
-                kind === "import" && added != null ? t("counts.added", { count: added }) : null,
-                kind === "import" && updated != null
-                  ? t("counts.updated", { count: updated })
-                  : null,
-                kind === "import" && skipped != null
-                  ? t("counts.skipped", { count: skipped })
-                  : null,
-                kind === "import" &&
-                records != null &&
-                row.imported_records_count == null &&
-                added == null &&
-                updated == null &&
-                skipped == null
-                  ? t("counts.records", { count: records })
-                  : null,
-              ].filter(Boolean);
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
+                <tr>
+                  {kind === "import" ? <th className="w-28 py-2.5 pl-4 pr-2 lg:pl-5" /> : null}
+                  <th className={cn("py-2.5 pr-3", kind === "import" ? "px-3" : "pl-4 lg:pl-5")}>File / Batch</th>
+                  <th className="px-3 py-2.5">Module</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5">User</th>
+                  <th className="px-3 py-2.5">Date</th>
+                  <th className="px-3 py-2.5 pr-4 lg:pr-5">Summary</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {items.map((row) => {
+                  const when = dataAdminLogWhen(row);
+                  const status = dataAdminLogStatus(row);
+                  const format = dataAdminLogFormat(row);
+                  const records = dataAdminRecordsCount(row);
+                  const added = dataAdminCount(row.added_count ?? row.created_count);
+                  const updated = dataAdminCount(row.updated_count);
+                  const skipped = dataAdminCount(row.skipped_count);
+                  const rowBusy = busy?.id === row.id;
+                  const countParts = [
+                    kind === "export" && records != null
+                      ? t("counts.exported", { count: records })
+                      : null,
+                    kind === "import" && row.imported_records_count != null
+                      ? t("counts.imported", { count: row.imported_records_count })
+                      : null,
+                    kind === "import" && added != null ? t("counts.added", { count: added }) : null,
+                    kind === "import" && updated != null
+                      ? t("counts.updated", { count: updated })
+                      : null,
+                    kind === "import" && skipped != null
+                      ? t("counts.skipped", { count: skipped })
+                      : null,
+                    kind === "import" &&
+                    records != null &&
+                    row.imported_records_count == null &&
+                    added == null &&
+                    updated == null &&
+                    skipped == null
+                      ? t("counts.records", { count: records })
+                      : null,
+                  ].filter(Boolean);
 
-              return (
-                <li
-                  key={String(row.id)}
-                  className="group flex flex-col gap-3 px-3 py-3 transition hover:bg-slate-50/90 sm:flex-row sm:items-start sm:justify-between sm:px-4 dark:hover:bg-slate-900/50"
-                >
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
-                        {dataAdminLogFileName(row)}
-                      </p>
-                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {dataAdminLogModule(row)}
-                      </span>
-                      {format ? (
-                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                          {format}
-                        </span>
-                      ) : null}
-                      {status ? (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                          {status}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {[dataAdminLogActor(row), when ? dateFmt.format(new Date(when)) : null]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                    {countParts.length > 0 ? (
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {countParts.join(" · ")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  {kind === "import" ? (
-                    <div
-                      className={cn(
-                        "flex shrink-0 items-center gap-0.5 self-end opacity-100 transition-opacity sm:self-start",
-                        "sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100",
-                      )}
-                      aria-label={t("rowActions")}
+                  return (
+                    <tr
+                      key={String(row.id)}
+                      className="group transition hover:bg-slate-50/90 dark:hover:bg-slate-900/50"
                     >
-                      <ActionIconButton
-                        label={t("undo")}
-                        disabled={rowBusy || !dataAdminCanUndo(row)}
-                        loading={busy?.id === row.id && busy.action === "undo"}
-                        onClick={() => void runUndo(row)}
-                      >
-                        <Undo2 className="size-3.5" aria-hidden />
-                      </ActionIconButton>
-                      <FormatDownloadButton
-                        label={t("downloadSkipped")}
-                        formatLabel={t("exportFormatLabel")}
-                        formatXlsx={t("exportFormatXlsx")}
-                        formatCsv={t("exportFormatCsv")}
-                        disabled={rowBusy}
-                        loading={busy?.id === row.id && busy.action === "skipped"}
-                        onDownload={(exportFormat) => void runDownload(row, "skipped", exportFormat)}
-                      >
-                        <Download className="size-3.5" aria-hidden />
-                      </FormatDownloadButton>
-                      <FormatDownloadButton
-                        label={t("downloadOriginal")}
-                        formatLabel={t("exportFormatLabel")}
-                        formatXlsx={t("exportFormatXlsx")}
-                        formatCsv={t("exportFormatCsv")}
-                        disabled={rowBusy}
-                        loading={busy?.id === row.id && busy.action === "original"}
-                        onDownload={(exportFormat) => void runDownload(row, "original", exportFormat)}
-                      >
-                        <FileSpreadsheet className="size-3.5" aria-hidden />
-                      </FormatDownloadButton>
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
+                      {kind === "import" ? (
+                        <td className="w-28 py-3 pl-4 pr-2 lg:pl-5">
+                          <div
+                            className={cn(
+                              "flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity",
+                              "sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100",
+                            )}
+                            aria-label={t("rowActions")}
+                          >
+                            <ActionIconButton
+                              label={t("undo")}
+                              disabled={rowBusy || !dataAdminCanUndo(row)}
+                              loading={busy?.id === row.id && busy.action === "undo"}
+                              onClick={() => void runUndo(row)}
+                            >
+                              <Undo2 className="size-3.5" aria-hidden />
+                            </ActionIconButton>
+                            <FormatDownloadButton
+                              label={t("downloadSkipped")}
+                              formatLabel={t("exportFormatLabel")}
+                              formatXlsx={t("exportFormatXlsx")}
+                              formatCsv={t("exportFormatCsv")}
+                              disabled={rowBusy}
+                              loading={busy?.id === row.id && busy.action === "skipped"}
+                              onDownload={(exportFormat) => void runDownload(row, "skipped", exportFormat)}
+                            >
+                              <Download className="size-3.5" aria-hidden />
+                            </FormatDownloadButton>
+                            <FormatDownloadButton
+                              label={t("downloadOriginal")}
+                              formatLabel={t("exportFormatLabel")}
+                              formatXlsx={t("exportFormatXlsx")}
+                              formatCsv={t("exportFormatCsv")}
+                              disabled={rowBusy}
+                              loading={busy?.id === row.id && busy.action === "original"}
+                              onDownload={(exportFormat) => void runDownload(row, "original", exportFormat)}
+                            >
+                              <FileSpreadsheet className="size-3.5" aria-hidden />
+                            </FormatDownloadButton>
+                          </div>
+                        </td>
+                      ) : null}
+                      <td className={cn("max-w-[18rem] py-3 pr-3", kind === "import" ? "px-3" : "pl-4 lg:pl-5")}>
+                        <div className="flex items-center gap-2">
+                          <span className="truncate font-medium text-slate-900 dark:text-slate-50" title={dataAdminLogFileName(row)}>
+                            {dataAdminLogFileName(row)}
+                          </span>
+                          {format ? (
+                            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              {format}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3">
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          {dataAdminLogModule(row)}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3">
+                        {status ? (
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            {status}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-slate-600 dark:text-slate-300">
+                        {dataAdminLogActor(row) || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-500 dark:text-slate-400">
+                        {when ? dateFmt.format(new Date(when)) : "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 pr-4 text-xs text-slate-500 dark:text-slate-400 lg:pr-5">
+                        {countParts.length > 0 ? countParts.join(" · ") : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
 
         {pagination.total_records > 0 ? (

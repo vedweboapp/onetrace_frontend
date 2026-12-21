@@ -64,6 +64,12 @@ input[type="number"]::-webkit-outer-spin-button {
   padding-bottom: 0;
 }
 
+/* List pages: table runs edge-to-edge between sidebar and header (one continuous surface). */
+.dashboard-page-scroll-pane:has(.dashboard-list-surface) {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 .dashboard-page-scroll-pane:has(.dashboard-full-bleed-page),
 .dashboard-page-scroll-pane:has([data-full-bleed-page]) {
   overflow: hidden;
@@ -134,8 +140,8 @@ input[type="number"]::-webkit-outer-spin-button {
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
-    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: var(--dash-font-family, "Inter"), ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   /* Tie Tailwind text-* utilities to Appearance font size (Small/Medium/Large). */
   --text-xs: var(--dash-text-xs);
   --text-sm: var(--dash-text-sm);
@@ -156,10 +162,11 @@ html {
   --dash-font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
   --dash-font-size: 16px;
   --dash-type-scale: 1;
-  --dash-label-size: 15px;
-  --dash-body-size: 16px;
-  --dash-text-xs: 14px;
-  --dash-text-sm: 15px;
+  --dash-label-size: 14px;
+  --dash-body-size: 14px;
+  --dash-text-2xs: 11px;
+  --dash-text-xs: 12px;
+  --dash-text-sm: 14px;
   --dash-text-base: 16px;
   --dash-text-lg: 18px;
   --dash-text-xl: 20px;
@@ -178,7 +185,10 @@ html.dark {
 
 body {
   font-family: var(--dash-font-family, var(--font-sans));
-  font-size: var(--dash-font-size, 16px);
+  font-size: var(--dash-body-size, 14px);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";
 }
 
 /*
@@ -216,17 +226,29 @@ html[data-font-size] :is(.text-2xl) {
  */
 html[data-font-size] :is(.text-\[10px\], .text-\[11px\]),
 .dash-appearance-scope :is(.text-\[10px\], .text-\[11px\]) {
-  font-size: var(--dash-text-xs) !important;
+  font-size: var(--dash-text-2xs) !important;
 }
 
 html[data-font-size] .text-\[12px\],
 .dash-appearance-scope .text-\[12px\] {
+  font-size: var(--dash-text-xs) !important;
+}
+
+html[data-font-size] :is(.text-\[13px\], .text-\[15px\]),
+.dash-appearance-scope :is(.text-\[13px\], .text-\[15px\]) {
   font-size: var(--dash-text-sm) !important;
+}
+
+/* Uppercase column headers: one step below row text. */
+html[data-font-size] thead.data-table-head,
+.dash-appearance-scope thead.data-table-head,
+.dash-appearance-scope table > thead {
+  font-size: var(--dash-text-2xs) !important;
 }
 
 .dash-appearance-scope {
   font-family: var(--dash-font-family);
-  font-size: var(--dash-font-size);
+  font-size: var(--dash-body-size);
 }
 
 /* Form controls + table cells inherit appearance family/size when not explicitly set. */
@@ -248,14 +270,47 @@ html[data-font-size] .text-\[12px\],
  * Labels pin to the control top so FieldErrorText never shifts the input upward.
  */
 .dash-appearance-scope {
-  --form-label-col: calc(9.5rem * var(--dash-type-scale, 1));
-  --detail-label-col: calc(9.5rem * var(--dash-type-scale, 1));
-  --form-label-gap: 0.75rem;
-  --detail-label-gap: 0.75rem;
+  --form-label-col: calc(10rem * var(--dash-type-scale, 1));
+  --detail-label-col: calc(10rem * var(--dash-type-scale, 1));
+  --form-label-gap: 1rem;
+  --detail-label-gap: 1rem;
   /* Grows with Appearance font size so single-line inputs never clip text. */
   --form-control-height: calc(var(--dash-body-size, 1rem) + 1.35rem);
   --detail-value-height: 1.875rem;
-  --form-field-row-gap-y: 1.625rem;
+  --form-field-row-gap-y: 1.25rem;
+}
+
+/* Create / edit screens: one rhythm for every form, sections split by a hairline. */
+.dashboard-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  width: 100%;
+  min-width: 0;
+  padding: 1.25rem 0 1.5rem;
+}
+
+.dashboard-form-body > section + section,
+.dashboard-form-body > .form-subsection + .form-subsection {
+  border-top: 1px solid rgb(241 245 249);
+  padding-top: 1.75rem;
+}
+
+:is(.dark) .dashboard-form-body > section + section,
+:is(.dark) .dashboard-form-body > .form-subsection + .form-subsection {
+  border-top-color: rgb(30 41 59 / 0.9);
+}
+
+.dashboard-form-section-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  letter-spacing: -0.005em;
+  color: rgb(15 23 42);
+}
+
+:is(.dark) .dashboard-form-section-title {
+  color: rgb(241 245 249);
 }
 
 /* Uniform control height; multi-value controls opt into --grow and expand. */
@@ -790,6 +845,13 @@ html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .fiel
 .dash-appearance-scope[data-form-label="top"] .detail-field .detail-value-surface:not(textarea):not(.detail-textarea-box):not(.detail-inline-editor) {
   padding-left: 0.625rem;
   padding-right: 0.625rem;
+  margin-left: -0.625rem;
+  width: calc(100% + 0.625rem);
+}
+
+/* Read-only detail values: required marks only matter while editing. */
+.dash-appearance-scope .detail-field:not(:has(.detail-inline-editor, textarea:not([readonly]))) .field-required-asterisk {
+  display: none;
 }
 
 /* Inline edit inputs always keep breathing room inside the border. */

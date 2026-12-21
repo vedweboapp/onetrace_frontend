@@ -1207,7 +1207,7 @@
       "Phones": "Phones",
       "AddPhone": "Add Phone",
       "AddEmail": "Add Email",
-      "AddAddress": "Add Address",
+      "AddAddress": "Add",
       "RemoveAddress": "Remove",
       "AddressN": "Address {n}",
       "Addresses": "Addresses",
@@ -1494,7 +1494,10 @@
         "solid": "Solid",
         "dashed": "Dashed",
         "dotted": "Dotted"
-      }
+      },
+      "recommendedTitle": "Recommended appearance",
+      "recommendedHint": "Light theme, sky accent, Inter font, left-aligned labels and soft row lines. Click Save to keep it.",
+      "recommendedAction": "Restore defaults"
     },
     "pinStatus": {
       "metaTitle": "PIN Statuses",
@@ -2470,7 +2473,7 @@
         }
       },
       "addresses": {
-        "add": "Add Address",
+        "add": "Add",
         "remove": "Remove Address",
         "primary": "Primary",
         "rowLabel": "Address {number}"
@@ -2842,7 +2845,7 @@
         "editTitle": "Edit",
         "cancel": "Cancel",
         "save": "Save",
-        "saveChanges": "Save changes"
+        "saveChanges": "Save"
       },
       "page": {
         "createTitle": "Create Customer",
@@ -2851,7 +2854,7 @@
         "editSubtitle": "Update customer details and save changes."
       },
       "addresses": {
-        "add": "Add Address",
+        "add": "Add",
         "remove": "Remove",
         "primary": "Primary",
         "rowLabel": "Address {number}"
@@ -2940,7 +2943,7 @@
         "type": "Select supplier types"
       },
       "addresses": {
-        "add": "Add Address",
+        "add": "Add",
         "remove": "Remove",
         "primary": "Primary",
         "rowLabel": "Address {number}"
@@ -2973,7 +2976,7 @@
       "modal": {
         "cancel": "Cancel",
         "save": "Save",
-        "saveChanges": "Save changes"
+        "saveChanges": "Save"
       },
       "page": {
         "createTitle": "Create Supplier",
@@ -3187,7 +3190,7 @@
         "createTitle": "New Contact",
         "cancel": "Cancel",
         "save": "Save",
-        "saveChanges": "Save changes"
+        "saveChanges": "Save"
       },
       "page": {
         "createTitle": "Create Contact",
@@ -3196,7 +3199,7 @@
         "editSubtitle": "Update contact details and addresses."
       },
       "addresses": {
-        "add": "Add Address",
+        "add": "Add",
         "remove": "Remove",
         "primary": "Primary",
         "rowLabel": "Address {number}"
@@ -3320,7 +3323,7 @@
         "editTitle": "Edit",
         "cancel": "Cancel",
         "save": "Save",
-        "saveChanges": "Save changes"
+        "saveChanges": "Save"
       },
       "page": {
         "createTitle": "Create Site",
@@ -3870,7 +3873,7 @@
         "createServiceSubtitle": "Fill in service quotation details and save.",
         "createProjectSubtitle": "Fill in project quotation details and save.",
         "editTitle": "Edit",
-        "saveEdit": "Save changes",
+        "saveEdit": "Save",
         "lastUpdated": "Last updated {date}",
         "editQuoteScopeTitle": "Quoted Scope",
         "editQuoteScopeHint": "Sections, plots, and line items as saved on this quotation (from the quotation API).",
@@ -4048,7 +4051,7 @@
         "notes": "Notes & terms"
       },
       "addresses": {
-        "add": "Add Address",
+        "add": "Add",
         "remove": "Remove",
         "primary": "Primary",
         "rowLabel": "Address {number}"
@@ -4088,7 +4091,7 @@
       },
       "modal": {
         "cancel": "Cancel",
-        "save": "Save changes"
+        "save": "Save"
       },
       "validation": {
         "client": "Select a customer.",
@@ -4211,7 +4214,7 @@
         "notes": "Notes"
       },
       "addresses": {
-        "add": "Add Address",
+        "add": "Add",
         "remove": "Remove",
         "primary": "Primary",
         "rowLabel": "Address {number}"
@@ -4242,7 +4245,7 @@
       },
       "modal": {
         "cancel": "Cancel",
-        "save": "Save changes"
+        "save": "Save"
       },
       "validation": {
         "vendor": "Select a supplier.",
@@ -4355,7 +4358,7 @@
       },
       "modal": {
         "cancel": "Cancel",
-        "save": "Save changes"
+        "save": "Save"
       },
       "validation": {
         "vendor": "Select a supplier.",
@@ -4549,7 +4552,7 @@
       "modal": {
         "cancel": "Cancel",
         "submit": "Submit request",
-        "saveChanges": "Save changes"
+        "saveChanges": "Save"
       },
       "validation": {
         "worker": "Select a worker.",
@@ -5138,7 +5141,7 @@
         "editSubtitle": "Update submitted values and save.",
         "backAria": "Back to job",
         "submit": "Submit form",
-        "saveChanges": "Save changes",
+        "saveChanges": "Save",
         "edit": "Edit",
         "cancel": "Cancel",
         "retry": "Retry",
@@ -5261,7 +5264,7 @@
       "modal": {
         "cancel": "Cancel",
         "save": "Save",
-        "saveChanges": "Save changes"
+        "saveChanges": "Save"
       },
       "contactPerson": {
         "sectionTitle": "Title & Contacts",
@@ -5756,7 +5759,7 @@
         "editTitle": "Edit",
         "cancel": "Cancel",
         "save": "Save",
-        "saveChanges": "Save changes"
+        "saveChanges": "Save"
       },
       "page": {
         "createTitle": "Create Project",
@@ -6164,11 +6167,11 @@
         "removeAttachment": "Remove",
         "createdToast": "Item created",
         "updatedToast": "Item updated",
-        "vendorColumn": "Supplier",
+        "vendorColumn": "Name",
         "vendorTypeColumn": "Type",
         "vendorEmailColumn": "Email",
         "vendorPhoneColumn": "Phone",
-        "addVendor": "Add supplier",
+        "addVendor": "Add",
         "removeVendor": "Remove supplier",
         "vendorCount": "{count, plural, one {# supplier} other {# suppliers}}"
       },

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Paperclip, Upload, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -31,6 +32,7 @@ import {
   resolveItemAttachmentUrl,
 } from "@/features/items/utils/item-attachment-display.util";
 import { fetchItem, fetchItemsPage } from "@/features/items/api/item.api";
+import { ItemSourceSearch } from "@/features/items/components/item-source-search";
 import { cn } from "@/core/utils/http.util";
 import type {
   DimensionUnit,
@@ -1091,7 +1093,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
             <p className="text-sm text-red-600 dark:text-red-400">{screenError}</p>
           </div>
         ) : (
-          <form id="composite-item-form-screen" className="space-y-5 p-4 sm:p-6" onSubmit={(e) => void submit(e)}>
+          <form id="composite-item-form-screen" className="dashboard-form-body" onSubmit={(e) => void submit(e)}>
             <FormFieldRow cols="2" from="md" className="gap-4">
               <FieldGroup label={tModal("name")} htmlFor={nameId} required>
                 <input
@@ -1273,6 +1275,31 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
               <LineItemsCard
                 title={tModal("components")}
                 count={tModal("componentCount", { count: rows.filter((r) => r.child_item).length })}
+                headerRight={
+                  <ItemSourceSearch
+                    sources={["item"]}
+                    placeholder="Search item"
+                    disabled={submitting}
+                    excludeIds={new Set(rows.map((r) => Number(r.child_item)).filter((n) => Number.isFinite(n) && n > 0))}
+                    className="w-60 sm:w-72"
+                    onPick={(pick) => {
+                      if (pick.item) {
+                        const picked = pick.item;
+                        setItemOptions((prev) =>
+                          prev.some((o) => o.id === picked.id) ? prev : [...prev, picked],
+                        );
+                      }
+                      const idStr = String(pick.itemId);
+                      setRows((prev) => {
+                        const emptyIdx = prev.findIndex((r) => !r.child_item);
+                        if (emptyIdx >= 0) {
+                          return prev.map((r, i) => (i === emptyIdx ? { ...r, child_item: idStr } : r));
+                        }
+                        return [...prev, { id: nextRowId(), child_item: idStr, quantity: "1" }];
+                      });
+                    }}
+                  />
+                }
               >
                 <LineItemsTable
                   minWidth="min-w-[52rem]"
@@ -1371,63 +1398,86 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
               </FormFieldRow>
             </div>
             <FormSubsection title={tModal("attachments")}>
-              <div className="flex items-center gap-2">
-                <input
-                  ref={attachmentInputRef}
-                  type="file"
-                  multiple
-                  className="sr-only"
-                  disabled={submitting}
-                  onChange={(e) => onAttachmentFilesSelected(e.target.files)}
-                />
-                <AppButton
+              <input
+                ref={attachmentInputRef}
+                type="file"
+                multiple
+                className="sr-only"
+                disabled={submitting}
+                onChange={(e) => onAttachmentFilesSelected(e.target.files)}
+              />
+              {visibleAttachments.length > 0 ? (
+                <div className="overflow-hidden rounded-lg border border-slate-200/90 bg-white dark:border-slate-700 dark:bg-slate-950">
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {visibleAttachments.map((draft) => {
+                      const href = attachmentUrl(draft);
+                      return (
+                        <li
+                          key={draft.key}
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <Paperclip className="size-4 shrink-0 text-slate-400" aria-hidden />
+                            {href ? (
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="min-w-0 truncate font-medium text-[color:var(--dash-accent,#2563eb)] underline-offset-2 hover:underline"
+                              >
+                                {attachmentLabel(draft)}
+                              </a>
+                            ) : (
+                              <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-100">
+                                {attachmentLabel(draft)}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => removeAttachment(draft.key)}
+                            aria-label={tModal("removeAttachment")}
+                            title={tModal("removeAttachment")}
+                            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-red-500 transition hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                          >
+                            <X className="size-4" aria-hidden />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="border-t border-slate-100 px-3.5 py-2 dark:border-slate-800">
+                    <AppButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={submitting}
+                      onClick={() => attachmentInputRef.current?.click()}
+                      className="gap-1.5"
+                    >
+                      <Upload className="size-3.5" aria-hidden />
+                      {tModal("addAttachments")}
+                    </AppButton>
+                  </div>
+                </div>
+              ) : (
+                <button
                   type="button"
-                  variant="secondary"
-                  size="sm"
                   disabled={submitting}
                   onClick={() => attachmentInputRef.current?.click()}
+                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-4 py-3.5 text-left transition hover:border-slate-300 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900/40 dark:hover:border-slate-600"
                 >
-                  {tModal("addAttachments")}
-                </AppButton>
-              </div>
-              {visibleAttachments.length > 0 ? (
-                <ul className="mt-3 space-y-2">
-                  {visibleAttachments.map((draft) => {
-                    const href = attachmentUrl(draft);
-                    return (
-                      <li
-                        key={draft.key}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm dark:border-slate-700"
-                      >
-                        {href ? (
-                          <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="min-w-0 truncate text-blue-600 underline-offset-2 hover:underline"
-                          >
-                            {attachmentLabel(draft)}
-                          </a>
-                        ) : (
-                          <span className="min-w-0 truncate text-slate-800 dark:text-slate-100">
-                            {attachmentLabel(draft)}
-                          </span>
-                        )}
-                        <AppButton
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          className="!px-2"
-                          disabled={submitting}
-                          onClick={() => removeAttachment(draft.key)}
-                        >
-                          {tModal("removeAttachment")}
-                        </AppButton>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[color:var(--dash-accent,#111111)]/10 text-[color:var(--dash-accent,#111111)]">
+                      <Upload className="size-4" aria-hidden />
+                    </span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                      {tModal("addAttachments")}
+                    </span>
+                  </div>
+                </button>
+              )}
             </FormSubsection>
           </form>
         )}
