@@ -14,10 +14,12 @@ import {
 import { fetchJob } from "@/features/jobs/api/job.api";
 import type { Job, JobFormRef } from "@/features/jobs/types/job.types";
 import {
+  jobFormEntries,
   jobChecklistEntries,
   jobChecklistIsMarked,
   requiredJobChecklistsComplete,
 } from "@/features/jobs/utils/job-nested-fields.util";
+import { isServiceJobCategory, resolveJobCategory } from "@/features/jobs/constants/job-category";
 import type { JobFormSubmission } from "@/features/job-forms/types/job-form-submission.types";
 import {
   applyReadOnlyToSections,
@@ -50,6 +52,7 @@ import { resolveFormBackUrl } from "@/shared/utils/quick-create-navigation.util"
 import { AppButton, SurfaceShell } from "@/shared/ui";
 import normalizeRules from "@/shared/form/utility/normalizerule";
 import { JobQualityAssuranceControls } from "@/features/jobs/components/job-quality-assurance-controls";
+import { DoorSurveyPdfPreviewModal } from "@/features/projects/components/door-survey-pdf-preview-modal";
 import type { QualityAssuranceRecord } from "@/features/jobs/types/quality-assurance.types";
 import { Download, Loader2, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 
@@ -90,6 +93,7 @@ export function JobFormFillScreen({ jobId, formId, jobFormId, formNameHint }: Pr
 
   const [job, setJob] = React.useState<Job | null>(null);
   const [downloadingPdf, setDownloadingPdf] = React.useState(false);
+  const [pdfPreviewOpen, setPdfPreviewOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [formNavList, setFormNavList] = React.useState<JobFormRef[]>([]);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -122,6 +126,33 @@ export function JobFormFillScreen({ jobId, formId, jobFormId, formNameHint }: Pr
     const v = dynamicFormIdParam ?? undefined;
     return v && String(v).trim() !== "" ? v : undefined;
   }, [dynamicFormIdParam]);
+  const matchedJobForm = React.useMemo(() => {
+    if (!job) return undefined;
+    const entries = jobFormEntries(job);
+    if (jobFormId != null && jobFormId > 0) {
+      return entries.find((entry) => entry.id === jobFormId);
+    }
+    return entries.find(
+      (entry) =>
+        (resolvedFormId != null && entry.project_form_id === resolvedFormId) ||
+        (resolvedJobFormId != null && entry.id === resolvedJobFormId),
+    );
+  }, [job, jobFormId, resolvedFormId, resolvedJobFormId]);
+  const rawTemplateFormId = dynamicFormIdHint ?? matchedJobForm?.dynamic_form_id;
+  const parsedTemplateFormId = rawTemplateFormId == null ? Number.NaN : Number(rawTemplateFormId);
+  const templateFormId =
+    Number.isSafeInteger(parsedTemplateFormId) && parsedTemplateFormId > 0
+      ? parsedTemplateFormId
+      : null;
+  const jobCategoryHint = job?.job_category || searchParams.get("job_category");
+  const isServiceJob =
+    jobCategoryHint != null
+      ? isServiceJobCategory(jobCategoryHint)
+      : job != null && isServiceJobCategory(resolveJobCategory(job));
+  const submissionIdForPreview =
+    submission?.submission_id ?? submission?.id ?? submissionIdHint ?? null;
+  const exportProjectId =
+    typeof job?.project === "number" ? job.project : job?.project?.id ?? null;
 
   const uiMode: UiMode = React.useMemo(() => {
     if (submissionOnlyView) return "view";
@@ -341,6 +372,10 @@ export function JobFormFillScreen({ jobId, formId, jobFormId, formNameHint }: Pr
 
   const handleDownloadPdf = async () => {
     if (downloadingPdf) return;
+    if (isServiceJob && submissionIdForPreview != null) {
+      setPdfPreviewOpen(true);
+      return;
+    }
     setDownloadingPdf(true);
     try {
       const currentValues = {
@@ -649,6 +684,17 @@ export function JobFormFillScreen({ jobId, formId, jobFormId, formNameHint }: Pr
           </div>
         )}
       </SurfaceShell>
+      {isServiceJob && submissionIdForPreview != null ? (
+        <DoorSurveyPdfPreviewModal
+          open={pdfPreviewOpen}
+          onClose={() => setPdfPreviewOpen(false)}
+          projectId={exportProjectId}
+          submissionId={submissionIdForPreview}
+          templateFormId={templateFormId}
+          formName={formTitle}
+          locationLabel={jobPinIdHint != null ? String(jobPinIdHint) : null}
+        />
+      ) : null}
     </div>
   );
 }

@@ -39,6 +39,7 @@ export type Drawing = {
 export type DrawingPinProjectFormRef = {
   id: number;
   name?: string | null;
+  parent_form_id?: number | null;
   submission_id?: number | null;
   submission_status?: string | null;
 };
