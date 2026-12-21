@@ -6317,19 +6317,13 @@
         "colBarcode": "Barcode",
         "fields": {
           "name": "Item Name",
-          "sku": "SKU",
-          "upc": "UPC",
-          "ean": "EAN",
-          "mpn": "MPN",
-          "isbn": "ISBN"
+          "id": "Item ID",
+          "sku": "SKU"
         },
         "fieldHints": {
           "name": "Display name of the item",
-          "sku": "Stock keeping unit",
-          "upc": "Universal Product Code (12 digits)",
-          "ean": "International Article Number (13 digits)",
-          "mpn": "Manufacturer Part Number",
-          "isbn": "International Standard Book Number"
+          "id": "System-generated item identifier",
+          "sku": "Stock keeping unit"
         },
         "uniqueAria": "Make {field} unique",
         "lockedByBarcode": "Required because this field is used for barcodes",

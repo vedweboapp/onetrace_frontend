@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { FolderTree, Package } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   DetailEntityLink,
+  DetailRelatedSection,
   DetailSystemMetadataSection,
   entityNameLinkClassName,
 } from "@/shared/components/entity";
@@ -13,7 +15,7 @@ import { createGroup, updateGroup } from "@/features/groups/api/group.api";
 import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/quotation-draft-line-catalog.util";
 import { ItemSourceSearch, type ItemSourcePick } from "@/features/items/components/item-source-search";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
-import type { Group, GroupItemRef } from "@/features/groups/types/group.types";
+import type { Group, GroupItemRef, GroupSubgroup } from "@/features/groups/types/group.types";
 import { normalizeGroupAbbreviation } from "@/features/groups/utils/group-composite-rows.util";
 import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { pushGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
@@ -106,6 +108,7 @@ export function GroupDetailBody({
   const subgroups = detail.subgroups ?? [];
   const [compositeById, setCompositeById] = React.useState<Map<number, CompositeItem>>(new Map());
   const [addSubgroupOpen, setAddSubgroupOpen] = React.useState(false);
+  const [subgroupDraftOpen, setSubgroupDraftOpen] = React.useState(false);
   const [subgroupName, setSubgroupName] = React.useState("");
   const [addingSubgroup, setAddingSubgroup] = React.useState(false);
   const [addingPart, setAddingPart] = React.useState(false);
@@ -146,6 +149,7 @@ export function GroupDetailBody({
     try {
       await createGroup({ name: trimmed, parent: detail.id, items: [] });
       setSubgroupName("");
+      setSubgroupDraftOpen(false);
       toastSuccess(t("modal.createdToast"));
       onSaved?.();
     } catch (error) {
@@ -155,32 +159,22 @@ export function GroupDetailBody({
     }
   }, [addingSubgroup, detail.id, onSaved, subgroupName, t]);
 
-  const addSubgroupInline = (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void handleAddSubgroup();
-      }}
-      className="flex items-center gap-2"
-    >
-      <input
-        type="text"
-        value={subgroupName}
-        onChange={(e) => setSubgroupName(e.target.value)}
-        placeholder="Enter subgroup name"
-        disabled={addingSubgroup}
-        className={cn(surfaceInputClassName, "h-8 w-52 text-sm sm:w-64")}
-      />
-      <AppButton
-        type="submit"
-        variant="primary"
-        size="sm"
-        disabled={addingSubgroup || !subgroupName.trim()}
-        loading={addingSubgroup}
-      >
-        {t("detail.addSubgroup")}
-      </AppButton>
-    </form>
+  const formatSubgroupCreatedAt = React.useCallback(
+    (iso?: string | null) => {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? "—" : dateFmt.format(d);
+    },
+    [dateFmt],
+  );
+
+  const formatSubgroupCreatedBy = React.useCallback(
+    (user?: GroupSubgroup["created_by"]) => {
+      if (!user) return "—";
+      if (typeof user === "string") return user.trim() || "—";
+      return user.username?.trim() || user.email?.trim() || "—";
+    },
+    [],
   );
 
   const linkedItemIds = React.useMemo(
@@ -287,53 +281,129 @@ export function GroupDetailBody({
         </DetailPanelCard>
         )}
 
-        <DetailPanelCard title={t("detail.sectionSubgroups")} headerRight={addSubgroupInline}>
+        <DetailRelatedSection
+          id="subgroups"
+          title={t("detail.sectionSubgroups")}
+          icon={FolderTree}
+          count={subgroups.length}
+        >
           <LineItemsCard>
             <LineItemsTable
-              minWidth="min-w-0"
-              columns={[{ id: "name", header: "Name" }]}
+              minWidth="min-w-[34rem]"
+              columns={[
+                { id: "name", header: "Name" },
+                { id: "created_at", header: tMeta("createdAt"), width: "w-[12rem]" },
+                { id: "created_by", header: tMeta("createdBy"), width: "w-[12rem]" },
+              ]}
             >
-              {subgroups.length > 0 ? (
-                subgroups.map((subgroup) => (
-                  <LineItemsRow key={subgroup.id}>
-                    <LineItemsCell>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          pushGroupNavTrail({ id: subgroup.id, name: subgroup.name });
-                          if (onOpenSubgroup) {
-                            onOpenSubgroup(subgroup.id, subgroup.name);
-                            return;
+              {subgroups.map((subgroup) => (
+                <LineItemsRow key={subgroup.id}>
+                  <LineItemsCell>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pushGroupNavTrail({ id: subgroup.id, name: subgroup.name });
+                        if (onOpenSubgroup) {
+                          onOpenSubgroup(subgroup.id, subgroup.name);
+                          return;
+                        }
+                        router.push(`${routes.dashboard.groups}/${subgroup.id}`);
+                      }}
+                      className={cn(
+                        "block w-full truncate text-left text-sm font-medium",
+                        entityNameLinkClassName,
+                      )}
+                    >
+                      {subgroup.name}
+                    </button>
+                  </LineItemsCell>
+                  <LineItemsCell className="tabular-nums text-slate-600 dark:text-slate-400">
+                    {formatSubgroupCreatedAt(subgroup.created_at)}
+                  </LineItemsCell>
+                  <LineItemsCell className="truncate text-slate-600 dark:text-slate-400">
+                    {formatSubgroupCreatedBy(subgroup.created_by)}
+                  </LineItemsCell>
+                  <LineItemsCell className="w-8" />
+                </LineItemsRow>
+              ))}
+              {subgroupDraftOpen ? (
+                <LineItemsRow key="draft-subgroup">
+                  <LineItemsCell>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleAddSubgroup();
+                      }}
+                      className="flex items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={subgroupName}
+                        onChange={(e) => setSubgroupName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") {
+                            setSubgroupName("");
+                            setSubgroupDraftOpen(false);
                           }
-                          router.push(`${routes.dashboard.groups}/${subgroup.id}`);
                         }}
-                        className={cn(
-                          "block w-full truncate text-left text-sm font-medium",
-                          entityNameLinkClassName,
-                        )}
+                        placeholder="Enter subgroup name"
+                        disabled={addingSubgroup}
+                        className={cn(surfaceInputClassName, "w-full")}
+                      />
+                      <AppButton
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        disabled={addingSubgroup || !subgroupName.trim()}
+                        loading={addingSubgroup}
                       >
-                        {subgroup.name}
-                      </button>
-                    </LineItemsCell>
-                    <LineItemsCell className="w-8" />
-                  </LineItemsRow>
-                ))
-              ) : (
+                        {tActions("save")}
+                      </AppButton>
+                    </form>
+                  </LineItemsCell>
+                  <LineItemsCell className="text-slate-400">—</LineItemsCell>
+                  <LineItemsCell className="text-slate-400">—</LineItemsCell>
+                  <LineItemsRemoveCell
+                    label={tActions("cancel")}
+                    disabled={addingSubgroup}
+                    onRemove={() => {
+                      setSubgroupName("");
+                      setSubgroupDraftOpen(false);
+                    }}
+                  />
+                </LineItemsRow>
+              ) : null}
+              {subgroups.length === 0 && !subgroupDraftOpen ? (
                 <tr>
                   <td
-                    colSpan={2}
+                    colSpan={4}
                     className="px-4 py-6 text-center text-sm text-slate-400 dark:text-slate-500"
                   >
                     {t("detail.subgroupsEmptyTitle")}
                   </td>
                 </tr>
-              )}
+              ) : null}
             </LineItemsTable>
+            <LineItemsAddBar>
+              <LineItemsAddButton
+                disabled={addingSubgroup || subgroupDraftOpen}
+                onClick={() => setSubgroupDraftOpen(true)}
+              >
+                {t("detail.addSubgroup")}
+              </LineItemsAddButton>
+            </LineItemsAddBar>
           </LineItemsCard>
-        </DetailPanelCard>
+        </DetailRelatedSection>
 
         {!embedded ? (
-          <DetailPanelCard title={t("detail.sectionItems")} headerRight={addItemSearch}>
+          <DetailRelatedSection
+            id="parts"
+            title={t("detail.sectionItems")}
+            icon={Package}
+            count={linkedItems.length}
+            actions={addItemSearch}
+          >
             <LineItemsCard>
               <LineItemsTable
                 minWidth="min-w-[44rem]"
@@ -452,7 +522,7 @@ export function GroupDetailBody({
                 </LineItemsAddButton>
               </LineItemsAddBar>
             </LineItemsCard>
-          </DetailPanelCard>
+          </DetailRelatedSection>
         ) : (
         <DetailPanelCard
           title={t("detail.sectionItems")}

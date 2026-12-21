@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { Package } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { DetailEntityLink } from "@/shared/components/entity";
+import { DetailEntityLink, DetailRelatedSection } from "@/shared/components/entity";
 import { ReturnRequestStatusBadge } from "@/features/dispatches/components/return-request-status-badge";
 import type { DispatchReturnRequest } from "@/features/dispatches/types/dispatch.types";
 import { dispatchReturnWorkerLabel } from "@/features/dispatches/utils/dispatch-return.util";
@@ -58,7 +59,12 @@ export function ReturnToStockDetailBody({ detail, dueFmt }: Props) {
           </DetailMetricsGrid>
         </DetailPanelCard>
 
-        <DetailPanelCard title={t("return.detail.sectionItems")}>
+        <DetailRelatedSection
+          id="items"
+          title={t("return.detail.sectionItems")}
+          icon={Package}
+          count={(detail.lines ?? []).length}
+        >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
@@ -112,7 +118,7 @@ export function ReturnToStockDetailBody({ detail, dueFmt }: Props) {
               </tbody>
             </table>
           </div>
-        </DetailPanelCard>
+        </DetailRelatedSection>
       </div>
     </DetailPagePadding>
   );

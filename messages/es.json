@@ -6293,19 +6293,13 @@
         "colBarcode": "Código de barras",
         "fields": {
           "name": "Nombre del artículo",
-          "sku": "SKU",
-          "upc": "UPC",
-          "ean": "EAN",
-          "mpn": "MPN",
-          "isbn": "ISBN"
+          "id": "ID del artículo",
+          "sku": "SKU"
         },
         "fieldHints": {
           "name": "Nombre visible del artículo",
-          "sku": "Unidad de mantenimiento de stock",
-          "upc": "Código universal de producto (12 dígitos)",
-          "ean": "Número de artículo internacional (13 dígitos)",
-          "mpn": "Número de pieza del fabricante",
-          "isbn": "Número internacional normalizado del libro"
+          "id": "Identificador generado por el sistema",
+          "sku": "Unidad de mantenimiento de stock"
         },
         "uniqueAria": "Hacer único {field}",
         "lockedByBarcode": "Obligatorio porque este campo se usa para el código de barras",

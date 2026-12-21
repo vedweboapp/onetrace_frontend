@@ -108,6 +108,7 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
   const [markup, setMarkup] = React.useState(() =>
     mode === "edit" && item ? String(resolveItemDefaultMarkup(item)) : "0",
   );
+  const [markupType, setMarkupType] = React.useState<"percentage" | "fixed">("percentage");
   const [sell, setSell] = React.useState(() => (mode === "edit" && item ? String(item.selling_price ?? 0) : ""));
   const [installationHours, setInstallationHours] = React.useState(() =>
     mode === "edit" && item && item.installation_hours != null && String(item.installation_hours).trim() !== ""
@@ -248,8 +249,19 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
     };
   }, [open, t]);
 
-  function syncSellFromCostMarkup(nextCost: string, nextMarkup: string) {
-    setSell(String(suggestedItemSellPrice(parseItemNumber(nextCost), parseItemNumber(nextMarkup))));
+  function syncSellFromCostMarkup(
+    nextCost: string,
+    nextMarkup: string,
+    nextType: "percentage" | "fixed" = markupType,
+  ) {
+    const costN = parseItemNumber(nextCost);
+    const markupN = parseItemNumber(nextMarkup);
+    if (nextType === "fixed") {
+      const total = (Number.isFinite(costN) ? costN : 0) + (Number.isFinite(markupN) ? markupN : 0);
+      setSell(String(Math.round(total * 100) / 100));
+      return;
+    }
+    setSell(String(suggestedItemSellPrice(costN, markupN)));
   }
 
   const nameInvalid = Boolean(touched.name) && name.trim().length === 0;
@@ -273,6 +285,10 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
     const sellN = numOrNull(sell) ?? 0;
     const markupN = parseItemNumber(markup);
     if (qtyN < 0 || costN < 0 || sellN < 0 || markupN < 0) return;
+    const effectiveMarkupPct =
+      markupType === "fixed" && costN > 0
+        ? Math.round((markupN / costN) * 100 * 100) / 100
+        : markupN;
 
     const basePayload = {
       name: nameTrim,
@@ -280,7 +296,7 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
       item_type: itemType,
       quantity: qtyN,
       cost_price: costN,
-      default_markup: markupN,
+      default_markup: effectiveMarkupPct,
       selling_price: sellN,
     };
 
@@ -444,15 +460,32 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
             />
           </FieldGroup>
           <FieldGroup label={t("markup")} htmlFor={markupId}>
-            <NumericInput
-              id={markupId}
-              value={markup}
-              onChange={(next) => {
-                setMarkup(next);
-                syncSellFromCostMarkup(cost, next);
-              }}
-              disabled={submitting}
-            />
+            <div className="flex items-stretch">
+              <select
+                aria-label={`${t("markup")} type`}
+                value={markupType}
+                disabled={submitting}
+                onChange={(e) => {
+                  const nextType = e.target.value === "fixed" ? "fixed" : "percentage";
+                  setMarkupType(nextType);
+                  syncSellFromCostMarkup(cost, markup, nextType);
+                }}
+                className="h-9 rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <option value="percentage">Percentage</option>
+                <option value="fixed">Fixed</option>
+              </select>
+              <NumericInput
+                id={markupId}
+                value={markup}
+                onChange={(next) => {
+                  setMarkup(next);
+                  syncSellFromCostMarkup(cost, next, markupType);
+                }}
+                disabled={submitting}
+                className="rounded-l-none"
+              />
+            </div>
           </FieldGroup>
         </FormFieldRow>
         <FormFieldRow cols="2" from="md" className="gap-4">
@@ -484,27 +517,29 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
 
         {!isService ? (
           <>
-            <div className="space-y-2">
-              <ItemSuppliersTable
-                value={vendorIds}
-                onChange={setVendorIds}
-                options={vendorOptions}
-                fallbackLabels={vendorFallbackLabels}
-                disabled={submitting}
-                title={t("vendors")}
-                countLabel={t("vendorCount", { count: vendorIds.filter(Boolean).length })}
-                columnLabel={t("vendorColumn")}
-                typeColumnLabel={t("vendorTypeColumn")}
-                emailColumnLabel={t("vendorEmailColumn")}
-                phoneColumnLabel={t("vendorPhoneColumn")}
-                placeholder={t("vendorsPlaceholder")}
-                addLabel={t("addVendor")}
-                removeLabel={t("removeVendor")}
-              />
-              {vendorsError ? (
-                <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
-              ) : null}
-            </div>
+            {mode === "edit" ? (
+              <div className="space-y-2">
+                <ItemSuppliersTable
+                  value={vendorIds}
+                  onChange={setVendorIds}
+                  options={vendorOptions}
+                  fallbackLabels={vendorFallbackLabels}
+                  disabled={submitting}
+                  title={t("vendors")}
+                  countLabel={t("vendorCount", { count: vendorIds.filter(Boolean).length })}
+                  columnLabel={t("vendorColumn")}
+                  typeColumnLabel={t("vendorTypeColumn")}
+                  emailColumnLabel={t("vendorEmailColumn")}
+                  phoneColumnLabel={t("vendorPhoneColumn")}
+                  placeholder={t("vendorsPlaceholder")}
+                  addLabel={t("addVendor")}
+                  removeLabel={t("removeVendor")}
+                />
+                {vendorsError ? (
+                  <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
+                ) : null}
+              </div>
+            ) : null}
 
             <FormSubsection title={t("fulfilmentDetails")}>
               <FormFieldRow cols="2" from="md" className="gap-4">

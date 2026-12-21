@@ -243,7 +243,7 @@ export function DetailPanelCard({
     }
 
     return (
-      <section className={cn("bg-transparent", className)}>
+      <section data-detail-section="" className={cn("bg-transparent", className)}>
         {title || headerRight || badge ? (
           <div className={detailFlatSectionHeaderClassName}>
             {title ? <h2 className={detailFlatSectionTitleClassName}>{title}</h2> : <span />}

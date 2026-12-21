@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { fetchGroup } from "@/features/groups/api/group.api";
-import { DetailEntityLink, DetailSystemMetadataSection } from "@/shared/components/entity";
+import { DetailEntityLink, DetailRelatedSection, DetailSystemMetadataSection } from "@/shared/components/entity";
 import { InstallationTypeChip } from "@/features/installation-types/components/installation-type-chip";
 import type { Item } from "@/features/items/types/item.types";
 import { fetchItemsPage, updateItem } from "@/features/items/api/item.api";
@@ -40,7 +40,7 @@ import { parseOrgMoneyInput, parseOrgMoneyOrNull } from "@/shared/money/format-m
 import { getOrgCurrencySettings } from "@/shared/money/org-currency.store";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useOrgNumber } from "@/shared/number/use-org-number";
-import { Paperclip } from "lucide-react";
+import { Boxes, Paperclip, Truck } from "lucide-react";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 import type { Vendor } from "@/features/vendors/types/vendor.types";
 import { getVendorTypeRows } from "@/features/vendors/utils/vendor-nested-fields.util";
@@ -445,58 +445,6 @@ export function ItemDetailBody({
                     <InstallationTypeChip row={installationTypeChip} />
                   </DetailMetricCard>
                 ) : null}
-                {detail.is_composite ? (
-                  <DetailEditableField
-                    label={t("detail.installationCost")}
-                    value={packFieldParts(
-                      detail.installation_cost != null ? String(detail.installation_cost) : "",
-                      detail.installation_cost_type === "rate_per_hr" ? "rate_per_hr" : "fixed_amount",
-                    )}
-                    kind="text"
-                    empty="—"
-                    editAriaLabel={tActions("edit")}
-                    renderEditor={({ draft, setDraft, saving }) => {
-                      const [costRaw = "", typeRaw = "fixed_amount"] = unpackFieldParts(draft, 2);
-                      const costType: InstallationCostType =
-                        typeRaw === "rate_per_hr" ? "rate_per_hr" : "fixed_amount";
-                      return (
-                        <InputWithEndSelect
-                          inputId="item-detail-installation-cost"
-                          orgMoney
-                          showCurrencyAffix
-                          inputMode="decimal"
-                          inputValue={costRaw}
-                          onInputChange={(v) => setDraft(packFieldParts(v, costType))}
-                          disabled={saving}
-                          selectValue={costType}
-                          onSelectChange={(v) =>
-                            setDraft(packFieldParts(costRaw, v === "rate_per_hr" ? "rate_per_hr" : "fixed_amount"))
-                          }
-                          selectOptions={[
-                            { value: "fixed_amount", label: t("detail.installationCostFixed") },
-                            { value: "rate_per_hr", label: t("detail.installationCostRate") },
-                          ]}
-                          selectAriaLabel={t("detail.installationCost")}
-                        />
-                      );
-                    }}
-                    onSave={(next) => {
-                      const [costRaw = "", typeRaw = "fixed_amount"] = unpackFieldParts(next, 2);
-                      return patchField({
-                        installation_cost: parseOrgMoneyOrNull(costRaw) ?? undefined,
-                        installation_cost_type: typeRaw === "rate_per_hr" ? "rate_per_hr" : "fixed_amount",
-                      });
-                    }}
-                  >
-                    {hasInstallationCost ? (
-                      <span className="tabular-nums">
-                        {installationCostValue !== "—"
-                          ? `${installationCostValue} (${installationCostTypeLabel(detail.installation_cost_type, (key) => t(`detail.${key}`))})`
-                          : installationCostTypeLabel(detail.installation_cost_type, (key) => t(`detail.${key}`))}
-                      </span>
-                    ) : null}
-                  </DetailEditableField>
-                ) : null}
                 <DetailEditableField
                   label={t("detail.installationHours")}
                   value={installationHoursRaw ?? ""}
@@ -630,7 +578,7 @@ export function ItemDetailBody({
           </DetailPanelCard>
 
         {!isService && !detail.is_composite && vendorRows.length > 0 ? (
-          <DetailPanelCard title={t("detail.vendors")}>
+          <DetailRelatedSection id="suppliers" title={t("detail.vendors")} icon={Truck} count={vendorRows.length}>
             <div className="overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800">
               <LineItemsTable
                 columns={[
@@ -672,7 +620,7 @@ export function ItemDetailBody({
                 })}
               </LineItemsTable>
             </div>
-          </DetailPanelCard>
+          </DetailRelatedSection>
         ) : null}
 
         {!isService && detail.is_composite ? (
@@ -714,7 +662,12 @@ export function ItemDetailBody({
         ) : null}
 
         {!isService && detail.is_composite ? (
-          <DetailPanelCard title={t("detail.sectionComponents")}>
+          <DetailRelatedSection
+            id="components"
+            title={t("detail.sectionComponents")}
+            icon={Boxes}
+            count={components.length}
+          >
             {components.length > 0 ? (
               <DetailLinkedTable
                 rowNumberHeader={t("detail.colNo")}
@@ -782,7 +735,7 @@ export function ItemDetailBody({
             ) : (
               <p className="text-sm font-normal text-slate-500 dark:text-slate-400">{t("detail.noComponents")}</p>
             )}
-          </DetailPanelCard>
+          </DetailRelatedSection>
         ) : null}
 
         <DetailSystemMetadataSection

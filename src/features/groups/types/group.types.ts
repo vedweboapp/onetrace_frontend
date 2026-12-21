@@ -39,6 +39,8 @@ export type GroupSubgroup = {
   is_parent?: boolean;
   parent?: number | GroupParentRef | null;
   is_active?: boolean;
+  created_at?: string | null;
+  created_by?: GroupUserRef | string | null;
 };
 
 export type Group = {

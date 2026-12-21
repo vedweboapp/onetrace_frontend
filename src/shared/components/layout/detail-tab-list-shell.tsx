@@ -49,6 +49,7 @@ export function DetailTabListShell({
 
   return (
     <div
+      data-tab-shell=""
       className={cn(
         "flex min-w-0 w-full flex-col",
         useFramedShell

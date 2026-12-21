@@ -19,16 +19,25 @@ export type CompositePartColumnLabels = {
   installHours: string;
 };
 
-/** Name | Cost | Sell | Markup | Qty | Install hrs — shared by prebuild create, edit and detail. */
-export function compositePartColumns(labels: CompositePartColumnLabels, opts?: { nameRequired?: boolean }): LineItemsColumn[] {
-  return [
+/** Name | Cost | Sell | Markup | Qty / Install hrs — shared by prebuild create, edit and detail. */
+export function compositePartColumns(
+  labels: CompositePartColumnLabels,
+  opts?: { nameRequired?: boolean; mode?: "all" | "parts" | "labour" },
+): LineItemsColumn[] {
+  const mode = opts?.mode ?? "all";
+  const cols: LineItemsColumn[] = [
     { id: "name", header: labels.name, required: opts?.nameRequired },
     { id: "cost", header: labels.costPrice, width: "w-[7.5rem]", align: "right" },
     { id: "sell", header: labels.sellPrice, width: "w-[7.5rem]", align: "right" },
     { id: "markup", header: labels.markup, width: "w-[6rem]", align: "right" },
-    { id: "qty", header: labels.quantity, width: "w-[8rem]", align: "center" },
-    { id: "hours", header: labels.installHours, width: "w-[7rem]", align: "right" },
   ];
+  if (mode === "all" || mode === "parts") {
+    cols.push({ id: "qty", header: labels.quantity, width: "w-[8rem]", align: "center" });
+  }
+  if (mode === "all" || mode === "labour") {
+    cols.push({ id: "hours", header: labels.installHours, width: "w-[7rem]", align: "right" });
+  }
+  return cols;
 }
 
 const muted = "tabular-nums text-slate-600 dark:text-slate-400";

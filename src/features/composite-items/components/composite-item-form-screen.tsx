@@ -103,7 +103,7 @@ type Props = {
   itemId?: number;
 };
 
-type ComponentRow = { id: string; dbId?: number; child_item: string; quantity: string };
+type ComponentRow = { id: string; dbId?: number; child_item: string; quantity: string; kind?: "parts" | "labour" };
 
 type AttachmentDraft = {
   key: string;
@@ -230,7 +230,8 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
   const [sell, setSell] = React.useState("0");
   const costManualRef = React.useRef(isEdit);
   const sellManualRef = React.useRef(isEdit);
-  const [rows, setRows] = React.useState<ComponentRow[]>([{ id: nextRowId(), child_item: "", quantity: "1" }]);
+  const [componentTab, setComponentTab] = React.useState<"parts" | "labour">("parts");
+  const [rows, setRows] = React.useState<ComponentRow[]>([{ id: nextRowId(), child_item: "", quantity: "1", kind: "parts" }]);
   const [deletedComponents, setDeletedComponents] = React.useState<
     { id: number; child_item: number; quantity: number; is_deleted: true }[]
   >([]);
@@ -322,11 +323,26 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
     skuTouched && sku.trim().length === 0 ? tModal("skuError") : serverErrors.sku;
   const hasAtLeastOneComponentItem = rows.some((r) => r.child_item.trim().length > 0);
   const componentsInvalid = componentsTouched && !hasAtLeastOneComponentItem;
-  const itemSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
-    () => itemOptions.map((it) => ({ value: String(it.id), label: it.name })),
+  const partsItemSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
+    () => itemOptions.filter((it) => it.item_type !== "service").map((it) => ({ value: String(it.id), label: it.name })),
+    [itemOptions],
+  );
+  const labourItemSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
+    () => itemOptions.filter((it) => it.item_type === "service").map((it) => ({ value: String(it.id), label: it.name })),
     [itemOptions],
   );
   const itemById = React.useMemo(() => new Map(itemOptions.map((it) => [String(it.id), it])), [itemOptions]);
+  const rowKind = React.useCallback(
+    (r: ComponentRow): "parts" | "labour" => {
+      const it = itemById.get(r.child_item);
+      if (it) return it.item_type === "service" ? "labour" : "parts";
+      return r.kind === "labour" ? "labour" : "parts";
+    },
+    [itemById],
+  );
+  const partsRows = React.useMemo(() => rows.filter((r) => rowKind(r) === "parts"), [rows, rowKind]);
+  const labourRows = React.useMemo(() => rows.filter((r) => rowKind(r) === "labour"), [rows, rowKind]);
+  const activeRows = componentTab === "labour" ? labourRows : partsRows;
   const partColumns = React.useMemo(
     () =>
       compositePartColumns(
@@ -338,9 +354,9 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
           quantity: tModal("componentQuantity"),
           installHours: tModal("partInstallHours"),
         },
-        { nameRequired: true },
+        { nameRequired: true, mode: componentTab },
       ),
-    [tModal],
+    [tModal, componentTab],
   );
 
   const draftReturnTo = React.useMemo(() => {
@@ -641,13 +657,13 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
   });
 
   const itemOptionsForRow = React.useCallback(
-    (rowId: string) =>
+    (rowId: string, kind: "parts" | "labour") =>
       checkmarkOptionsExcludingUsed(
-        itemSelectOptions,
+        kind === "labour" ? labourItemSelectOptions : partsItemSelectOptions,
         rows.filter((r) => r.id !== rowId).map((r) => r.child_item),
         rows.find((r) => r.id === rowId)?.child_item ?? "",
       ),
-    [itemSelectOptions, rows],
+    [partsItemSelectOptions, labourItemSelectOptions, rows],
   );
 
   React.useEffect(() => {
@@ -1199,22 +1215,6 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                   addLabel={installationTypeAddLabel}
                 />
               </FieldGroup>
-              <FieldGroup label={tModal("installationCost")} htmlFor="composite-installation-cost">
-                <InputWithEndSelect
-                  inputId="composite-installation-cost"
-                  orgMoney
-                  showCurrencyAffix
-                  inputMode="decimal"
-                  inputValue={installationCost}
-                  onInputChange={setInstallationCost}
-                  placeholder={tModal("installationCostPlaceholder")}
-                  disabled={submitting}
-                  selectValue={installationCostType}
-                  onSelectChange={(v) => setInstallationCostType(v === "rate_per_hr" ? "rate_per_hr" : "fixed_amount")}
-                  selectOptions={installationCostTypeOptions}
-                  selectAriaLabel={tModal("installationCostType")}
-                />
-              </FieldGroup>
             </FormFieldRow>
             <FormSubsection title={tModal("fulfilmentDetails")}>
               <FormFieldRow cols="2" from="md" className="gap-4">
@@ -1261,12 +1261,17 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
             <div className="space-y-2">
               {itemsError ? <p className="text-sm text-amber-700 dark:text-amber-300">{itemsError}</p> : null}
               <LineItemsCard
-                title={tModal("components")}
-                count={tModal("componentCount", { count: rows.filter((r) => r.child_item).length })}
+                title={componentTab === "labour" ? "Labour" : tModal("components")}
+                count={
+                  componentTab === "labour"
+                    ? `${labourRows.filter((r) => r.child_item).length} labour`
+                    : tModal("componentCount", { count: partsRows.filter((r) => r.child_item).length })
+                }
                 headerRight={
                   <ItemSourceSearch
                     sources={["item"]}
-                    placeholder="Search item"
+                    itemType={componentTab === "labour" ? "service" : "goods"}
+                    placeholder={componentTab === "labour" ? "Search labour" : "Search item"}
                     disabled={submitting}
                     excludeIds={new Set(rows.map((r) => Number(r.child_item)).filter((n) => Number.isFinite(n) && n > 0))}
                     className="w-60 sm:w-72"
@@ -1278,31 +1283,62 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                         );
                       }
                       const idStr = String(pick.itemId);
+                      const targetKind: "parts" | "labour" =
+                        pick.item?.item_type === "service" || componentTab === "labour" ? "labour" : "parts";
                       setRows((prev) => {
-                        const emptyIdx = prev.findIndex((r) => !r.child_item);
+                        const emptyIdx = prev.findIndex((r) => !r.child_item && rowKind(r) === targetKind);
                         if (emptyIdx >= 0) {
-                          return prev.map((r, i) => (i === emptyIdx ? { ...r, child_item: idStr } : r));
+                          return prev.map((r, i) =>
+                            i === emptyIdx ? { ...r, child_item: idStr, kind: targetKind } : r,
+                          );
                         }
-                        return [...prev, { id: nextRowId(), child_item: idStr, quantity: "1" }];
+                        return [...prev, { id: nextRowId(), child_item: idStr, quantity: "1", kind: targetKind }];
                       });
                     }}
                   />
                 }
               >
+                <div className="flex items-center gap-1 border-b border-slate-200 bg-slate-50/60 px-4 pt-2 dark:border-slate-800 dark:bg-slate-900/40">
+                  {(
+                    [
+                      { id: "parts", label: tModal("components"), count: partsRows.filter((r) => r.child_item).length },
+                      { id: "labour", label: "Labour", count: labourRows.filter((r) => r.child_item).length },
+                    ] as const
+                  ).map((tab) => {
+                    const active = componentTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setComponentTab(tab.id)}
+                        className={
+                          active
+                            ? "relative -mb-px inline-flex items-center gap-1.5 border-b-2 border-[color:var(--dash-accent)] px-3 py-2 text-xs font-semibold text-[color:var(--dash-accent)]"
+                            : "relative -mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                        }
+                      >
+                        <span>{tab.label}</span>
+                        <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <LineItemsTable
-                  minWidth="min-w-[52rem]"
+                  minWidth="min-w-[46rem]"
                   columns={partColumns}
                 >
-                  {rows.map((r) => (
+                  {activeRows.map((r) => (
                     <LineItemsRow key={r.id}>
                       <LineItemsCell>
                         <CheckmarkSelect
-                          listLabel={tModal("childItem")}
-                          buttonAriaLabel={tModal("childItem")}
+                          listLabel={componentTab === "labour" ? "Labour" : tModal("childItem")}
+                          buttonAriaLabel={componentTab === "labour" ? "Labour" : tModal("childItem")}
                           value={r.child_item}
                           onChange={(v) => updateRowChildItem(r.id, v)}
-                          options={itemOptionsForRow(r.id)}
-                          emptyLabel={tModal("childItemPlaceholder")}
+                          options={itemOptionsForRow(r.id, componentTab)}
+                          emptyLabel={componentTab === "labour" ? "Select labour" : tModal("childItemPlaceholder")}
                           disabled={submitting || noItems}
                           portaled
                           searchable
@@ -1321,20 +1357,23 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                         />
                       </LineItemsCell>
                       <CompositePartPriceCells item={itemById.get(r.child_item)} />
-                      <LineItemsCell align="center">
-                        <QtyStepper
-                          value={Math.max(1, Number.parseInt(r.quantity, 10) || 1)}
-                          disabled={submitting}
-                          ariaLabel={tModal("componentQuantity")}
-                          onChange={(n) =>
-                            setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: String(n) } : x)))
-                          }
-                        />
-                      </LineItemsCell>
-                      <CompositePartHoursCell item={itemById.get(r.child_item)} />
+                      {componentTab === "parts" ? (
+                        <LineItemsCell align="center">
+                          <QtyStepper
+                            value={Math.max(1, Number.parseInt(r.quantity, 10) || 1)}
+                            disabled={submitting}
+                            ariaLabel={tModal("componentQuantity")}
+                            onChange={(n) =>
+                              setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: String(n) } : x)))
+                            }
+                          />
+                        </LineItemsCell>
+                      ) : (
+                        <CompositePartHoursCell item={itemById.get(r.child_item)} />
+                      )}
                       <LineItemsRemoveCell
                         label={tModal("removeComponent")}
-                        disabled={submitting || rows.length <= 1}
+                        disabled={submitting || (componentTab === "parts" && rows.length <= 1)}
                         onRemove={() => removeRow(r.id)}
                       />
                     </LineItemsRow>
@@ -1343,9 +1382,14 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                 <LineItemsAddBar>
                   <LineItemsAddButton
                     disabled={submitting}
-                    onClick={() => setRows((prev) => [...prev, { id: nextRowId(), child_item: "", quantity: "1" }])}
+                    onClick={() =>
+                      setRows((prev) => [
+                        ...prev,
+                        { id: nextRowId(), child_item: "", quantity: "1", kind: componentTab },
+                      ])
+                    }
                   >
-                    {tModal("addComponent")}
+                    {componentTab === "labour" ? "Add labour" : tModal("addComponent")}
                   </LineItemsAddButton>
                 </LineItemsAddBar>
               </LineItemsCard>

@@ -2,32 +2,35 @@ import type { ApiEnvelope } from "@/core/types/api.types";
 import type { DimensionUnit, WeightUnit } from "@/features/items/types/item.types";
 
 /** Item fields that can be enforced as unique across the catalogue. */
-export type InventoryUniqueField = "name" | "sku" | "upc" | "ean" | "mpn" | "isbn";
+export type InventoryUniqueField = "name" | "id" | "sku";
 
 export type BarcodeFormat = "code128" | "ean13" | "upca" | "qr";
 
+/** Body for `POST inventorysettings/itemmanage/`. */
 export type InventorySettingsWritePayload = {
   enable_stock_tracking: boolean;
   allow_negative_stock: boolean;
   notify_reorder_level: boolean;
-  quantity_decimal_places: number;
-  default_dimension_unit: DimensionUnit;
-  default_weight_unit: WeightUnit;
-
-  unique_fields: InventoryUniqueField[];
   enable_barcode: boolean;
   /** Must also be listed in `unique_fields` when `enable_barcode` is true. */
   barcode_field: InventoryUniqueField | null;
   barcode_format: BarcodeFormat;
+  default_dimension_unit: DimensionUnit;
+  default_weight_unit: WeightUnit;
+  default_labour_rate: number | null;
+  quantity_decimal_places: number;
+  unique_fields: InventoryUniqueField[];
+};
 
+/** Quotation defaults shown in the Quotations tab (not part of the itemmanage payload). */
+export type InventoryQuoteDefaults = {
   quote_prefix: string;
   quote_validity_days: number;
   default_markup_percent: number;
-  default_labour_rate: number | null;
   quote_terms: string;
 };
 
-export type InventorySettings = InventorySettingsWritePayload & {
+export type InventorySettings = InventorySettingsWritePayload & InventoryQuoteDefaults & {
   id?: number | null;
   organization?: number | null;
   created_at?: string | null;

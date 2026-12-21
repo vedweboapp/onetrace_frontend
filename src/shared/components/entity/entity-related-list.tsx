@@ -28,6 +28,11 @@ import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { cn } from "@/core/utils/http.util";
 import { useRelatedListStore } from "@/shared/store/related-list.store";
+import { EntityDetailSummaryContext } from "@/shared/components/entity/entity-detail-screen";
+import {
+  RelatedListSlotsContext,
+  type RegisteredRelatedSection,
+} from "@/shared/components/entity/related-list-slots";
 import { CustomizableAppTabs } from "@/shared/ui/customizable-app-tabs";
 import type { AppTabItem } from "@/shared/ui/app-tabs";
 
@@ -139,6 +144,11 @@ export function RelatedListToggle({
   const panelOpen = useRelatedListStore((s) => s.panelOpen);
   const togglePanel = useRelatedListStore((s) => s.togglePanel);
   const requestSection = useRelatedListStore((s) => s.requestSection);
+  const bodySections = useRelatedListStore((s) => s.bodySections);
+  const navSections = React.useMemo<RelatedListNavItem[]>(
+    () => [...bodySections.filter((b) => !sections.some((s) => s.id === b.id)), ...sections],
+    [bodySections, sections],
+  );
   const [hoverOpen, setHoverOpen] = React.useState(false);
   const [pos, setPos] = React.useState({ top: 0, left: 0 });
   const buttonRef = React.useRef<HTMLButtonElement>(null);
@@ -157,7 +167,7 @@ export function RelatedListToggle({
     if (panelOpen) setHoverOpen(false);
   }, [panelOpen]);
 
-  if (sections.length === 0) return null;
+  if (navSections.length === 0) return null;
 
   function openHover() {
     if (panelOpen) return;
@@ -210,7 +220,7 @@ export function RelatedListToggle({
               onMouseLeave={scheduleClose}
             >
               <div className="max-h-80 overflow-y-auto">
-                <RelatedListNav sections={sections} activeId={null} onPick={pick} compact />
+                <RelatedListNav sections={navSections} activeId={null} onPick={pick} compact />
               </div>
             </div>,
             document.body,
@@ -301,16 +311,23 @@ function RelatedSectionCard({
   const ref = React.useRef<HTMLElement>(null);
   const inView = useInViewOnce(ref, open);
   const mounted = open && (inView || forceMount);
-  const Icon = sectionIcon(section);
+  const icon = sectionIcon(section);
 
   return (
     <section
       ref={ref}
       id={sectionDomId(scope, section.id)}
       data-related-section={section.id}
-      className="scroll-mt-4 overflow-hidden rounded-md border border-slate-200/95 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      className="related-section scroll-mt-4 rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_2px_6px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-950"
     >
-      <div className="flex items-center gap-2 px-4 py-2.5">
+      <div
+        className={cn(
+          "flex min-h-11 items-center gap-2 px-3 py-1.5 sm:px-4",
+          open
+            ? "rounded-t-lg border-b border-slate-200/80 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/60"
+            : "rounded-lg",
+        )}
+      >
         <button
           type="button"
           onClick={onToggle}
@@ -324,28 +341,51 @@ function RelatedSectionCard({
             )}
             aria-hidden
           />
-          <Icon className="size-4 shrink-0 text-slate-400" aria-hidden />
-          <span className="min-w-0 truncate text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          {React.createElement(icon, {
+            className: "size-4 shrink-0 text-slate-500 dark:text-slate-400",
+            "aria-hidden": true,
+          })}
+          <span className="min-w-0 truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">
             {section.label}
           </span>
           {typeof section.count === "number" && section.count > 0 ? (
-            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-              {section.count}
+            <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[color:var(--dash-accent)]/10 px-1.5 text-[10px] font-semibold tabular-nums text-[color:var(--dash-accent)]">
+              {section.count > 99 ? "99+" : section.count}
             </span>
           ) : null}
         </button>
         {section.actions ? (
-          <div className="ml-auto flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <div className="related-section-actions ml-auto flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
             {section.actions}
           </div>
         ) : null}
       </div>
       {open ? (
-        <div className="related-section-body border-t border-slate-100 px-4 pb-3 dark:border-slate-800">
-          {mounted ? section.render() : <div className="h-24" aria-hidden />}
+        <div className="related-section-body px-4 py-3">
+          {mounted ? section.render() : <div className="h-12" aria-hidden />}
         </div>
       ) : null}
     </section>
+  );
+}
+
+type SlotKind = "body" | "actions";
+type SlotMap = Record<string, Partial<Record<SlotKind, HTMLElement | null>>>;
+
+function RelatedSlotTarget({
+  id,
+  kind,
+  onSlot,
+}: {
+  id: string;
+  kind: SlotKind;
+  onSlot: (id: string, kind: SlotKind, el: HTMLElement | null) => void;
+}) {
+  const ref = React.useCallback((el: HTMLElement | null) => onSlot(id, kind, el), [id, kind, onSlot]);
+  return kind === "actions" ? (
+    <span ref={ref} className="contents" />
+  ) : (
+    <div ref={ref} className="min-w-0" />
   );
 }
 
@@ -366,14 +406,82 @@ export function EntityRelatedListLayout({
   className?: string;
 }) {
   const t = useTranslations("Dashboard.common.relatedList");
+  const summaryCtx = React.useContext(EntityDetailSummaryContext);
   const panelOpen = useRelatedListStore((s) => s.panelOpen);
   const sectionOpen = useRelatedListStore((s) => s.sectionOpen);
+
+  React.useLayoutEffect(() => {
+    if (!summaryCtx) return;
+    return summaryCtx.claimSummary();
+  }, [summaryCtx]);
   const setSectionOpen = useRelatedListStore((s) => s.setSectionOpen);
   const pendingSection = useRelatedListStore((s) => s.pendingSection);
   const clearPendingSection = useRelatedListStore((s) => s.clearPendingSection);
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [forced, setForced] = React.useState<Set<string>>(() => new Set());
   const rootRef = React.useRef<HTMLDivElement>(null);
+
+  const [registered, setRegistered] = React.useState<RegisteredRelatedSection[]>([]);
+  const [slots, setSlots] = React.useState<SlotMap>({});
+  const [footerEl, setFooterEl] = React.useState<HTMLElement | null>(null);
+  const setSlot = React.useCallback((id: string, kind: SlotKind, el: HTMLElement | null) => {
+    setSlots((prev) => {
+      if ((prev[id]?.[kind] ?? null) === el) return prev;
+      return { ...prev, [id]: { ...prev[id], [kind]: el } };
+    });
+  }, []);
+
+  const upsert = React.useCallback((section: RegisteredRelatedSection) => {
+    setRegistered((prev) => {
+      const i = prev.findIndex((x) => x.id === section.id);
+      if (i === -1) return [...prev, section];
+      const cur = prev[i];
+      if (cur.label === section.label && cur.count === section.count && cur.icon === section.icon) return prev;
+      const next = prev.slice();
+      next[i] = section;
+      return next;
+    });
+  }, []);
+
+  const remove = React.useCallback((id: string) => {
+    setRegistered((prev) => (prev.some((x) => x.id === id) ? prev.filter((x) => x.id !== id) : prev));
+  }, []);
+
+  const slotsCtx = React.useMemo(
+    () => ({
+      upsert,
+      remove,
+      bodySlot: (id: string) => slots[id]?.body ?? null,
+      actionsSlot: (id: string) => slots[id]?.actions ?? null,
+      footerSlot: footerEl,
+    }),
+    [upsert, remove, slots, footerEl],
+  );
+
+  const registeredSections = React.useMemo<RelatedListSection[]>(
+    () =>
+      registered.map((r) => ({
+        id: r.id,
+        label: r.label,
+        icon: r.icon,
+        count: r.count,
+        actions: <RelatedSlotTarget id={r.id} kind="actions" onSlot={setSlot} />,
+        render: () => <RelatedSlotTarget id={r.id} kind="body" onSlot={setSlot} />,
+      })),
+    [registered, setSlot],
+  );
+
+  const allSections = React.useMemo(
+    () => [...registeredSections, ...sections],
+    [registeredSections, sections],
+  );
+  const registeredIds = React.useMemo(() => new Set(registered.map((r) => r.id)), [registered]);
+
+  const setBodySections = useRelatedListStore((s) => s.setBodySections);
+  React.useEffect(() => {
+    setBodySections(registered);
+  }, [registered, setBodySections]);
+  React.useEffect(() => () => setBodySections([]), [setBodySections]);
 
   const isOpen = React.useCallback(
     (s: RelatedListSection) => sectionOpen[`${scope}:${s.id}`] ?? s.defaultOpen ?? true,
@@ -396,10 +504,10 @@ export function EntityRelatedListLayout({
 
   React.useEffect(() => {
     if (!pendingSection) return;
-    if (!sections.some((s) => s.id === pendingSection)) return;
+    if (!allSections.some((s) => s.id === pendingSection)) return;
     goTo(pendingSection);
     clearPendingSection();
-  }, [pendingSection, sections, goTo, clearPendingSection]);
+  }, [pendingSection, allSections, goTo, clearPendingSection]);
 
   React.useEffect(() => () => clearPendingSection(), [clearPendingSection]);
 
@@ -420,30 +528,32 @@ export function EntityRelatedListLayout({
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [sections]);
+  }, [allSections]);
 
-  const showPanel = panelOpen && sections.length > 0;
+  const showPanel = panelOpen && allSections.length > 0;
 
   return (
+    <RelatedListSlotsContext.Provider value={slotsCtx}>
     <div ref={rootRef} className={cn("flex min-w-0 items-start gap-4", className)}>
       {showPanel ? (
         <aside
           aria-label={t("title")}
-          className="sticky top-0 hidden max-h-[calc(100dvh-10rem)] w-52 shrink-0 flex-col overflow-hidden rounded-md border border-slate-200/95 bg-white md:flex dark:border-slate-800 dark:bg-slate-900"
+          className="sticky top-3 hidden max-h-[calc(100dvh-10rem)] w-52 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:flex dark:border-slate-800 dark:bg-slate-950"
         >
-          <div className="border-b border-slate-100 px-3 py-2 dark:border-slate-800">
-            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+          <div className="border-b border-slate-200/80 bg-slate-50/80 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+            <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
               {t("title")}
             </p>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <RelatedListNav sections={sections} activeId={activeId} onPick={goTo} />
+            <RelatedListNav sections={allSections} activeId={activeId} onPick={goTo} />
           </div>
         </aside>
       ) : null}
-      <div className="min-w-0 flex-1 space-y-3">
-        {overview}
-        {sections.map((section) => {
+      <div className="related-cards min-w-0 flex-1 space-y-3">
+        {summaryCtx?.summary ? <div className="related-summary">{summaryCtx.summary}</div> : null}
+        <div className="related-overview min-w-0">{overview}</div>
+        {allSections.map((section) => {
           const open = isOpen(section);
           return (
             <RelatedSectionCard
@@ -451,13 +561,15 @@ export function EntityRelatedListLayout({
               scope={scope}
               section={section}
               open={open}
-              forceMount={forced.has(section.id)}
+              forceMount={registeredIds.has(section.id) || forced.has(section.id)}
               onToggle={() => setSectionOpen(`${scope}:${section.id}`, !open)}
             />
           );
         })}
+        <div ref={setFooterEl} className="empty:hidden" />
       </div>
     </div>
+    </RelatedListSlotsContext.Provider>
   );
 }
 

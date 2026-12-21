@@ -20,11 +20,8 @@ import type {
 
 export const INVENTORY_UNIQUE_FIELDS: readonly InventoryUniqueField[] = [
   "name",
+  "id",
   "sku",
-  "upc",
-  "ean",
-  "mpn",
-  "isbn",
 ];
 
 export const BARCODE_FORMATS: readonly BarcodeFormat[] = ["code128", "ean13", "upca", "qr"];
@@ -37,7 +34,7 @@ export const DEFAULT_INVENTORY_SETTINGS: InventorySettings = {
   quantity_decimal_places: 2,
   default_dimension_unit: "cm",
   default_weight_unit: "kg",
-  unique_fields: ["sku"],
+  unique_fields: ["name"],
   enable_barcode: false,
   barcode_field: null,
   barcode_format: "code128",
@@ -79,25 +76,21 @@ export function normalizeInventorySettings(input: InventorySettings): InventoryS
   return { ...input, unique_fields: unique };
 }
 
-/** Builds a clean write payload for `POST inventorysettings/` and `PATCH inventorysettings/{id}/`. */
+/** Builds the write payload for `POST inventorysettings/itemmanage/`. */
 export function toInventorySettingsWritePayload(settings: InventorySettings): InventorySettingsWritePayload {
   const normalized = normalizeInventorySettings(settings);
   return {
     enable_stock_tracking: normalized.enable_stock_tracking,
     allow_negative_stock: normalized.enable_stock_tracking ? normalized.allow_negative_stock : false,
     notify_reorder_level: normalized.enable_stock_tracking ? normalized.notify_reorder_level : false,
-    quantity_decimal_places: Math.max(0, Math.min(4, Math.floor(normalized.quantity_decimal_places))),
-    default_dimension_unit: normalized.default_dimension_unit,
-    default_weight_unit: normalized.default_weight_unit,
-    unique_fields: normalized.unique_fields,
     enable_barcode: normalized.enable_barcode,
     barcode_field: normalized.enable_barcode ? normalized.barcode_field : null,
     barcode_format: normalized.barcode_format,
-    quote_prefix: normalized.quote_prefix.trim().toUpperCase(),
-    quote_validity_days: Math.max(1, Math.floor(normalized.quote_validity_days)),
-    default_markup_percent: Math.max(0, Number(normalized.default_markup_percent) || 0),
+    default_dimension_unit: normalized.default_dimension_unit,
+    default_weight_unit: normalized.default_weight_unit,
     default_labour_rate: normalized.default_labour_rate ?? null,
-    quote_terms: normalized.quote_terms.trim(),
+    quantity_decimal_places: Math.max(0, Math.min(4, Math.floor(normalized.quantity_decimal_places))),
+    unique_fields: normalized.unique_fields,
   };
 }
 
@@ -149,9 +142,10 @@ function extractSettingsRecord(raw: unknown): Record<string, unknown> | null {
   return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
 }
 
+/** `GET inventorysettings/itemmanage/` — falls back to defaults when nothing is saved yet. */
 export async function fetchInventorySettings(): Promise<InventorySettings> {
   const { data } = await api.get<ApiEnvelope<Record<string, unknown> | Record<string, unknown>[] | null>>(
-    INVENTORY_SETTINGS_PATHS.settings,
+    INVENTORY_SETTINGS_PATHS.itemManage,
     { skipErrorToast: true },
   );
   if (data && typeof data.success === "boolean") {
@@ -161,10 +155,14 @@ export async function fetchInventorySettings(): Promise<InventorySettings> {
   return record ? mapSettingsFromApi(record) : { ...DEFAULT_INVENTORY_SETTINGS, id: null };
 }
 
-export async function createInventorySettings(settings: InventorySettings): Promise<InventorySettings> {
+/**
+ * `POST inventorysettings/itemmanage/` — creates the organization's settings on first save
+ * and updates them afterwards. Returns the saved settings from the response.
+ */
+export async function saveInventorySettings(settings: InventorySettings): Promise<InventorySettings> {
   const payload = toInventorySettingsWritePayload(settings);
   const { data } = await api.post<ApiEnvelope<Record<string, unknown>>>(
-    INVENTORY_SETTINGS_PATHS.settings,
+    INVENTORY_SETTINGS_PATHS.itemManage,
     payload,
     { skipErrorToast: true },
   );
@@ -172,32 +170,14 @@ export async function createInventorySettings(settings: InventorySettings): Prom
     assertApiSuccess(data);
   }
   const record = extractSettingsRecord(data?.data ?? data);
-  return record ? mapSettingsFromApi(record) : { ...settings, ...payload };
-}
-
-export async function updateInventorySettings(
-  id: number | string,
-  settings: InventorySettings,
-): Promise<InventorySettings> {
-  const payload = toInventorySettingsWritePayload(settings);
-  const { data } = await api.patch<ApiEnvelope<Record<string, unknown>>>(
-    INVENTORY_SETTINGS_PATHS.settingsDetail(id),
-    payload,
-    { skipErrorToast: true },
-  );
-  if (data && typeof data.success === "boolean") {
-    assertApiSuccess(data);
-  }
-  const record = extractSettingsRecord(data?.data ?? data);
-  return record ? mapSettingsFromApi(record) : { ...settings, ...payload };
-}
-
-/** Creates a new settings record via POST if none exists yet, or updates the existing record via PATCH. */
-export async function saveInventorySettings(settings: InventorySettings): Promise<InventorySettings> {
-  if (settings.id != null) {
-    return updateInventorySettings(settings.id, settings);
-  }
-  return createInventorySettings(settings);
+  const saved = record ? mapSettingsFromApi(record) : { ...settings, ...payload };
+  return {
+    ...saved,
+    quote_prefix: settings.quote_prefix,
+    quote_validity_days: settings.quote_validity_days,
+    default_markup_percent: settings.default_markup_percent,
+    quote_terms: settings.quote_terms,
+  };
 }
 
 function toLabourRateWritePayload(

@@ -3,6 +3,11 @@
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { fetchItem, fetchItemsPage } from "@/features/items/api/item.api";
+import {
+  fetchInventorySettings,
+  fetchLabourRatesPage,
+} from "@/features/settings/inventory/api/inventory-settings.api";
+import type { LabourRate } from "@/features/settings/inventory/types/inventory-settings.types";
 import type { Item } from "@/features/items/types/item.types";
 import {
   parseItemNumber,
@@ -44,9 +49,15 @@ type Props = {
   showAddForm?: boolean;
 };
 
-function serviceFromItem(row: Item): QuotationDraftServiceLine {
-  const cost = parseItemNumber(row.cost_price);
-  const defaultMarkup = resolveItemDefaultMarkup(row);
+function serviceFromItem(
+  row: Item,
+  fallbackRate?: LabourRate | null,
+  fallbackMarkup = 0,
+): QuotationDraftServiceLine {
+  const rawCost = parseItemNumber(row.cost_price);
+  const cost = rawCost > 0 ? rawCost : parseItemNumber(fallbackRate?.rate);
+  const itemMarkup = resolveItemDefaultMarkup(row);
+  const defaultMarkup = itemMarkup > 0 ? itemMarkup : fallbackMarkup;
   const sell =
     parseItemNumber(row.selling_price) ||
     suggestedItemSellPrice(cost, defaultMarkup) ||
@@ -94,6 +105,8 @@ export function QuotationDraftSectionServices({
   const loc = locale === "es" ? "es" : "en";
   const [options, setOptions] = React.useState<Item[]>([]);
   const [pickId, setPickId] = React.useState("");
+  const [defaultLabourRate, setDefaultLabourRate] = React.useState<LabourRate | null>(null);
+  const [defaultQuoteMarkup, setDefaultQuoteMarkup] = React.useState(0);
   const servicesRef = React.useRef(services);
   servicesRef.current = services;
   const onChangeRef = React.useRef(onChange);
@@ -117,6 +130,26 @@ export function QuotationDraftSectionServices({
         if (!cancelled) setOptions(items.filter((row) => resolveItemType(row.item_type) === "service"));
       } catch {
         if (!cancelled) setOptions([]);
+      }
+    })();
+    (async () => {
+      try {
+        const [settings, ratesRes] = await Promise.all([
+          fetchInventorySettings().catch(() => null),
+          fetchLabourRatesPage(1, 50, { is_active: true, dropdown: true }).catch(() => ({ items: [] as LabourRate[] })),
+        ]);
+        if (cancelled) return;
+        const rates = ratesRes.items;
+        const picked =
+          (settings?.default_labour_rate != null
+            ? rates.find((r) => r.id === settings.default_labour_rate)
+            : null) ??
+          rates.find((r) => r.is_default) ??
+          null;
+        setDefaultLabourRate(picked);
+        setDefaultQuoteMarkup(settings?.default_markup_percent ?? 0);
+      } catch {
+        if (!cancelled) setDefaultLabourRate(null);
       }
     })();
     return () => {
@@ -149,9 +182,32 @@ export function QuotationDraftSectionServices({
     if (servicesRef.current.some((row) => row.item_id === id)) return false;
     const row = catalog.find((x) => x.id === id);
     if (!row) return false;
-    onChangeRef.current([...servicesRef.current, serviceFromItem(row)]);
+    onChangeRef.current([
+      ...servicesRef.current,
+      serviceFromItem(row, defaultLabourRate, defaultQuoteMarkup),
+    ]);
     setPickId("");
     return true;
+  }
+
+  function addDefaultLabourLine() {
+    if (!defaultLabourRate) return;
+    const rate = parseItemNumber(defaultLabourRate.rate);
+    const markup = defaultQuoteMarkup;
+    const sell = serviceLineSellPrice(rate, markup);
+    onChangeRef.current([
+      ...servicesRef.current,
+      {
+        id: newQuotationDraftId("svc"),
+        item_id: null,
+        item_name: defaultLabourRate.name,
+        cost_price: rate,
+        markup_percentage: markup,
+        default_markup: markup,
+        selling_price: sell,
+        time_hours: 1,
+      },
+    ]);
   }
 
   function addService() {
@@ -331,6 +387,11 @@ export function QuotationDraftSectionServices({
           <LineItemsAddButton disabled={saving || !pickId} onClick={addService}>
             {t("serviceAdd")}
           </LineItemsAddButton>
+          {defaultLabourRate ? (
+            <LineItemsAddButton disabled={saving} onClick={addDefaultLabourLine}>
+              {`+ ${defaultLabourRate.name} (${formatMoneyDisplay(parseItemNumber(defaultLabourRate.rate), loc)}/hr)`}
+            </LineItemsAddButton>
+          ) : null}
         </LineItemsAddBar>
       ) : null}
 
@@ -362,6 +423,11 @@ export function QuotationDraftSectionServices({
           <LineItemsAddButton disabled={saving || !pickId} onClick={addService}>
             {t("serviceAdd")}
           </LineItemsAddButton>
+          {defaultLabourRate ? (
+            <LineItemsAddButton disabled={saving} onClick={addDefaultLabourLine}>
+              {`+ ${defaultLabourRate.name} (${formatMoneyDisplay(parseItemNumber(defaultLabourRate.rate), loc)}/hr)`}
+            </LineItemsAddButton>
+          ) : null}
         </LineItemsAddBar>
       ) : null}
 

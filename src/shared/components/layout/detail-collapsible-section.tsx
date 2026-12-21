@@ -47,6 +47,7 @@ export function DetailCollapsibleSection({
   return (
     <section
       id={id}
+      data-detail-section=""
       className={cn(
         "overflow-hidden rounded-md border border-slate-200/95 bg-white shadow-sm",
         "dark:border-slate-800 dark:bg-slate-900",

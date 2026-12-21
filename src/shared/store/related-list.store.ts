@@ -2,8 +2,12 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { RegisteredRelatedSection } from "@/shared/components/entity/related-list-slots";
 
 type RelatedListState = {
+  /** Sections declared inside the current overview body (not persisted). */
+  bodySections: RegisteredRelatedSection[];
+  setBodySections: (sections: RegisteredRelatedSection[]) => void;
   /** Docked related-list panel beside detail overview (persisted). */
   panelOpen: boolean;
   /** Collapsed/expanded state per `${scope}:${sectionId}` (persisted). */
@@ -20,6 +24,8 @@ type RelatedListState = {
 export const useRelatedListStore = create<RelatedListState>()(
   persist(
     (set) => ({
+      bodySections: [],
+      setBodySections: (bodySections) => set({ bodySections }),
       panelOpen: true,
       sectionOpen: {},
       pendingSection: null,

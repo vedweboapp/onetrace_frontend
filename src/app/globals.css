@@ -1103,11 +1103,124 @@ html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .fiel
   }
 }
 
-/* Related-list cards: embedded detail tabs sit inside the card, capped height. */
+/* Related-list cards: list tabs render flush inside the card (no nested frame). */
+.related-section-body:has([data-tab-shell]) {
+  padding: 0 !important;
+}
+.related-section-body [data-tab-shell] {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 0 0.5rem 0.5rem !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+  max-height: 26rem;
+  overflow: hidden;
+}
 .related-section-body .detail-tab-frame {
-  margin-top: 0.75rem;
-  margin-bottom: 0;
-  max-height: 30rem;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 0 0.5rem 0.5rem !important;
+  max-height: 26rem;
+}
+.related-section-body .detail-tab-toolbar {
+  padding: 0.5rem 1rem !important;
+  border-bottom: 1px solid rgb(241 245 249);
+}
+.dark .related-section-body .detail-tab-toolbar {
+  border-bottom-color: rgb(30 41 59);
+}
+.related-section-body [data-tab-shell] th:first-child,
+.related-section-body [data-tab-shell] td:first-child {
+  padding-left: 1rem;
+}
+
+/* Related-list empty states: one compact row instead of a large hero. */
+.related-section-body [data-empty-state] {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0.75rem;
+  height: auto !important;
+  min-height: 0 !important;
+  flex: none !important;
+  padding: 0.75rem 1rem !important;
+  text-align: left !important;
+}
+.related-section-body:not(:has([data-tab-shell])) [data-empty-state] {
+  padding: 0.25rem 0 !important;
+}
+.related-section-body [data-empty-icon],
+.related-section-body [data-empty-desc] {
+  display: none !important;
+}
+.related-section-body [data-empty-title] {
+  max-width: none;
+  font-size: 0.8125rem !important;
+  line-height: 1.25rem !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  color: rgb(100 116 139) !important;
+}
+.dark .related-section-body [data-empty-title] {
+  color: rgb(148 163 184) !important;
+}
+.related-section-body [data-empty-actions] {
+  margin: 0 !important;
+  flex-wrap: nowrap !important;
+  gap: 0.5rem !important;
+}
+.related-section-body [data-empty-actions] :is(button, a) {
+  height: 1.75rem !important;
+  min-height: 0 !important;
+  padding-inline: 0.625rem !important;
+  font-size: 0.75rem !important;
+}
+
+/* Overview / business card read as separate cards next to the related list. */
+.related-overview:not(:has([data-detail-section])):not(:empty),
+.related-summary > :first-child {
+  overflow: visible;
+  border: 1px solid rgb(226 232 240) !important;
+  border-radius: 0.5rem !important;
+  background-color: #fff !important;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important;
+}
+.dark .related-overview:not(:has([data-detail-section])):not(:empty),
+.dark .related-summary > :first-child {
+  border-color: rgb(30 41 59) !important;
+  background-color: rgb(2 6 23) !important;
+}
+
+/* Related-list layout: every overview section reads as its own card. */
+.related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) {
+  overflow: visible !important;
+  border: 1px solid rgb(226 232 240) !important;
+  border-radius: 0.5rem !important;
+  background-color: #fff !important;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important;
+}
+.dark .related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) {
+  border-color: rgb(30 41 59) !important;
+  background-color: rgb(2 6 23) !important;
+}
+.related-cards .divide-y:has(> [data-detail-section]) {
+  gap: 0.75rem;
+}
+.related-cards .divide-y:has(> [data-detail-section]) > * {
+  border-top-width: 0 !important;
+}
+.related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) > div:first-child {
+  padding-bottom: 0.75rem;
+}
+.related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) > div:first-child:not(:last-child) {
+  border-bottom: 1px solid rgb(241 245 249);
+}
+.dark .related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) > div:first-child:not(:last-child) {
+  border-bottom-color: rgb(30 41 59);
+}
+.related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) > div:first-child + div {
+  padding-top: 0.75rem;
 }
 
 /* Required: asterisk (default) vs red line on the control */

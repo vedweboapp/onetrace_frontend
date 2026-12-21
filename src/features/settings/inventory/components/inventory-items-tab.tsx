@@ -24,18 +24,20 @@ type Props = {
 
 const SAMPLE_VALUES: Record<InventoryUniqueField, string> = {
   name: "STEEL-BOLT",
+  id: "10024",
   sku: "SKU-10024",
-  upc: "036000291452",
-  ean: "4006381333931",
-  mpn: "MPN-77X21",
-  isbn: "9780306406157",
 };
 
+const DIMENSION_UNITS = ["cm", "mm", "m", "in", "ft"] as const;
+const WEIGHT_UNITS = ["kg", "g", "lb"] as const;
+const DECIMAL_PLACES = [0, 1, 2, 3, 4] as const;
+
 const NUMERIC_ONLY_FORMATS = new Set(["ean13", "upca"]);
-const NUMERIC_FIELDS = new Set<InventoryUniqueField>(["upc", "ean", "isbn"]);
+const NUMERIC_FIELDS = new Set<InventoryUniqueField>(["id"]);
 
 export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
   const t = useTranslations("Dashboard.inventorySettings.items");
+  const tg = useTranslations("Dashboard.inventorySettings.general");
   const [autoMarkedField, setAutoMarkedField] = React.useState<InventoryUniqueField | null>(null);
 
   const isUnique = (f: InventoryUniqueField) => value.unique_fields.includes(f);
@@ -69,7 +71,7 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
       setAutoMarkedField(null);
       return;
     }
-    const field = value.barcode_field ?? (isUnique("sku") ? "sku" : value.unique_fields[0] ?? "sku");
+    const field = value.barcode_field ?? (isUnique("sku") ? "sku" : value.unique_fields[0] ?? "name");
     onChange({
       enable_barcode: true,
       barcode_field: field,
@@ -84,6 +86,64 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
   return (
     <div className="space-y-5">
       <SettingsTabIntro title={t("title")} description={t("description")} />
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <SettingsSection title={tg("stockSection")} description={tg("stockSectionHint")}>
+          <SettingsToggleRow
+            label={tg("enableStockTracking")}
+            hint={tg("enableStockTrackingHint")}
+            checked={value.enable_stock_tracking}
+            onChange={(next) =>
+              onChange(
+                next
+                  ? { enable_stock_tracking: true }
+                  : { enable_stock_tracking: false, allow_negative_stock: false, notify_reorder_level: false },
+              )
+            }
+          />
+          <SettingsToggleRow
+            label={tg("allowNegativeStock")}
+            hint={tg("allowNegativeStockHint")}
+            checked={value.allow_negative_stock}
+            disabled={!value.enable_stock_tracking}
+            onChange={(next) => onChange({ allow_negative_stock: next })}
+          />
+          <SettingsToggleRow
+            label={tg("notifyReorder")}
+            hint={tg("notifyReorderHint")}
+            checked={value.notify_reorder_level}
+            disabled={!value.enable_stock_tracking}
+            onChange={(next) => onChange({ notify_reorder_level: next })}
+          />
+        </SettingsSection>
+
+        <SettingsSection title={tg("unitsSection")} description={tg("unitsSectionHint")}>
+          <SettingsRow label={tg("dimensionUnit")}>
+            <SettingsChoiceGroup
+              value={value.default_dimension_unit}
+              options={DIMENSION_UNITS.map((u) => ({ value: u, label: u }))}
+              onChange={(u) => onChange({ default_dimension_unit: u })}
+            />
+          </SettingsRow>
+          <SettingsRow label={tg("weightUnit")}>
+            <SettingsChoiceGroup
+              value={value.default_weight_unit}
+              options={WEIGHT_UNITS.map((u) => ({ value: u, label: u }))}
+              onChange={(u) => onChange({ default_weight_unit: u })}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label={tg("quantityDecimals")}
+            hint={tg("quantityDecimalsHint", { sample: (1234).toFixed(value.quantity_decimal_places) })}
+          >
+            <SettingsChoiceGroup
+              value={value.quantity_decimal_places}
+              options={DECIMAL_PLACES.map((n) => ({ value: n, label: String(n) }))}
+              onChange={(n) => onChange({ quantity_decimal_places: n })}
+            />
+          </SettingsRow>
+        </SettingsSection>
+      </div>
 
       <SettingsSection title={t("barcodeSection")} description={t("barcodeSectionHint")}>
         <SettingsToggleRow
@@ -127,14 +187,24 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
                 return (
                   <tr
                     key={field}
-                    className={cn(isBarcode && "bg-[color:var(--dash-accent)]/[0.04]")}
+                    className={cn(
+                      "group transition-colors",
+                      isBarcode
+                        ? "bg-[color:var(--dash-accent)]/[0.04]"
+                        : "hover:bg-slate-50/80 dark:hover:bg-slate-900/50",
+                    )}
                   >
                     <td className="px-5 py-3">
                       <p className="font-medium text-slate-800 dark:text-slate-100">{t(`fields.${field}`)}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{t(`fieldHints.${field}`)}</p>
                     </td>
                     <td className="px-3 py-3">
-                      <div className="flex items-center justify-center gap-1.5">
+                      <div
+                        className={cn(
+                          "flex items-center justify-center gap-1.5 transition-opacity",
+                          !unique && "opacity-60 group-hover:opacity-100 focus-within:opacity-100",
+                        )}
+                      >
                         <SettingsSwitch
                           checked={unique}
                           disabled={lockedUnique}
@@ -150,31 +220,23 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex justify-center">
-                        <label
-                          className={cn(
-                            "inline-flex items-center gap-2 rounded-md px-2 py-1 text-xs font-medium",
-                            value.enable_barcode
-                              ? "cursor-pointer text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-900"
-                              : "cursor-not-allowed text-slate-400 dark:text-slate-600",
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name="inventory-barcode-field"
-                            className="size-4 accent-[color:var(--dash-accent)]"
-                            checked={isBarcode}
-                            disabled={!value.enable_barcode}
-                            onChange={() => pickBarcodeField(field)}
-                          />
-                          {isBarcode ? (
-                            <span className="inline-flex items-center gap-1 text-[color:var(--dash-accent)]">
-                              <ScanBarcode className="size-3.5" aria-hidden />
-                              {t("barcodeSelected")}
-                            </span>
-                          ) : (
-                            t("useForBarcode")
-                          )}
-                        </label>
+                        {isBarcode ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--dash-accent)]/10 px-2.5 py-1 text-xs font-medium text-[color:var(--dash-accent)]">
+                            <ScanBarcode className="size-3.5" aria-hidden />
+                            {t("barcodeSelected")}
+                          </span>
+                        ) : value.enable_barcode ? (
+                          <button
+                            type="button"
+                            onClick={() => pickBarcodeField(field)}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 opacity-0 transition group-hover:opacity-100 hover:border-[color:var(--dash-accent)]/40 hover:text-[color:var(--dash-accent)] focus-visible:opacity-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                          >
+                            <ScanBarcode className="size-3.5" aria-hidden />
+                            {t("useForBarcode")}
+                          </button>
+                        ) : (
+                          <span className="text-xs text-slate-400 dark:text-slate-600">—</span>
+                        )}
                       </div>
                     </td>
                   </tr>
