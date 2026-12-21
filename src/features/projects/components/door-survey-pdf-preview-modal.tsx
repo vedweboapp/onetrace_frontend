@@ -10,12 +10,15 @@ import {
 } from "@/shared/mass-actions/mass-action.util";
 import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { AppButton, AppModal } from "@/shared/ui";
+import { getTemplates } from "@/shared/templates/api/template.api";
+import type { Template } from "@/shared/templates/types/template.types";
 
 type Props = {
   open: boolean;
   onClose: () => void;
-  projectId: number;
+  projectId?: number | null;
   submissionId: number;
+  templateFormId?: number | null;
   formName?: string | null;
   locationLabel?: string | null;
 };
@@ -78,6 +81,7 @@ export function DoorSurveyPdfPreviewModal({
   onClose,
   projectId,
   submissionId,
+  templateFormId,
   formName,
   locationLabel,
 }: Props) {
@@ -86,87 +90,172 @@ export function DoorSurveyPdfPreviewModal({
   const [html, setHtml] = React.useState<string | null>(null);
   const [pdfUrl, setPdfUrl] = React.useState<string | null>(null);
   const [downloading, setDownloading] = React.useState(false);
+  const [templateResult, setTemplateResult] = React.useState<{
+    formId: number;
+    items: Template[];
+    error?: string;
+  } | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = React.useState<{
+    formId: number;
+    templateId: string;
+  } | null>(null);
+  const selectedTemplateRef = React.useRef<{
+    formId: number;
+    templateId: string;
+  } | null>(null);
+  const previewRequestIdRef = React.useRef(0);
+  const currentTemplateResult =
+    templateFormId != null && templateResult?.formId === templateFormId
+      ? templateResult
+      : null;
+  const templates = currentTemplateResult?.items ?? [];
+  const selectedTemplateId =
+    templateFormId != null && selectedTemplate?.formId === templateFormId
+      ? selectedTemplate.templateId
+      : null;
+  const loadingTemplates =
+    open && templateFormId != null && templateFormId > 0 && currentTemplateResult == null;
+  const templateError = currentTemplateResult?.error ?? null;
 
-  // Fetch preview when modal opens
-  React.useEffect(() => {
-    if (!open) {
-      setHtml(null);
-      setPdfUrl(null);
-      setError(null);
-      setLoading(false);
-      setDownloading(false);
-      return;
-    }
-
-    let cancelled = false;
+  const loadTemplatePreview = React.useCallback(async (templateId: string | null) => {
+    const requestId = ++previewRequestIdRef.current;
     setLoading(true);
     setError(null);
 
-    (async () => {
-      try {
-        const response = await api.post<{
-          success?: boolean;
-          message?: string;
-          data?: {
-            pdf_url?: string;
-            url?: string;
-            html?: string;
-            html_string?: string;
-            rendered_html?: string;
-            template_html?: string;
-            preview_html?: string;
-            [key: string]: unknown;
-          };
+    try {
+      const templateIdNumber = templateId ? Number(templateId) : null;
+      const previewParams = new URLSearchParams({ include: "html" });
+      previewParams.set(
+        "template_id",
+        templateIdNumber != null && Number.isFinite(templateIdNumber)
+          ? String(templateIdNumber)
+          : "",
+      );
+      const response = await api.post<{
+        success?: boolean;
+        message?: string;
+        data?: {
+          pdf_url?: string;
+          url?: string;
           html?: string;
           html_string?: string;
-        }>(
-          "door-survey/export-pdf/?include=html",
-          {
-            project_id: projectId,
-            submission_ids: [submissionId],
-          },
-        );
+          rendered_html?: string;
+          template_html?: string;
+          preview_html?: string;
+          [key: string]: unknown;
+        };
+        html?: string;
+        html_string?: string;
+      }>(`door-survey/export-pdf/?${previewParams.toString()}`, {
+        ...(projectId != null && projectId > 0 ? { project_id: projectId } : {}),
+        submission_ids: [submissionId],
+      });
 
-        if (cancelled) return;
+      if (requestId !== previewRequestIdRef.current) return;
 
-        const respData = response?.data;
-        if (respData && respData.success === false) {
-          throw new Error(respData.message || "Failed to load preview");
-        }
-
-        const rawHtml =
-          respData?.data?.html ||
-          respData?.data?.html_string ||
-          respData?.data?.rendered_html ||
-          respData?.data?.template_html ||
-          respData?.data?.preview_html ||
-          respData?.html ||
-          respData?.html_string ||
-          null;
-
-        const url = respData?.data?.pdf_url || respData?.data?.url || null;
-
-        setHtml(rawHtml);
-        setPdfUrl(url);
-
-        if (!rawHtml && !url) {
-          throw new Error("No preview content returned by server");
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load document preview");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+      const respData = response?.data;
+      if (respData && respData.success === false) {
+        throw new Error(respData.message || "Failed to load preview");
       }
-    })();
+
+      const rawHtml =
+        respData?.data?.html ||
+        respData?.data?.html_string ||
+        respData?.data?.rendered_html ||
+        respData?.data?.template_html ||
+        respData?.data?.preview_html ||
+        respData?.html ||
+        respData?.html_string ||
+        null;
+
+      const url = respData?.data?.pdf_url || respData?.data?.url || null;
+      setHtml(rawHtml);
+      setPdfUrl(url);
+
+      if (!rawHtml && !url) {
+        throw new Error("No preview content returned by server");
+      }
+    } catch (err) {
+      if (requestId === previewRequestIdRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to load document preview");
+      }
+    } finally {
+      if (requestId === previewRequestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [projectId, submissionId]);
+
+  React.useEffect(() => {
+    if (!open) {
+      previewRequestIdRef.current += 1;
+      return;
+    }
+
+    if (templateFormId != null && templateFormId > 0 && currentTemplateResult == null) {
+      return;
+    }
+
+    const previousSelection = selectedTemplateRef.current;
+    const selectedTemplateId =
+      templateFormId != null &&
+      templateFormId > 0 &&
+      previousSelection?.formId === templateFormId &&
+      currentTemplateResult?.items.some((template) => String(template.id) === previousSelection.templateId)
+        ? previousSelection.templateId
+        : templateFormId != null && templateFormId > 0 && currentTemplateResult?.items[0]
+          ? String(currentTemplateResult.items[0].id)
+          : null;
+    void loadTemplatePreview(selectedTemplateId);
+
+    return () => {
+      previewRequestIdRef.current += 1;
+    };
+  }, [open, loadTemplatePreview, templateFormId, currentTemplateResult]);
+
+  React.useEffect(() => {
+    if (!open || !templateFormId || templateFormId <= 0 || currentTemplateResult != null) return;
+
+    let cancelled = false;
+
+    getTemplates({
+      module: "project_forms",
+      dynamicFormId: templateFormId,
+      page: 1,
+      pageSize: 20,
+    })
+      .then(({ items }) => {
+        if (cancelled) return;
+        const previousSelection = selectedTemplateRef.current;
+        const selectedId =
+          previousSelection?.formId === templateFormId &&
+          items.some((template) => String(template.id) === previousSelection.templateId)
+            ? previousSelection.templateId
+            : items[0]
+              ? String(items[0].id)
+              : null;
+        const selection =
+          selectedId != null ? { formId: templateFormId, templateId: selectedId } : null;
+        selectedTemplateRef.current = selection;
+        setSelectedTemplate(selection);
+        setTemplateResult({ formId: templateFormId, items });
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          selectedTemplateRef.current = null;
+          setSelectedTemplate(null);
+          setTemplateResult({
+            formId: templateFormId,
+            items: [],
+            error: err instanceof Error ? err.message : "Failed to load templates",
+          });
+        }
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [open, projectId, submissionId]);
+  }, [open, templateFormId, currentTemplateResult]);
 
   // Construct iframe document
   const renderedDoc = React.useMemo(() => {
@@ -247,12 +336,24 @@ export function DoorSurveyPdfPreviewModal({
     if (downloading) return;
     setDownloading(true);
     try {
+      const downloadParams = new URLSearchParams();
+      const selectedTemplateIdNumber = selectedTemplateId ? Number(selectedTemplateId) : null;
+      downloadParams.set(
+        "template_id",
+        selectedTemplateIdNumber != null && Number.isFinite(selectedTemplateIdNumber)
+          ? String(selectedTemplateIdNumber)
+          : "",
+      );
+      const downloadQuery = downloadParams.toString();
+      const downloadUrl = downloadQuery
+        ? `door-survey/export-pdf/?${downloadQuery}`
+        : "door-survey/export-pdf/";
       const response = await api.post<{
         success?: boolean;
         message?: string;
         data?: { pdf_url?: string; url?: string; [key: string]: unknown };
-      }>("door-survey/export-pdf/", {
-        project_id: projectId,
+      }>(downloadUrl, {
+        ...(projectId != null && projectId > 0 ? { project_id: projectId } : {}),
         submission_ids: [submissionId],
       });
       const respData = response?.data;
@@ -287,6 +388,7 @@ export function DoorSurveyPdfPreviewModal({
       }
       description={locationLabel ? `Location: ${locationLabel}` : undefined}
       size="5xl"
+      className="max-w-7xl"
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <AppButton
@@ -313,6 +415,55 @@ export function DoorSurveyPdfPreviewModal({
         </div>
       }
     >
+      {templateFormId ? (
+        <div className="mb-3 flex justify-end">
+          <div className="flex min-h-9 items-center gap-2">
+            <label
+              htmlFor="project-form-template-select"
+              className="text-sm font-semibold text-slate-800 dark:text-slate-100"
+            >
+              Project Form Template
+            </label>
+            {loadingTemplates ? (
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <Loader2 className="size-3.5 animate-spin" />
+                <span>Loading templates...</span>
+              </div>
+            ) : templateError ? (
+              <p className="text-xs text-rose-600 dark:text-rose-400">{templateError}</p>
+            ) : templates.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No templates found for this form.
+              </p>
+            ) : (
+              <select
+                id="project-form-template-select"
+                value={selectedTemplateId ?? ""}
+                onChange={(event) => {
+                  const templateId = event.target.value || null;
+                  const selection =
+                    templateId && templateFormId
+                      ? { formId: templateFormId, templateId }
+                      : null;
+                  selectedTemplateRef.current = selection;
+                  setSelectedTemplate(selection);
+                  void loadTemplatePreview(templateId);
+                }}
+                disabled={loading || downloading}
+                className="h-9 w-64 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-800 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              >
+                <option value="">Default template</option>
+                {templates.map((template) => (
+                  <option key={template.id} value={String(template.id)}>
+                    {template.name || template.template_name || `Template #${template.id}`}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+      ) : null}
+
       <div className="relative min-h-[500px] overflow-hidden rounded-lg border border-slate-200 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-950">
         {loading ? (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-white/70 backdrop-blur-[1px] dark:bg-slate-950/70">

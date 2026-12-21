@@ -1101,6 +1101,17 @@ export function JobDetailBody({
                                 params.set("job_form_id", String(pinForm.jobFormId ?? pinForm.projectFormId));
                                 params.set("name", pinForm.label);
                                 params.set("job_pin_id", String(Number(pin.job_pin_id ?? pin.id)));
+                                if (
+                                  isProjectJob &&
+                                  pin.project_form &&
+                                  typeof pin.project_form === "object" &&
+                                  pin.project_form.parent_form_id != null
+                                ) {
+                                  const parentFormId = Number(pin.project_form.parent_form_id);
+                                  if (Number.isInteger(parentFormId) && parentFormId > 0) {
+                                    params.set("project_form_id", String(parentFormId));
+                                  }
+                                }
                                 if (pinForm.submissionId != null && pinForm.submissionId > 0) {
                                   params.set("submission_id", String(pinForm.submissionId));
                                 }

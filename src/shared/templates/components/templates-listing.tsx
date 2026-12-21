@@ -17,6 +17,8 @@ import {
   Receipt,
   Mail,
   Loader2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import type { Template, TemplateCategory } from "../types/template.types";
 import { routes } from "@/shared/config/routes";
@@ -478,6 +480,179 @@ function getModuleFilter(category: TemplateCategory): string | undefined {
   return category === "forms" ? "project_forms" : category;
 }
 
+function getTemplateDynamicFormId(template: Template): string | number | null {
+  const dynamicForm = template.dynamic_form;
+  const formId =
+    typeof dynamicForm === "object" && dynamicForm !== null
+      ? dynamicForm.id
+      : dynamicForm ?? template.form_id;
+  return formId != null && String(formId).trim() !== "" ? formId : null;
+}
+
+type ProjectFormTemplateGroup = {
+  key: string;
+  formId: string | null;
+  name: string;
+  templates: Template[];
+};
+
+function groupTemplatesByProjectForm(templates: Template[]): ProjectFormTemplateGroup[] {
+  const groups = new Map<string, ProjectFormTemplateGroup>();
+
+  templates.forEach((template) => {
+    const dynamicForm = template.dynamic_form;
+    const rawFormId = getTemplateDynamicFormId(template);
+    const formId = rawFormId == null ? null : String(rawFormId).trim();
+    const formName =
+      typeof dynamicForm === "object" && dynamicForm !== null
+        ? dynamicForm.name?.trim()
+        : "";
+    const key = formId == null ? "unassigned" : `project-form:${formId}`;
+    const group = groups.get(key) ?? {
+      key,
+      formId,
+      name: formName || (formId == null ? "Unassigned project forms" : `Project Form #${formId}`),
+      templates: [],
+    };
+
+    group.templates.push(template);
+    groups.set(key, group);
+  });
+
+  return [...groups.values()].sort((left, right) => {
+    if (left.formId == null) return right.formId == null ? 0 : 1;
+    if (right.formId == null) return -1;
+    return left.name.localeCompare(right.name);
+  });
+}
+
+function ProjectFormTemplateGroupSection({
+  group,
+  onEdit,
+  onDuplicate,
+  onDelete,
+  onSetPrimary,
+}: {
+  group: ProjectFormTemplateGroup;
+  onEdit: (template: Template) => void;
+  onDuplicate: (template: Template) => Promise<void>;
+  onDelete: (template: Template) => void;
+  onSetPrimary: (template: Template) => Promise<void>;
+}) {
+  const carouselId = React.useId();
+  const carouselRef = React.useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollControls = React.useCallback(() => {
+    const carousel = carouselRef.current;
+    if (!carousel) return;
+    setCanScrollLeft(carousel.scrollLeft > 1);
+    setCanScrollRight(carousel.scrollLeft + carousel.clientWidth < carousel.scrollWidth - 1);
+  }, []);
+
+  React.useEffect(() => {
+    const carousel = carouselRef.current;
+    if (!carousel) return;
+
+    const observer = new ResizeObserver(updateScrollControls);
+    observer.observe(carousel);
+    Array.from(carousel.children).forEach((child) => observer.observe(child));
+    carousel.addEventListener("scroll", updateScrollControls, { passive: true });
+    const frame = window.requestAnimationFrame(updateScrollControls);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      carousel.removeEventListener("scroll", updateScrollControls);
+    };
+  }, [group.templates.length, updateScrollControls]);
+
+  const scrollTemplates = (direction: -1 | 1) => {
+    const carousel = carouselRef.current;
+    if (!carousel) return;
+    const firstCard = carousel.querySelector<HTMLElement>("[data-template-card]");
+    const distance = firstCard ? firstCard.offsetWidth + 16 : carousel.clientWidth * 0.8;
+    carousel.scrollBy({ left: direction * distance, behavior: "smooth" });
+  };
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50/80 p-4 shadow-sm dark:border-slate-800 dark:from-slate-900 dark:to-slate-900/70 sm:p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-slate-800">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 ring-1 ring-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:ring-teal-900">
+            <FileText size={18} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100 sm:text-base">
+              {group.name}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {group.formId != null
+                ? `Project form · ID ${group.formId}`
+                : "No project form linked"}
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex shrink-0 items-center rounded-full bg-white px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+          {group.templates.length}{" "}
+          {group.templates.length === 1 ? "template" : "templates"}
+        </span>
+      </div>
+
+      <div className="relative">
+        {canScrollLeft && (
+          <>
+            <button
+              type="button"
+              aria-label={`Scroll ${group.name} templates left`}
+              aria-controls={carouselId}
+              onClick={() => scrollTemplates(-1)}
+              className="absolute -left-2 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-md backdrop-blur transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/70 dark:hover:text-teal-300"
+            >
+              <ChevronLeft size={18} />
+            </button>
+          </>
+        )}
+        {canScrollRight && (
+          <>
+            <button
+              type="button"
+              aria-label={`Scroll ${group.name} templates right`}
+              aria-controls={carouselId}
+              onClick={() => scrollTemplates(1)}
+              className="absolute -right-2 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-md backdrop-blur transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:hover:border-teal-700 dark:hover:bg-teal-950/70 dark:hover:text-teal-300"
+            >
+              <ChevronRight size={18} />
+            </button>
+          </>
+        )}
+        <div
+          id={carouselId}
+          ref={carouselRef}
+          className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-1 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {group.templates.map((template) => (
+            <div
+              key={template.id}
+              data-template-card
+              className="w-[280px] shrink-0 snap-start sm:w-[300px]"
+            >
+              <TemplateCard
+                template={template}
+                onEdit={onEdit}
+                onDuplicate={onDuplicate}
+                onDelete={onDelete}
+                onSetPrimary={onSetPrimary}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function TemplatesListing() {
   const router = useRouter();
   const pathname = usePathname();
@@ -516,6 +691,11 @@ export default function TemplatesListing() {
   const [showModuleModal, setShowModuleModal] = useState(false);
   // Controls the project form picker modal before creating a form template
   const [showFormSelectModal, setShowFormSelectModal] = useState(false);
+  const isFormsTab = activeCategory === "project_forms" || activeCategory === "forms";
+  const projectFormGroups = React.useMemo(
+    () => groupTemplatesByProjectForm(templates),
+    [templates],
+  );
 
   // Sync tab → URL whenever activeCategory changes
   const handleCategoryChange = useCallback(
@@ -618,10 +798,7 @@ export default function TemplatesListing() {
   }, [activeCategory, currentPage, pageSize, search]);
   const handleEdit = (t: Template) => {
     const mod = (t.module || t.module_name || t.category || (activeCategory !== "all" ? activeCategory : "")).trim();
-    const formId =
-      typeof t.dynamic_form === "object" && t.dynamic_form !== null
-        ? t.dynamic_form.id
-        : t.dynamic_form ?? t.form_id;
+    const formId = getTemplateDynamicFormId(t);
     const queryParams: string[] = [];
     if (mod) queryParams.push(`module=${encodeURIComponent(mod)}`);
     if (formId) queryParams.push(`dynamic_form=${encodeURIComponent(String(formId))}`);
@@ -648,7 +825,17 @@ export default function TemplatesListing() {
 
   const handleSetPrimary = async (t: Template) => {
     try {
-      await setPrimaryTemplate(t.id);
+      const module = (
+        t.module ||
+        t.module_name ||
+        t.category ||
+        getModuleFilter(activeCategory) ||
+        ""
+      ).trim().toLowerCase();
+      await setPrimaryTemplate(
+        t.id,
+        module === "project_forms" ? getTemplateDynamicFormId(t) : undefined,
+      );
       toastSuccess(`"${t.name}" is now the primary template.`);
       await loadTemplates();
     } catch (err) {
@@ -732,33 +919,46 @@ export default function TemplatesListing() {
 
       {/* ── Grid ── */}
       <div className="min-h-0 flex-1 overflow-y-auto pt-2 pb-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-          {/* "Create" card always first */}
-          <NewTemplateCard onClick={handleCreate} />
-
-          {loading ? (
-            // Skeleton cards while API request is in-flight
-            Array.from({ length: 7 }).map((_, i) => (
+        {loading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+            {!isFormsTab && <NewTemplateCard onClick={handleCreate} />}
+            {Array.from({ length: 7 }).map((_, i) => (
               <TemplateCardSkeleton key={i} />
-            ))
-          ) : templates.length === 0 ? (
-            <div className="col-span-full flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
-              <FileText size={40} strokeWidth={1.5} />
-              <p className="text-sm">No templates match your search.</p>
-            </div>
-          ) : (
-            templates.map((t) => (
-              <TemplateCard
-                key={t.id}
-                template={t}
+            ))}
+          </div>
+        ) : templates.length === 0 ? (
+          <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-slate-400">
+            <FileText size={40} strokeWidth={1.5} />
+            <p className="text-sm">No templates match your search.</p>
+          </div>
+        ) : isFormsTab ? (
+          <div className="space-y-6">
+            {projectFormGroups.map((group) => (
+              <ProjectFormTemplateGroupSection
+                key={group.key}
+                group={group}
                 onEdit={handleEdit}
                 onDuplicate={handleDuplicate}
                 onDelete={handleDelete}
                 onSetPrimary={handleSetPrimary}
               />
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+            <NewTemplateCard onClick={handleCreate} />
+            {templates.map((template) => (
+              <TemplateCard
+                key={template.id}
+                template={template}
+                onEdit={handleEdit}
+                onDuplicate={handleDuplicate}
+                onDelete={handleDelete}
+                onSetPrimary={handleSetPrimary}
+              />
+            ))}
+          </div>
+        )}
       </div>
       {!loading && (
         <DataTablePaginationBar
