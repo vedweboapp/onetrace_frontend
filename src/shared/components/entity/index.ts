@@ -38,6 +38,7 @@ export {
   useRelatedListDetailTabs,
 } from "./entity-related-list";
 export type { RelatedListNavItem, RelatedListSection } from "./entity-related-list";
+export { DetailRelatedSection, RelatedListFooterPortal } from "./related-list-slots";
 export type {
   EntityHistoryCategory,
   EntityHistoryScope,

@@ -79,6 +79,14 @@ export type EntityDetailScreenProps<T> = {
   wrapSurface?: boolean;
 };
 
+export type EntityDetailSummaryContextValue = {
+  summary: ReactNode;
+  claimSummary: () => () => void;
+};
+
+export const EntityDetailSummaryContext =
+  React.createContext<EntityDetailSummaryContextValue | null>(null);
+
 /**
  * Shared entity detail chrome.
  * Scroll model: natural content height → only the dashboard main pane scrolls.
@@ -143,6 +151,22 @@ export function EntityDetailScreen<T>({
       children({ detail, dateFmt, retry })
     ) : null;
 
+  const [summaryClaimedCount, setSummaryClaimedCount] = React.useState(0);
+  const claimSummary = React.useCallback(() => {
+    setSummaryClaimedCount((c) => c + 1);
+    return () => setSummaryClaimedCount((c) => Math.max(0, c - 1));
+  }, []);
+
+  const summaryNode =
+    !loading && !error && !notFound && detail && summary && showSummary
+      ? summary(detail, { retry, reloadQuiet })
+      : null;
+
+  const summaryContextValue = React.useMemo<EntityDetailSummaryContextValue>(
+    () => ({ summary: summaryNode, claimSummary }),
+    [summaryNode, claimSummary],
+  );
+
   const surfaceBody = notFound
     ? notFoundSurface
     : renderSurface
@@ -151,42 +175,42 @@ export function EntityDetailScreen<T>({
         )
       : defaultSurface;
 
+  const renderTopSummary = summaryNode && summaryClaimedCount === 0;
+
   return (
-    <div className={cn(entityDetailPageClassName, "pb-4", className)}>
-      <DetailPageHeader
-        title={title}
-        titleLoading={titleLoading}
-        backHref={onBack ? null : listBack}
-        onBack={onBack}
-        backAriaLabel={labels.backAria}
-        subtitle={detail && subtitle ? subtitle(detail) : undefined}
-        extension={headerExtension}
-        actions={
-          !loading && !error && !notFound && detail && actions
-            ? actions({ detail, listBack, retry, reloadQuiet })
-            : null
-        }
-      />
+    <EntityDetailSummaryContext.Provider value={summaryContextValue}>
+      <div className={cn(entityDetailPageClassName, "pb-4", className)}>
+        <DetailPageHeader
+          title={title}
+          titleLoading={titleLoading}
+          backHref={onBack ? null : listBack}
+          onBack={onBack}
+          backAriaLabel={labels.backAria}
+          subtitle={detail && subtitle ? subtitle(detail) : undefined}
+          extension={headerExtension}
+          actions={
+            !loading && !error && !notFound && detail && actions
+              ? actions({ detail, listBack, retry, reloadQuiet })
+              : null
+          }
+        />
 
-      {wrapSurface ? (
-        <SurfaceShell className={cn(detailRecordSurfaceShellClassName, entityDetailSurfaceClassName)}>
-          <div className={cn(detailRecordInnerClassName, entityDetailSurfaceInnerClassName)}>
-            {!loading && !error && !notFound && detail && summary && showSummary
-              ? summary(detail, { retry, reloadQuiet })
-              : null}
+        {wrapSurface ? (
+          <SurfaceShell className={cn(detailRecordSurfaceShellClassName, entityDetailSurfaceClassName)}>
+            <div className={cn(detailRecordInnerClassName, entityDetailSurfaceInnerClassName)}>
+              {renderTopSummary ? summaryNode : null}
+              {surfaceBody}
+            </div>
+          </SurfaceShell>
+        ) : (
+          <>
+            {renderTopSummary ? summaryNode : null}
             {surfaceBody}
-          </div>
-        </SurfaceShell>
-      ) : (
-        <>
-          {!loading && !error && !notFound && detail && summary && showSummary
-            ? summary(detail, { retry, reloadQuiet })
-            : null}
-          {surfaceBody}
-        </>
-      )}
+          </>
+        )}
 
-      {footer}
-    </div>
+        {footer}
+      </div>
+    </EntityDetailSummaryContext.Provider>
   );
 }

@@ -57,6 +57,7 @@ export function ItemSourceSearch({
   sources,
   onPick,
   excludeIds,
+  itemType,
   disabled,
   placeholder,
   className,
@@ -64,6 +65,8 @@ export function ItemSourceSearch({
   sources: ItemSource[];
   onPick: (pick: ItemSourcePick) => void;
   excludeIds?: ReadonlySet<number>;
+  /** Optional filter for non-composite items: `"goods"` (non-service) or `"service"` (labour). */
+  itemType?: "goods" | "service";
   disabled?: boolean;
   placeholder?: string;
   className?: string;
@@ -200,6 +203,11 @@ export function ItemSourceSearch({
     const appendItems = (list: Item[], rowSource: ItemSource, seenIds: Set<number>) => {
       for (const row of list) {
         if (excludeIds?.has(row.id) || seenIds.has(row.id)) continue;
+        if (rowSource === "item" && itemType) {
+          const isLabour = row.item_type === "service";
+          if (itemType === "service" && !isLabour) continue;
+          if (itemType === "goods" && isLabour) continue;
+        }
         const name = row.name?.trim() || `#${row.id}`;
         if (!match(name, row.sku != null ? String(row.sku) : "")) continue;
         seenIds.add(row.id);
