@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
-import { BookUser, Boxes, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Database, GripVertical, PackageCheck, Plug, Settings, FileText, FolderKanban, Home, Layers, LayoutTemplate, ListTodo, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
+import { BookUser, Boxes, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Database, PackageCheck, Plug, Settings, FileText, FolderKanban, Home, Layers, LayoutTemplate, ListTodo, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
 import { isCustomizationSettingsPath } from "@/shared/config/customization-settings-nav";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -129,23 +129,19 @@ export function DashboardSidebar() {
         }
       }}
       className={cn(
-        "group/handle absolute inset-y-0 z-30 flex w-2 cursor-col-resize select-none items-center justify-center transition-colors",
-        isBoron ? "left-0" : "right-0",
-        resizing
-          ? "bg-[color:var(--dash-accent)]/15"
-          : "hover:bg-[color:var(--dash-accent)]/10",
+        "group/handle absolute inset-y-0 z-30 w-1.5 cursor-col-resize select-none",
+        isBoron ? "-left-px" : "-right-px",
       )}
     >
       <span
         className={cn(
-          "flex h-7 w-3 items-center justify-center rounded-sm border border-slate-200 bg-white text-slate-400 shadow-xs transition-opacity dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500",
+          "pointer-events-none absolute inset-y-0 w-0.5 transition-colors",
+          isBoron ? "left-px" : "right-px",
           resizing
-            ? "opacity-100 border-[color:var(--dash-accent)] text-[color:var(--dash-accent)]"
-            : "opacity-0 group-hover/sidebar:opacity-100 group-hover/handle:border-[color:var(--dash-accent)] group-hover/handle:text-[color:var(--dash-accent)]",
+            ? "bg-[color:var(--dash-accent)]"
+            : "bg-transparent group-hover/handle:bg-[color:var(--dash-accent)]/70",
         )}
-      >
-        <GripVertical className="size-2.5" aria-hidden />
-      </span>
+      />
     </div>
   ) : null;
 

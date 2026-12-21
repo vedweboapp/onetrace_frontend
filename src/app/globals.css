@@ -1114,14 +1114,14 @@ html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .fiel
   border-radius: 0 0 0.5rem 0.5rem !important;
   box-shadow: none !important;
   min-height: 0 !important;
-  max-height: 26rem;
+  max-height: min(28rem, 60vh);
   overflow: hidden;
 }
 .related-section-body .detail-tab-frame {
   margin: 0 !important;
   border: 0 !important;
   border-radius: 0 0 0.5rem 0.5rem !important;
-  max-height: 26rem;
+  max-height: min(28rem, 60vh);
 }
 .related-section-body .detail-tab-toolbar {
   padding: 0.5rem 1rem !important;
@@ -1175,6 +1175,83 @@ html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .fiel
   min-height: 0 !important;
   padding-inline: 0.625rem !important;
   font-size: 0.75rem !important;
+}
+
+/* Related-list tables: one row height, header style and viewport-aware height everywhere. */
+.related-section-body:has([data-related-table]) {
+  padding: 0 !important;
+}
+.related-section-body thead th {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+.related-section-body tbody > tr > td:not([colspan]) {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+.related-section-body th:first-child,
+.related-section-body td:first-child:not([colspan]) {
+  padding-left: 1rem;
+}
+.related-section-body [data-related-scroll],
+.related-section-body [data-attachments-library],
+.related-section-body [data-attachments-table]:not([data-attachments-library] *) {
+  max-height: min(28rem, 60vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Header actions replace in-body toolbars / empty-state buttons. */
+.related-section:has([data-header-actions] > *) .related-section-body [data-empty-actions] {
+  display: none !important;
+}
+.related-section-actions :is(button, a) {
+  height: 1.75rem;
+  min-height: 0;
+  font-size: 0.75rem;
+}
+.related-section-body .detail-tab-toolbar:not(:has(button, input, a, select)) {
+  display: none !important;
+}
+.related-section-body:has(.detail-tab-toolbar, [data-attachments-library], [data-attachments-table]) {
+  padding: 0 !important;
+}
+.related-section-body .min-h-\[360px\] {
+  min-height: 0 !important;
+}
+.related-section-body:has(.detail-tab-toolbar) > div:first-child {
+  padding: 0 !important;
+}
+.related-section-body [data-attachments-table] {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.related-section-body [data-attachments-heading] {
+  display: none !important;
+}
+.related-section-body [data-empty-inline-action] {
+  margin-top: 0 !important;
+  font-size: 0.75rem !important;
+}
+.related-section-body:has(.detail-tab-toolbar, [data-attachments-library]) [data-empty-state] {
+  padding: 0.75rem 1rem !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.related-section-body [data-history-filters] {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid rgb(241 245 249);
+}
+.dark .related-section-body [data-history-filters] {
+  border-bottom-color: rgb(30 41 59);
+}
+.related-section-body [data-history-filters] button {
+  height: 1.5rem;
+  padding-inline: 0.625rem;
+  font-size: 0.6875rem;
+}
+.related-section-body:has([data-history-filters]) {
+  padding: 0 !important;
 }
 
 /* Overview / business card read as separate cards next to the related list. */

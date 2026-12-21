@@ -60,26 +60,27 @@ export function EntityAttachmentsLibraryRoot({
 
   if (isEmpty) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-center">
-        <span className="flex size-12 items-center justify-center rounded-xl bg-[color:var(--dash-accent,#111111)]/10 text-[color:var(--dash-accent,#111111)] ring-1 ring-[color:var(--dash-accent,#111111)]/15">
+      <div data-empty-state="" className="flex flex-col items-center justify-center py-16 text-center">
+        <span
+          data-empty-icon=""
+          className="flex size-12 items-center justify-center rounded-xl bg-[color:var(--dash-accent,#111111)]/10 text-[color:var(--dash-accent,#111111)] ring-1 ring-[color:var(--dash-accent,#111111)]/15"
+        >
           <Folder className="size-6" strokeWidth={1.75} />
         </span>
-        <h3 className="mt-4 text-base font-semibold text-slate-900 dark:text-slate-100">{emptyTitle}</h3>
-        <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">{emptyDescription}</p>
+        <h3 data-empty-title="" className="mt-4 text-base font-semibold text-slate-900 dark:text-slate-100">
+          {emptyTitle}
+        </h3>
+        <p data-empty-desc="" className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
+          {emptyDescription}
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="divide-y divide-slate-100 dark:divide-slate-800" data-attachments-library="">
       {folders.length > 0 ? (
-        <section className="overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/40">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              {t("foldersHeading")}
-            </h3>
-            <span className="tabular-nums text-[11px] text-slate-400">{folders.length}</span>
-          </div>
+        <section aria-label={t("foldersHeading")}>
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-[13px]">
               <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.06em] text-slate-500 dark:bg-slate-900 dark:text-slate-400">
@@ -155,7 +156,7 @@ export function EntityAttachmentsLibraryRoot({
                         </span>
                       </td>
                       <td className="px-2 py-2.5">
-                        <div className="flex items-center justify-end gap-0.5">
+                        <div className="flex items-center justify-end gap-0.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
                           <button
                             type="button"
                             onClick={() => onRenameFolder(folder)}

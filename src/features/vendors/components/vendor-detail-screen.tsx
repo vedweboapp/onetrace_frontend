@@ -19,7 +19,7 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
   EntityDetailTabLoadingState,
-  EntityHistoryTab,
+  EntityHistoryCategorySection,
   EntityRelatedListLayout,
   RelatedListTabsHeader,
   useRelatedListDetailTabs,
@@ -31,6 +31,9 @@ import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import { ConfirmDialog, type AppTabItem } from "@/shared/ui";
+import type { EntityHistoryCategory } from "@/shared/components/entity/entity-history-types";
+
+const VENDOR_HISTORY: EntityHistoryCategory[] = ["quotations", "purchaseOrders", "purchaseReceives"];
 
 type Props = {
   vendorId: number;
@@ -61,7 +64,11 @@ export function VendorDetailScreen({ vendorId }: Props) {
       { id: "items", label: t("detail.tabs.items") },
       { id: "attachments", label: t("detail.tabs.attachments") },
       { id: "notes", label: tCommon("notesTab.title") },
-      { id: "history", label: tCommon("historyTab.title"), defaultOpen: false },
+      ...VENDOR_HISTORY.map((c) => ({
+        id: `history-${c}`,
+        label: tCommon(`historyTab.categories.${c}`),
+        defaultOpen: false,
+      })),
     ],
     [t, tCommon],
   );
@@ -172,11 +179,13 @@ export function VendorDetailScreen({ vendorId }: Props) {
                       return <VendorAttachmentsTab detail={detail} onSaved={retry} />;
                     case "notes":
                       return <EntityNotesTab detailPath={VENDOR_PATHS.detail(detail.id)} />;
-                    case "history":
+                    case "history-quotations":
+                    case "history-purchaseOrders":
+                    case "history-purchaseReceives":
                       return (
-                        <EntityHistoryTab
+                        <EntityHistoryCategorySection
                           scope={{ kind: "vendor", id: detail.id }}
-                          categories={["quotations", "purchaseOrders", "purchaseReceives"]}
+                          category={s.id.slice("history-".length) as EntityHistoryCategory}
                         />
                       );
                     default:

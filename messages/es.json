@@ -390,6 +390,7 @@
       },
       "notesTab": {
         "title": "Notas",
+        "addNote": "Añadir nota",
         "noteTitle": "Título",
         "titlePlaceholder": "¿De qué trata esta nota?",
         "contentPlaceholder": "Escribe tu nota…",
@@ -421,7 +422,12 @@
         "deleteBody": "Esta nota se eliminará.",
         "required": "Añade un título o una nota antes de guardar.",
         "untitled": "Nota sin título",
-        "removeFile": "Quitar {name}"
+        "removeFile": "Quitar {name}",
+        "colNote": "Nota",
+        "colFiles": "Archivos",
+        "colAuthor": "Añadida por",
+        "colUpdated": "Actualizada",
+        "expandAria": "Ver nota completa"
       },
       "map": {
         "loading": "Buscando ubicación…",
@@ -6034,6 +6040,16 @@
       }
     },
     "items": {
+      "barcode": {
+        "generate": "Generar códigos de barras",
+        "generateSingle": "Generar código de barras",
+        "generatingTitle": "Generando códigos de barras",
+        "progressCount": "{processed} / {total}",
+        "startedToast": "Generación iniciada. Puedes seguir trabajando mientras termina.",
+        "readyToast": "El PDF de códigos de barras está listo.",
+        "failedToast": "No se pudieron generar los códigos de barras.",
+        "dismiss": "Cerrar"
+      },
       "metaTitle": "Ítems",
       "detailMetaTitle": "Detalle del ítem",
       "title": "Ítems",

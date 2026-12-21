@@ -15,9 +15,11 @@ import {
   ListTree,
   MapPin,
   Package,
+  PackageCheck,
   PanelLeft,
   Paperclip,
   Receipt,
+  ShoppingCart,
   StickyNote,
   Truck,
   Undo2,
@@ -31,6 +33,7 @@ import { useRelatedListStore } from "@/shared/store/related-list.store";
 import { EntityDetailSummaryContext } from "@/shared/components/entity/entity-detail-screen";
 import {
   RelatedListSlotsContext,
+  RelatedSectionHeaderContext,
   type RegisteredRelatedSection,
 } from "@/shared/components/entity/related-list-slots";
 import { CustomizableAppTabs } from "@/shared/ui/customizable-app-tabs";
@@ -70,10 +73,14 @@ const ICON_BY_ID: Record<string, LucideIcon> = {
   schedule: CalendarDays,
   scheduling: CalendarDays,
   invoices: Receipt,
+  quotations: FileText,
+  purchaseOrders: ShoppingCart,
+  purchaseReceives: PackageCheck,
 };
 
 function sectionIcon(section: RelatedListNavItem): LucideIcon {
-  return section.icon ?? ICON_BY_ID[section.id] ?? ListTree;
+  const id = section.id.startsWith("history-") ? section.id.slice("history-".length) : section.id;
+  return section.icon ?? ICON_BY_ID[id] ?? ListTree;
 }
 
 function sectionDomId(scope: string, id: string) {
@@ -312,13 +319,14 @@ function RelatedSectionCard({
   const inView = useInViewOnce(ref, open);
   const mounted = open && (inView || forceMount);
   const icon = sectionIcon(section);
+  const [headerActionsEl, setHeaderActionsEl] = React.useState<HTMLElement | null>(null);
 
   return (
     <section
       ref={ref}
       id={sectionDomId(scope, section.id)}
       data-related-section={section.id}
-      className="related-section scroll-mt-4 rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_2px_6px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-950"
+      className="related-section group/section scroll-mt-4 rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_2px_6px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-950"
     >
       <div
         className={cn(
@@ -354,16 +362,20 @@ function RelatedSectionCard({
             </span>
           ) : null}
         </button>
-        {section.actions ? (
-          <div className="related-section-actions ml-auto flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
-            {section.actions}
-          </div>
-        ) : null}
+        <div
+          className="related-section-actions ml-auto flex shrink-0 items-center gap-2 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100 [@media(hover:hover)]:opacity-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {section.actions}
+          {open ? <span ref={setHeaderActionsEl} data-header-actions="" className="contents" /> : null}
+        </div>
       </div>
       {open ? (
-        <div className="related-section-body px-4 py-3">
-          {mounted ? section.render() : <div className="h-12" aria-hidden />}
-        </div>
+        <RelatedSectionHeaderContext.Provider value={headerActionsEl}>
+          <div className="related-section-body px-4 py-3">
+            {mounted ? section.render() : <div className="h-12" aria-hidden />}
+          </div>
+        </RelatedSectionHeaderContext.Provider>
       ) : null}
     </section>
   );
@@ -534,11 +546,11 @@ export function EntityRelatedListLayout({
 
   return (
     <RelatedListSlotsContext.Provider value={slotsCtx}>
-    <div ref={rootRef} className={cn("flex min-w-0 items-start gap-4", className)}>
+    <div ref={rootRef} className={cn("flex min-w-0 items-start gap-4 px-4 py-4 sm:px-5", className)}>
       {showPanel ? (
         <aside
           aria-label={t("title")}
-          className="sticky top-3 hidden max-h-[calc(100dvh-10rem)] w-52 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:flex dark:border-slate-800 dark:bg-slate-950"
+          className="sticky top-4 hidden max-h-[calc(100dvh-10rem)] w-52 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:flex dark:border-slate-800 dark:bg-slate-950"
         >
           <div className="border-b border-slate-200/80 bg-slate-50/80 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
             <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">

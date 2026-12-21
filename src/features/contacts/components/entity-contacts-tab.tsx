@@ -9,8 +9,6 @@ import type { Contact, ContactType } from "@/features/contacts/types/contact.typ
 import { formatContactName } from "@/features/contacts/utils/contact-name.util";
 import { EntityDataTable, EntityDetailTabLoadingState, entityCol } from "@/shared/components/entity";
 import { DetailTabListShell, DetailTabTableBody } from "@/shared/components/layout/detail-tab-list-shell";
-import { detailTabToolbarClassName } from "@/shared/components/layout/detail-tab-layout";
-import { cn } from "@/core/utils/http.util";
 import { routes } from "@/shared/config/routes";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
 import { useQuickCreateReturn } from "@/shared/hooks/use-quick-create-return";
@@ -149,11 +147,7 @@ export function EntityContactsTab({ entityType, entityId }: Props) {
       loading={loading}
       loadError={loadError}
       isEmpty={items.length === 0}
-      toolbar={
-        !loading && !loadError && items.length > 0 ? (
-          <div className={cn(detailTabToolbarClassName, "justify-end")}>{addContactButton}</div>
-        ) : null
-      }
+      actions={addContactButton}
       loadingFallback={<EntityDetailTabLoadingState />}
       emptyFallback={
         <ListPageEmptyStates

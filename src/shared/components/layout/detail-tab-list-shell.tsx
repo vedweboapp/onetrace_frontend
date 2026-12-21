@@ -1,9 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { cn } from "@/core/utils/http.util";
+import {
+  RelatedSectionHeaderActions,
+  RelatedSectionHeaderContext,
+} from "@/shared/components/entity/related-list-slots";
 import { DashboardLoadErrorState } from "@/shared/ui/dashboard-load-error-state";
 import {
+  detailTabToolbarClassName,
   detailTabScrollFrameClassName,
   detailTabScrollTableBodyClassName,
   detailTabStandaloneFillClassName,
@@ -15,6 +20,13 @@ type Props = {
   loadError?: string | null;
   isEmpty: boolean;
   toolbar?: ReactNode;
+  /**
+   * Primary actions (Create…). Shown in the related-list card header when inside one;
+   * otherwise as a right-aligned toolbar above the table.
+   */
+  actions?: ReactNode;
+  /** Keep `actions` visible while empty (when the empty state has no action of its own). */
+  alwaysShowActions?: boolean;
   loadingFallback: ReactNode;
   emptyFallback: ReactNode;
   errorFallback?: ReactNode;
@@ -36,6 +48,8 @@ export function DetailTabListShell({
   loadError,
   isEmpty,
   toolbar,
+  actions,
+  alwaysShowActions = false,
   loadingFallback,
   emptyFallback,
   errorFallback,
@@ -43,6 +57,7 @@ export function DetailTabListShell({
   className,
   framed = false,
 }: Props) {
+  const inRelatedSection = useContext(RelatedSectionHeaderContext) !== undefined;
   const showTable = !loadError && !loading && !isEmpty;
   const fillViewport = !showTable;
   const useFramedShell = framed && showTable;
@@ -60,6 +75,13 @@ export function DetailTabListShell({
         className,
       )}
     >
+      {actions && (inRelatedSection || showTable || alwaysShowActions) ? (
+        <RelatedSectionHeaderActions
+          className={inRelatedSection ? "flex items-center gap-2" : cn(detailTabToolbarClassName, "justify-end")}
+        >
+          {actions}
+        </RelatedSectionHeaderActions>
+      ) : null}
       {toolbar}
       <div
         className={cn(

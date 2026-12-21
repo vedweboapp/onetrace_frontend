@@ -76,7 +76,7 @@ export function normalizeInventorySettings(input: InventorySettings): InventoryS
   return { ...input, unique_fields: unique };
 }
 
-/** Builds the write payload for `POST inventorysettings/itemmanage/`. */
+/** Builds the write payload for `PUT inventorysettings/itemmanage/`. */
 export function toInventorySettingsWritePayload(settings: InventorySettings): InventorySettingsWritePayload {
   const normalized = normalizeInventorySettings(settings);
   return {
@@ -155,13 +155,10 @@ export async function fetchInventorySettings(): Promise<InventorySettings> {
   return record ? mapSettingsFromApi(record) : { ...DEFAULT_INVENTORY_SETTINGS, id: null };
 }
 
-/**
- * `POST inventorysettings/itemmanage/` — creates the organization's settings on first save
- * and updates them afterwards. Returns the saved settings from the response.
- */
+/** `PUT inventorysettings/itemmanage/` — updates the organization's inventory settings. */
 export async function saveInventorySettings(settings: InventorySettings): Promise<InventorySettings> {
   const payload = toInventorySettingsWritePayload(settings);
-  const { data } = await api.post<ApiEnvelope<Record<string, unknown>>>(
+  const { data } = await api.put<ApiEnvelope<Record<string, unknown>>>(
     INVENTORY_SETTINGS_PATHS.itemManage,
     payload,
     { skipErrorToast: true },

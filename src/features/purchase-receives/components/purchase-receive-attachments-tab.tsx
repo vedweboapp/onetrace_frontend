@@ -1,5 +1,6 @@
 "use client";
 
+import { RelatedSectionHeaderActions } from "@/shared/components/entity/related-list-slots";
 import * as React from "react";
 import {
   ArrowLeft,
@@ -657,7 +658,7 @@ export function PurchaseReceiveAttachmentsTab({ detail, onSaved }: PurchaseRecei
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <RelatedSectionHeaderActions className="flex items-center gap-2">
             {activeFolder ? (
               <>
                 <button
@@ -704,7 +705,7 @@ export function PurchaseReceiveAttachmentsTab({ detail, onSaved }: PurchaseRecei
                 </AppButton>
               </>
             )}
-          </div>
+          </RelatedSectionHeaderActions>
         </div>
 
         
