@@ -4,6 +4,7 @@ import { jobFormEntries } from "@/features/jobs/utils/job-nested-fields.util";
 import { resolvePinFormMeta, resolvePinProjectFormId } from "@/features/projects/utils/pin-form-meta.util";
 import { fetchDrawingsPage, fetchDrawingDetail } from "@/features/projects/api/drawing.api";
 import { routes } from "@/shared/config/routes";
+import { isProjectJobCategory } from "@/features/jobs/constants/job-category";
 
 type JobDrawingPlot = Omit<DrawingPlot, "coordinates"> & {
   coordinates?: number[][];
@@ -27,6 +28,7 @@ export type TrimmedPinNavigationItem = {
   job_form_id: number;
   name: string;
   job_pin_id: number;
+  project_form_id?: number;
   back: string;
   submission_id?: number | null;
 };
@@ -86,6 +88,9 @@ export function buildPinPreviewUrl(item: TrimmedPinNavigationItem): string {
   params.set("job_form_id", String(item.job_form_id));
   params.set("name", item.name);
   params.set("job_pin_id", String(item.job_pin_id));
+  if (item.project_form_id != null && item.project_form_id > 0) {
+    params.set("project_form_id", String(item.project_form_id));
+  }
   if (item.submission_id != null && item.submission_id > 0) {
     params.set("submission_id", String(item.submission_id));
   }
@@ -151,6 +156,7 @@ export function extractTrimmedPinsFromJob(
   const jobId = job.id;
   const back = `${routes.dashboard.jobs}/${jobId}`;
   const formEntries = options?.formEntries ?? jobFormEntries(job);
+  const isProjectJob = isProjectJobCategory(job.job_category);
 
   const result: TrimmedPinNavigationItem[] = [];
 
@@ -168,6 +174,10 @@ export function extractTrimmedPinsFromJob(
         const jobPinId = Number(pin.job_pin_id ?? pin.id);
         const effectiveSubmissionId =
           meta?.submissionId != null && meta.submissionId > 0 ? meta.submissionId : undefined;
+        const parentFormId =
+          isProjectJob && typeof pin.project_form === "object" && pin.project_form
+            ? Number(pin.project_form.parent_form_id)
+            : null;
 
         result.push({
           pinId: pin.id,
@@ -178,6 +188,9 @@ export function extractTrimmedPinsFromJob(
           job_form_id: jobFormId,
           name,
           job_pin_id: Number.isFinite(jobPinId) && jobPinId > 0 ? jobPinId : pin.id,
+          ...(parentFormId != null && Number.isInteger(parentFormId) && parentFormId > 0
+            ? { project_form_id: parentFormId }
+            : {}),
           back,
           ...(effectiveSubmissionId ? { submission_id: effectiveSubmissionId } : {}),
         });
@@ -209,6 +222,7 @@ export async function fetchAndBuildJobTrimmedPins(
     try {
       const page = await fetchDrawingsPage(projectId, 1, 200);
       const formEntries = jobFormEntries(job);
+      const isProjectJob = isProjectJobCategory(job.job_category);
       const back = `${routes.dashboard.jobs}/${job.id}`;
       const result: TrimmedPinNavigationItem[] = [];
 
@@ -228,6 +242,10 @@ export async function fetchAndBuildJobTrimmedPins(
             const jobPinId = Number(pin.job_pin_id ?? pin.id);
             const effectiveSubmissionId =
               meta?.submissionId != null && meta.submissionId > 0 ? meta.submissionId : undefined;
+            const parentFormId =
+              isProjectJob && typeof pin.project_form === "object" && pin.project_form
+                ? Number(pin.project_form.parent_form_id)
+                : null;
 
             result.push({
               pinId: pin.id,
@@ -238,6 +256,9 @@ export async function fetchAndBuildJobTrimmedPins(
               job_form_id: jobFormId,
               name,
               job_pin_id: Number.isFinite(jobPinId) && jobPinId > 0 ? jobPinId : pin.id,
+              ...(parentFormId != null && Number.isInteger(parentFormId) && parentFormId > 0
+                ? { project_form_id: parentFormId }
+                : {}),
               back,
               ...(effectiveSubmissionId ? { submission_id: effectiveSubmissionId } : {}),
             });

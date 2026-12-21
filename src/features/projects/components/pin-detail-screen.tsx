@@ -444,6 +444,14 @@ export function PinDetailScreen({ pinId, jobId, projectId, drawingIdHint }: Prop
     formMeta?.projectFormId ??
     (urlFormId ? Number.parseInt(urlFormId, 10) : null) ??
     (context?.pin ? resolvePinProjectFormId(context.pin) : null);
+  const templateFormIdValue = searchParams.get("project_form_id");
+  const parsedTemplateFormId = templateFormIdValue
+    ? Number.parseInt(templateFormIdValue, 10)
+    : null;
+  const projectFormTemplateId =
+    parsedTemplateFormId != null && Number.isInteger(parsedTemplateFormId) && parsedTemplateFormId > 0
+      ? parsedTemplateFormId
+      : null;
   const jobFormId =
     formMeta?.jobFormId ??
     (urlJobFormId ? Number.parseInt(urlJobFormId, 10) : null) ??
@@ -1239,6 +1247,7 @@ export function PinDetailScreen({ pinId, jobId, projectId, drawingIdHint }: Prop
           onClose={() => setPreviewPdfModalOpen(false)}
           projectId={targetProjectId}
           submissionId={targetSubmissionId}
+          templateFormId={projectFormTemplateId}
           formName={resolvedFormName}
           locationLabel={
             context?.pin?.location
