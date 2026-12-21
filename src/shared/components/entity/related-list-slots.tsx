@@ -77,6 +77,26 @@ export function DetailRelatedSection({
   );
 }
 
+/** Header action target of the related-list section the subtree renders in (`undefined` outside one). */
+export const RelatedSectionHeaderContext = React.createContext<HTMLElement | null | undefined>(undefined);
+
+/**
+ * Section-level actions (Create, Add files, Add note…). Inside a related-list card they move into the
+ * card header; elsewhere they render in place.
+ */
+export function RelatedSectionHeaderActions({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const target = React.useContext(RelatedSectionHeaderContext);
+  const node = <div className={className ?? "flex items-center gap-2"}>{children}</div>;
+  if (target === undefined) return node;
+  return target ? createPortal(node, target) : null;
+}
+
 /** Renders `children` in the related-list footer (after every section) when one is available. */
 export function RelatedListFooterPortal({ children }: { children: React.ReactNode }) {
   const ctx = React.useContext(RelatedListSlotsContext);

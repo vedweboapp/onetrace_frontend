@@ -24,6 +24,8 @@ type Props = {
   updateFields: MassUpdateFieldDef[];
   /** Shown in the action dropdown after export; each runs mass-update for one field. */
   directUpdateActions?: MassDirectUpdateAction[];
+  /** Extra buttons rendered immediately after the Apply button. */
+  extraActions?: React.ReactNode;
   disabled?: boolean;
   onSuccess: () => void;
 };
@@ -52,6 +54,7 @@ export function MassActionBar({
   config,
   updateFields,
   directUpdateActions,
+  extraActions,
   disabled,
   onSuccess,
 }: Props) {
@@ -435,6 +438,7 @@ export function MassActionBar({
         >
           {t("apply")}
         </AppButton>
+        {extraActions}
         </div>
       </div>
 

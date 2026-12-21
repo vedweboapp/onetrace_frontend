@@ -1,5 +1,6 @@
 "use client";
 
+import { RelatedSectionHeaderActions } from "@/shared/components/entity/related-list-slots";
 import * as React from "react";
 import {
   ArrowLeft,
@@ -658,7 +659,7 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <RelatedSectionHeaderActions className="flex items-center gap-2">
             {activeFolder ? (
               <>
                 <button
@@ -705,7 +706,7 @@ export function QuotationAttachmentsTab({ detail, onSaved }: QuotationAttachment
                 </AppButton>
               </>
             )}
-          </div>
+          </RelatedSectionHeaderActions>
         </div>
 
         

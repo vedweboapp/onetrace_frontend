@@ -17,6 +17,25 @@ type Props = {
   className?: string;
 };
 
+/** One History category (e.g. Jobs) as its own related-list section, with status filters. */
+export function EntityHistoryCategorySection({
+  scope,
+  category,
+}: {
+  scope: EntityHistoryScope;
+  category: EntityHistoryCategory;
+}) {
+  const [status, setStatus] = React.useState("");
+  const [statusOptions, setStatusOptions] = React.useState<EntityHistoryStatusOption[]>([]);
+  return renderEntityHistoryCategoryPanel(category, {
+    scope,
+    status,
+    onStatusChange: setStatus,
+    statusOptions,
+    onStatusOptionsChange: setStatusOptions,
+  });
+}
+
 /**
  * Related-record History tab (jobs / quotes / invoices / POs…) with
  * category subtabs + status-wise filters. Separate from audit Timeline.

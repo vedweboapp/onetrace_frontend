@@ -18,7 +18,7 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
   EntityDetailTabLoadingState,
-  EntityHistoryTab,
+  EntityHistoryCategorySection,
   EntityRelatedListLayout,
   RelatedListTabsHeader,
   useRelatedListDetailTabs,
@@ -29,6 +29,9 @@ import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-bre
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
 import type { AppTabItem } from "@/shared/ui";
+import type { EntityHistoryCategory } from "@/shared/components/entity/entity-history-types";
+
+const CLIENT_HISTORY: EntityHistoryCategory[] = ["jobs", "quotations", "invoices"];
 
 type Props = {
   clientId: number;
@@ -57,7 +60,11 @@ export function ClientDetailScreen({ clientId, className }: Props) {
       { id: "projects", label: t("detail.tabs.projects") },
       { id: "attachments", label: t("detail.tabs.attachments") },
       { id: "notes", label: tCommon("notesTab.title") },
-      { id: "history", label: tCommon("historyTab.title"), defaultOpen: false },
+      ...CLIENT_HISTORY.map((c) => ({
+        id: `history-${c}`,
+        label: tCommon(`historyTab.categories.${c}`),
+        defaultOpen: false,
+      })),
     ],
     [t, tCommon],
   );
@@ -144,15 +151,13 @@ export function ClientDetailScreen({ clientId, className }: Props) {
                       return <ClientAttachmentsTab detail={detail} onSaved={retry} />;
                     case "notes":
                       return <EntityNotesTab detailPath={CLIENT_PATHS.detail(detail.id)} />;
-                    case "history":
-                      return (
-                        <EntityHistoryTab
-                          scope={{ kind: "client", id: detail.id }}
-                          categories={["jobs", "quotations", "invoices"]}
-                        />
-                      );
                     default:
-                      return null;
+                      return s.id.startsWith("history-") ? (
+                        <EntityHistoryCategorySection
+                          scope={{ kind: "client", id: detail.id }}
+                          category={s.id.slice("history-".length) as EntityHistoryCategory}
+                        />
+                      ) : null;
                   }
                 },
               }))}

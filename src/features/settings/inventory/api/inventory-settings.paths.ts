@@ -1,5 +1,5 @@
 export const INVENTORY_SETTINGS_PATHS = {
   itemManage: "inventorysettings/itemmanage/",
-  labourRates: "labour-rates/",
-  labourRate: (id: number | string) => `labour-rates/${id}/`,
+  labourRates: "inventorysettings/labour-rates/",
+  labourRate: (id: number | string) => `inventorysettings/labour-rates/${id}/`,
 } as const;

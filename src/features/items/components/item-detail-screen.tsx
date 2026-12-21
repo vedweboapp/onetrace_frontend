@@ -1,12 +1,15 @@
 "use client";
 
 import * as React from "react";
+import { ScanBarcode } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { deleteItem, fetchItem, updateItemAttachments } from "@/features/items/api/item.api";
 import { ITEM_PATHS } from "@/features/items/api/item.paths";
 import { ItemDetailBody } from "@/features/items/components/item-detail-body";
+import { useBarcodeJobsStore } from "@/features/items/store/barcode-jobs.store";
 import type { Item } from "@/features/items/types/item.types";
+import { isServiceItem } from "@/features/items/utils/item-type.util";
 import { ItemAttachmentsTab } from "./item-attachments-tab";
 import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
 import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
@@ -22,7 +25,7 @@ import {
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { ConfirmDialog, type AppTabItem } from "@/shared/ui";
+import { AppButton, ConfirmDialog, type AppTabItem } from "@/shared/ui";
 import {
   DetailBusinessCard,
   DetailBusinessCardAvatar,
@@ -43,6 +46,8 @@ export function ItemDetailScreen({ itemId }: Props) {
   const tabsStorageKey = useTabOrderStorageKey("itemDetail");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const barcodeStarting = useBarcodeJobsStore((s) => s.starting);
+  const startBarcodeGeneration = useBarcodeJobsStore((s) => s.startGeneration);
   const [detailForDelete, setDetailForDelete] = React.useState<Item | null>(null);
 
   async function confirmDelete() {
@@ -140,16 +145,37 @@ export function ItemDetailScreen({ itemId }: Props) {
         />
       }
       actions={({ detail, listBack }) => (
-        <EntityDetailDeleteEditActions
-          deleteLabel={t("delete")}
-          onDelete={() => {
-            setDetailForDelete(detail);
-            setDeleteOpen(true);
-          }}
-          label={t("edit")}
-          listBack={listBack}
-          fallbackRoute={routes.dashboard.items}
-        />
+        <div className="flex items-center gap-2">
+          {!isServiceItem(detail) ? (
+            <AppButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={barcodeStarting}
+              disabled={barcodeStarting}
+              onClick={() =>
+                void startBarcodeGeneration([detail.id], {
+                  readyToast: t("barcode.readyToast"),
+                  startedToast: t("barcode.startedToast"),
+                  failedToast: t("barcode.failedToast"),
+                })
+              }
+            >
+              <ScanBarcode className="size-3.5" aria-hidden />
+              {t("barcode.generateSingle")}
+            </AppButton>
+          ) : null}
+          <EntityDetailDeleteEditActions
+            deleteLabel={t("delete")}
+            onDelete={() => {
+              setDetailForDelete(detail);
+              setDeleteOpen(true);
+            }}
+            label={t("edit")}
+            listBack={listBack}
+            fallbackRoute={routes.dashboard.items}
+          />
+        </div>
       )}
       footer={
         <ConfirmDialog

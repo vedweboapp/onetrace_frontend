@@ -87,64 +87,6 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
     <div className="space-y-5">
       <SettingsTabIntro title={t("title")} description={t("description")} />
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <SettingsSection title={tg("stockSection")} description={tg("stockSectionHint")}>
-          <SettingsToggleRow
-            label={tg("enableStockTracking")}
-            hint={tg("enableStockTrackingHint")}
-            checked={value.enable_stock_tracking}
-            onChange={(next) =>
-              onChange(
-                next
-                  ? { enable_stock_tracking: true }
-                  : { enable_stock_tracking: false, allow_negative_stock: false, notify_reorder_level: false },
-              )
-            }
-          />
-          <SettingsToggleRow
-            label={tg("allowNegativeStock")}
-            hint={tg("allowNegativeStockHint")}
-            checked={value.allow_negative_stock}
-            disabled={!value.enable_stock_tracking}
-            onChange={(next) => onChange({ allow_negative_stock: next })}
-          />
-          <SettingsToggleRow
-            label={tg("notifyReorder")}
-            hint={tg("notifyReorderHint")}
-            checked={value.notify_reorder_level}
-            disabled={!value.enable_stock_tracking}
-            onChange={(next) => onChange({ notify_reorder_level: next })}
-          />
-        </SettingsSection>
-
-        <SettingsSection title={tg("unitsSection")} description={tg("unitsSectionHint")}>
-          <SettingsRow label={tg("dimensionUnit")}>
-            <SettingsChoiceGroup
-              value={value.default_dimension_unit}
-              options={DIMENSION_UNITS.map((u) => ({ value: u, label: u }))}
-              onChange={(u) => onChange({ default_dimension_unit: u })}
-            />
-          </SettingsRow>
-          <SettingsRow label={tg("weightUnit")}>
-            <SettingsChoiceGroup
-              value={value.default_weight_unit}
-              options={WEIGHT_UNITS.map((u) => ({ value: u, label: u }))}
-              onChange={(u) => onChange({ default_weight_unit: u })}
-            />
-          </SettingsRow>
-          <SettingsRow
-            label={tg("quantityDecimals")}
-            hint={tg("quantityDecimalsHint", { sample: (1234).toFixed(value.quantity_decimal_places) })}
-          >
-            <SettingsChoiceGroup
-              value={value.quantity_decimal_places}
-              options={DECIMAL_PLACES.map((n) => ({ value: n, label: String(n) }))}
-              onChange={(n) => onChange({ quantity_decimal_places: n })}
-            />
-          </SettingsRow>
-        </SettingsSection>
-      </div>
-
       <SettingsSection title={t("barcodeSection")} description={t("barcodeSectionHint")}>
         <SettingsToggleRow
           label={t("enableBarcode")}
@@ -282,6 +224,64 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
           </div>
         </SettingsSection>
       ) : null}
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <SettingsSection title={tg("stockSection")} description={tg("stockSectionHint")}>
+          <SettingsToggleRow
+            label={tg("enableStockTracking")}
+            hint={tg("enableStockTrackingHint")}
+            checked={value.enable_stock_tracking}
+            onChange={(next) =>
+              onChange(
+                next
+                  ? { enable_stock_tracking: true }
+                  : { enable_stock_tracking: false, allow_negative_stock: false, notify_reorder_level: false },
+              )
+            }
+          />
+          <SettingsToggleRow
+            label={tg("allowNegativeStock")}
+            hint={tg("allowNegativeStockHint")}
+            checked={value.allow_negative_stock}
+            disabled={!value.enable_stock_tracking}
+            onChange={(next) => onChange({ allow_negative_stock: next })}
+          />
+          <SettingsToggleRow
+            label={tg("notifyReorder")}
+            hint={tg("notifyReorderHint")}
+            checked={value.notify_reorder_level}
+            disabled={!value.enable_stock_tracking}
+            onChange={(next) => onChange({ notify_reorder_level: next })}
+          />
+        </SettingsSection>
+
+        <SettingsSection title={tg("unitsSection")} description={tg("unitsSectionHint")}>
+          <SettingsRow label={tg("dimensionUnit")}>
+            <SettingsChoiceGroup
+              value={value.default_dimension_unit}
+              options={DIMENSION_UNITS.map((u) => ({ value: u, label: u }))}
+              onChange={(u) => onChange({ default_dimension_unit: u })}
+            />
+          </SettingsRow>
+          <SettingsRow label={tg("weightUnit")}>
+            <SettingsChoiceGroup
+              value={value.default_weight_unit}
+              options={WEIGHT_UNITS.map((u) => ({ value: u, label: u }))}
+              onChange={(u) => onChange({ default_weight_unit: u })}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label={tg("quantityDecimals")}
+            hint={tg("quantityDecimalsHint", { sample: (1234).toFixed(value.quantity_decimal_places) })}
+          >
+            <SettingsChoiceGroup
+              value={value.quantity_decimal_places}
+              options={DECIMAL_PLACES.map((n) => ({ value: n, label: String(n) }))}
+              onChange={(n) => onChange({ quantity_decimal_places: n })}
+            />
+          </SettingsRow>
+        </SettingsSection>
+      </div>
     </div>
   );
 }

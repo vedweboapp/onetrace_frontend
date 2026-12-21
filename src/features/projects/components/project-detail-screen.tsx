@@ -39,7 +39,7 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
   EntityDetailTabLoadingState,
-  EntityHistoryTab,
+  EntityHistoryCategorySection,
   EntityRelatedListLayout,
   RelatedListTabsHeader,
   useRelatedListDetailTabs,
@@ -213,13 +213,16 @@ export function ProjectDetailScreen({ projectId }: Props) {
     if (hasJobs) items.push({ id: "jobs", label: t("detail.tabs.jobs") });
     items.push({ id: "attachments", label: t("detail.tabs.attachments") });
     items.push({ id: "notes", label: tCommon("notesTab.title") });
-    items.push({ id: "history", label: tCommon("historyTab.title"), defaultOpen: false });
+    if (!hasJobs) {
+      items.push({ id: "history-jobs", label: tCommon("historyTab.categories.jobs"), defaultOpen: false });
+    }
+    items.push({ id: "history-quotations", label: tCommon("historyTab.categories.quotations"), defaultOpen: false });
     return items;
   }, [hasJobs, t, tCommon]);
 
   const { activeTab, changeTab } = useRelatedListDetailTabs({
     tabIds: detailTabs.map((x) => x.id),
-    relatedIds: ["forms", "jobs", "attachments", "notes", "history"],
+    relatedIds: ["forms", "jobs", "attachments", "notes", "history-jobs", "history-quotations"],
     defaultTab: "details",
   });
 
@@ -495,12 +498,11 @@ export function ProjectDetailScreen({ projectId }: Props) {
                       return <ProjectAttachmentsTab detail={detail} onSaved={retry} />;
                     case "notes":
                       return <EntityNotesTab detailPath={PROJECT_PATHS.detail(detail.id)} />;
-                    case "history":
+                    case "history-jobs":
+                      return <EntityHistoryCategorySection scope={{ kind: "project", id: detail.id }} category="jobs" />;
+                    case "history-quotations":
                       return (
-                        <EntityHistoryTab
-                          scope={{ kind: "project", id: detail.id }}
-                          categories={["jobs", "quotations"]}
-                        />
+                        <EntityHistoryCategorySection scope={{ kind: "project", id: detail.id }} category="quotations" />
                       );
                     default:
                       return null;

@@ -396,6 +396,7 @@
       },
       "notesTab": {
         "title": "Notes",
+        "addNote": "Add note",
         "noteTitle": "Title",
         "titlePlaceholder": "What's this note about?",
         "contentPlaceholder": "Write your note…",
@@ -427,7 +428,12 @@
         "deleteBody": "This note will be removed.",
         "required": "Add a title or note before saving.",
         "untitled": "Untitled note",
-        "removeFile": "Remove {name}"
+        "removeFile": "Remove {name}",
+        "colNote": "Note",
+        "colFiles": "Files",
+        "colAuthor": "Added by",
+        "colUpdated": "Updated",
+        "expandAria": "Show full note"
       },
       "map": {
         "loading": "Finding location…",
@@ -6057,6 +6063,16 @@
       }
     },
     "items": {
+      "barcode": {
+        "generate": "Generate barcodes",
+        "generateSingle": "Generate barcode",
+        "generatingTitle": "Generating barcodes",
+        "progressCount": "{processed} / {total}",
+        "startedToast": "Barcode generation started. You can keep working while it finishes.",
+        "readyToast": "Barcodes PDF is ready.",
+        "failedToast": "Could not generate barcodes.",
+        "dismiss": "Dismiss"
+      },
       "metaTitle": "Items",
       "detailMetaTitle": "Item Details",
       "title": "Items",

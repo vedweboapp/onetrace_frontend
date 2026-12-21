@@ -16,7 +16,7 @@ import {
   EntityDetailErrorState,
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
-  EntityHistoryTab,
+  EntityHistoryCategorySection,
   EntityRelatedListLayout,
   RelatedListTabsHeader,
   useRelatedListDetailTabs,
@@ -70,7 +70,7 @@ export function SiteDetailScreen({ siteId }: Props) {
     () => [
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
-      { id: "history", label: tCommon("historyTab.title"), defaultOpen: false },
+      { id: "history-quotations", label: tCommon("historyTab.categories.quotations"), defaultOpen: false },
     ],
     [tCommon],
   );
@@ -165,8 +165,8 @@ export function SiteDetailScreen({ siteId }: Props) {
                       return <SiteAttachmentsTab detail={detail} onSaved={retry} />;
                     case "notes":
                       return <EntityNotesTab detailPath={SITE_PATHS.detail(detail.id)} />;
-                    case "history":
-                      return <EntityHistoryTab scope={{ kind: "site", id: detail.id }} categories={["quotations"]} />;
+                    case "history-quotations":
+                      return <EntityHistoryCategorySection scope={{ kind: "site", id: detail.id }} category="quotations" />;
                     default:
                       return null;
                   }

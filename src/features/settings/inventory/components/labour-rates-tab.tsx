@@ -32,13 +32,13 @@ import {
   updateLabourRate,
 } from "../api/inventory-settings.api";
 import type { LabourRate, LabourRatePagination, LabourRateUnit } from "../types/inventory-settings.types";
-import { SettingsChoiceGroup, SettingsSwitch, SettingsTabIntro } from "./inventory-settings-ui";
+import { SettingsSwitch, SettingsTabIntro } from "./inventory-settings-ui";
 
 const PAGE_SIZE = 20;
-const RATE_UNITS: readonly LabourRateUnit[] = ["per_hour", "per_day", "fixed"];
+const RATE_UNITS: readonly LabourRateUnit[] = ["per_hour", "fixed"];
 
 function normalizeUnit(raw: LabourRate["rate_unit"]): LabourRateUnit {
-  return raw === "per_day" || raw === "fixed" ? raw : "per_hour";
+  return raw === "fixed" ? "fixed" : "per_hour";
 }
 
 type FormErrors = { name?: string; rate?: string };
@@ -382,37 +382,47 @@ export function LabourRatesTab({ onChanged }: { onChanged?: () => void }) {
             }
             htmlFor="labour-rate-rate"
           >
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400">
-                {affix}
-              </span>
-              <input
-                id="labour-rate-rate"
-                type="number"
-                min={0}
-                step="0.01"
-                value={rate}
-                placeholder="0.00"
-                onChange={(e) => {
-                  setRate(e.target.value);
-                  if (errors.rate) setErrors((p) => ({ ...p, rate: undefined }));
-                }}
+            <div className="flex items-stretch">
+              <div className="relative min-w-0 flex-1">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400">
+                  {affix}
+                </span>
+                <input
+                  id="labour-rate-rate"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={rate}
+                  placeholder="0.00"
+                  onChange={(e) => {
+                    setRate(e.target.value);
+                    if (errors.rate) setErrors((p) => ({ ...p, rate: undefined }));
+                  }}
+                  className={cn(
+                    surfaceInputClassName,
+                    "rounded-r-none border-r-0 pl-10 tabular-nums",
+                    errors.rate && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
+                  )}
+                />
+              </div>
+              <select
+                aria-label={t("modal.unit")}
+                value={unit}
+                onChange={(e) => setUnit(e.target.value as LabourRateUnit)}
                 className={cn(
                   surfaceInputClassName,
-                  "pl-10 tabular-nums",
+                  "w-auto shrink-0 rounded-l-none bg-slate-50 pr-7 text-xs font-medium text-slate-700 dark:bg-slate-900 dark:text-slate-200",
                   errors.rate && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
                 )}
-              />
+              >
+                {RATE_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {t(`units.${u}`)}
+                  </option>
+                ))}
+              </select>
             </div>
             {errors.rate ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.rate}</p> : null}
-          </FieldGroup>
-
-          <FieldGroup label={t("modal.unit")}>
-            <SettingsChoiceGroup
-              value={unit}
-              options={RATE_UNITS.map((u) => ({ value: u, label: t(`units.${u}`) }))}
-              onChange={setUnit}
-            />
           </FieldGroup>
 
           <FieldGroup label={t("modal.description")} htmlFor="labour-rate-description">
