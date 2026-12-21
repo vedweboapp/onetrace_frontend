@@ -57,7 +57,7 @@ const PersonalProfileHeader = ({
       className={cn(
         "relative z-10 -mx-1 flex shrink-0 items-center justify-between gap-3 px-1 pb-3 pt-1",
         // Opaque chrome so scrolling body content never peeks above the tabs.
-        "bg-slate-50 dark:bg-slate-950",
+        "bg-white dark:bg-slate-950",
       )}
     >
       <AppTabs
