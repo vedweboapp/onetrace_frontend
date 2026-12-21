@@ -276,7 +276,7 @@ const ProjectTypeFormList = () => {
     const pageRange = getListPageRange(pagination);
 
     return (
-            <div className="flex h-[calc(100dvh-5.5rem)] min-h-0 flex-col gap-2 overflow-hidden sm:gap-3">
+            <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col gap-3 overflow-hidden px-4 pt-4 pb-4 lg:px-5">
             <div className="flex shrink-0 items-center justify-between gap-3">
                 <ListPageSearchField 
                     value={search}
@@ -338,13 +338,13 @@ const ProjectTypeFormList = () => {
                             >
                                 <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
                                     <tr>
-                                        <th className="px-4 py-3 text-left">{t("table.formName")}</th>
-                                        <th className="px-4 py-3 text-left">{t("table.apiName")}</th>
-                                        <th className="px-4 py-3 text-left">{t("table.projectType")}</th>
-                                        <th className="px-4 py-3 text-left">{t("table.installationType")}</th>
-                                        <th className="px-4 py-3 text-left">{t("table.created")}</th>
-                                        <th className="px-4 py-3 text-left">{t("table.updated")}</th>
-                                        <th className="w-24 px-4 py-3 pr-6 text-right" />
+                                        <th className="py-3 pl-4 pr-3 text-left lg:pl-5">{t("table.formName")}</th>
+                                        <th className="px-3 py-3 text-left">{t("table.apiName")}</th>
+                                        <th className="px-3 py-3 text-left">{t("table.projectType")}</th>
+                                        <th className="px-3 py-3 text-left">{t("table.installationType")}</th>
+                                        <th className="min-w-[11rem] px-3 py-3 text-left">{t("table.created")}</th>
+                                        <th className="min-w-[10rem] px-3 py-3 text-left">{t("table.updated")}</th>
+                                        <th className="w-24 py-3 pl-3 pr-4 text-right lg:pr-5" />
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -366,7 +366,7 @@ const ProjectTypeFormList = () => {
                                                 }
                                                 className="group cursor-pointer border-b border-slate-100 hover:bg-slate-50/50 dark:border-slate-800 dark:hover:bg-slate-900/30"
                                             >
-                                                <td className={cn("px-4 py-3", cellTextClass)} title={!wrap ? name : undefined}>
+                                                <td className={cn("py-3 pl-4 pr-3 lg:pl-5", cellTextClass)} title={!wrap ? name : undefined}>
                                                     <span className={cn("font-medium text-[color:var(--dash-accent)] hover:underline", cellTextClass)}>
                                                         {name}
                                                     </span>

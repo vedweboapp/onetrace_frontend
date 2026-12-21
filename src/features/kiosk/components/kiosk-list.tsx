@@ -145,7 +145,7 @@ export const KioskList = () => {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col bg-slate-50/50 p-6 dark:bg-slate-950">
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-white px-4 pt-4 pb-6 lg:px-5 dark:bg-slate-950">
       {/* Header bar with Search and Create Button */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="w-full max-w-sm">

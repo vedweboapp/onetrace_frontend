@@ -34,18 +34,20 @@ export function MaterialsCatalogueTabs() {
   ];
 
   return (
-    <CustomizableAppTabs
-      tabs={tabs}
-      value={resolveMaterialsTab(pathname)}
-      storageKey={tabsStorageKey}
-      ariaLabel={t("tabs.aria")}
-      panelIdPrefix="materials-catalogue-tab"
-      className="mb-0 border-b-0"
-      onValueChange={(id) => {
-        if (id === "composite") router.push(routes.dashboard.compositeItems);
-        else if (id === "groups") router.push(routes.dashboard.groups);
-        else router.push(routes.dashboard.items);
-      }}
-    />
+    <div className="px-4 lg:px-5">
+      <CustomizableAppTabs
+        tabs={tabs}
+        value={resolveMaterialsTab(pathname)}
+        storageKey={tabsStorageKey}
+        ariaLabel={t("tabs.aria")}
+        panelIdPrefix="materials-catalogue-tab"
+        className="mb-0 border-b-0"
+        onValueChange={(id) => {
+          if (id === "composite") router.push(routes.dashboard.compositeItems);
+          else if (id === "groups") router.push(routes.dashboard.groups);
+          else router.push(routes.dashboard.items);
+        }}
+      />
+    </div>
   );
 }
