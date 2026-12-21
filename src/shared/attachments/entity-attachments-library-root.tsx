@@ -60,13 +60,12 @@ export function EntityAttachmentsLibraryRoot({
 
   if (isEmpty) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 py-16 text-center dark:border-slate-800">
-        <Folder
-          className="size-14 fill-[color:var(--dash-accent,#111111)] text-[color:var(--dash-accent,#111111)] opacity-80"
-          strokeWidth={1}
-        />
-        <h3 className="mt-4 text-base font-semibold text-slate-800 dark:text-slate-100">{emptyTitle}</h3>
-        <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">{emptyDescription}</p>
+      <div className="flex flex-col items-center justify-center py-16 text-center">
+        <span className="flex size-12 items-center justify-center rounded-xl bg-[color:var(--dash-accent,#111111)]/10 text-[color:var(--dash-accent,#111111)] ring-1 ring-[color:var(--dash-accent,#111111)]/15">
+          <Folder className="size-6" strokeWidth={1.75} />
+        </span>
+        <h3 className="mt-4 text-base font-semibold text-slate-900 dark:text-slate-100">{emptyTitle}</h3>
+        <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">{emptyDescription}</p>
       </div>
     );
   }
@@ -74,7 +73,7 @@ export function EntityAttachmentsLibraryRoot({
   return (
     <div className="space-y-6">
       {folders.length > 0 ? (
-        <section className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+        <section className="overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/40">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               {t("foldersHeading")}
@@ -82,13 +81,13 @@ export function EntityAttachmentsLibraryRoot({
             <span className="tabular-nums text-[11px] text-slate-400">{folders.length}</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-white text-[11px] uppercase tracking-wide text-slate-400 dark:bg-slate-950 dark:text-slate-500">
+            <table className="min-w-full text-left text-[13px]">
+              <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.06em] text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                 <tr className="border-b border-slate-100 dark:border-slate-800">
-                  <th className="px-3 py-2 font-semibold">{t("colName")}</th>
-                  <th className="hidden px-3 py-2 font-semibold sm:table-cell">{t("colFiles")}</th>
-                  <th className="hidden px-3 py-2 font-semibold md:table-cell">{t("colCreatedAt")}</th>
-                  <th className="hidden px-3 py-2 font-semibold lg:table-cell">{t("colCreatedBy")}</th>
+                  <th className="px-4 py-2.5 font-semibold">{t("colName")}</th>
+                  <th className="hidden px-4 py-2.5 font-semibold sm:table-cell">{t("colFiles")}</th>
+                  <th className="hidden px-4 py-2.5 font-semibold md:table-cell">{t("colCreatedAt")}</th>
+                  <th className="hidden px-4 py-2.5 font-semibold lg:table-cell">{t("colCreatedBy")}</th>
                   <th className="w-20 px-2 py-2">
                     <span className="sr-only">{t("colActions")}</span>
                   </th>
@@ -122,7 +121,7 @@ export function EntityAttachmentsLibraryRoot({
                       onDragLeave={onFolderDragLeave ? (e) => onFolderDragLeave(e, folder.id) : undefined}
                       onDrop={onFolderDrop ? (e) => onFolderDrop(e, folder.id) : undefined}
                     >
-                      <td className="px-3 py-2.5">
+                      <td className="px-4 py-3">
                         <button
                           type="button"
                           onClick={() => onOpenFolder(folder.id)}
@@ -141,13 +140,13 @@ export function EntityAttachmentsLibraryRoot({
                           {t("filesCount", { count })}
                         </span>
                       </td>
-                      <td className="hidden px-3 py-2.5 tabular-nums text-slate-600 sm:table-cell dark:text-slate-300">
+                      <td className="hidden px-4 py-3 tabular-nums text-slate-600 sm:table-cell dark:text-slate-300">
                         {t("filesCount", { count })}
                       </td>
-                      <td className="hidden px-3 py-2.5 text-slate-500 md:table-cell dark:text-slate-400">
+                      <td className="hidden px-4 py-3 text-slate-500 md:table-cell dark:text-slate-400">
                         {formatAttachmentDate(folder.created_at)}
                       </td>
-                      <td className="hidden px-3 py-2.5 text-slate-500 lg:table-cell dark:text-slate-400">
+                      <td className="hidden px-4 py-3 text-slate-500 lg:table-cell dark:text-slate-400">
                         <span
                           className="block max-w-[12rem] truncate"
                           title={formatAttachmentActor(folder.created_by)}

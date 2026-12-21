@@ -235,7 +235,7 @@ export function ItemFormModal({ open, onClose, mode, item, onSaved }: Props) {
     (async () => {
       setVendorsError(null);
       try {
-        const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
+        const { items } = await fetchVendorsPage(1, 100, { is_active: true });
         if (!cancelled) {
           setVendorOptions(items.map(vendorToSupplierOption));
         }

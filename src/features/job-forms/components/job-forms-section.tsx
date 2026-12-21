@@ -13,6 +13,7 @@ import {
 import { routes } from "@/shared/config/routes";
 import { toastError, toastApiError } from "@/shared/feedback/app-toast";
 import { cn } from "@/core/utils/http.util";
+import { LineItemsCard, LineItemsCell, LineItemsRow, LineItemsTable } from "@/shared/ui";
 import {
   buildJobFormFillUrl,
   saveJobFormsToSessionStorage,
@@ -108,42 +109,54 @@ export function JobFormsSection({
             {t("sectionTitle")}
           </p>
         )}
-        <ul className="flex flex-wrap gap-2">
-          {forms.map((form) => {
-            const submitted = isSubmittedForm(form);
-            const label = form.name?.trim() || `#${form.project_form_id}`;
-            const checklistLocked = !submitted && hasChecklists && !checklistsComplete;
+        <LineItemsCard>
+          <LineItemsTable
+            minWidth="min-w-0"
+            columns={[
+              { id: "name", header: "Form" },
+              { id: "status", header: "Status", width: "w-36", align: "center" },
+            ]}
+          >
+            {forms.map((form) => {
+              const submitted = isSubmittedForm(form);
+              const label = form.name?.trim() || `#${form.project_form_id}`;
+              const checklistLocked = !submitted && hasChecklists && !checklistsComplete;
 
-            return (
-              <li key={`${form.id}-${form.project_form_id}`}>
-                <button
-                  type="button"
-                  onClick={() => openForm(form)}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-sm transition",
-                    checklistLocked
-                      ? "cursor-pointer border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-500"
-                      : "border-slate-200 bg-slate-50 text-slate-800 hover:border-[color:var(--dash-accent)] hover:text-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100",
-                  )}
-                >
-                  <span>{label}</span>
-                  <span
-                    className={cn(
-                      "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-                      submitted
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                        : checklistLocked
-                          ? "bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                          : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-                    )}
-                  >
-                    {submitted ? t("statusSubmitted") : t("statusPending")}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+              return (
+                <LineItemsRow key={`${form.id}-${form.project_form_id}`}>
+                  <LineItemsCell>
+                    <button
+                      type="button"
+                      onClick={() => openForm(form)}
+                      className={cn(
+                        "block w-full truncate text-left text-sm font-medium transition",
+                        checklistLocked
+                          ? "cursor-pointer text-slate-400 dark:text-slate-500"
+                          : "text-[color:var(--dash-accent)] underline-offset-2 hover:underline",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  </LineItemsCell>
+                  <LineItemsCell align="center">
+                    <span
+                      className={cn(
+                        "inline-flex rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide",
+                        submitted
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : checklistLocked
+                            ? "bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                            : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+                      )}
+                    >
+                      {submitted ? t("statusSubmitted") : t("statusPending")}
+                    </span>
+                  </LineItemsCell>
+                </LineItemsRow>
+              );
+            })}
+          </LineItemsTable>
+        </LineItemsCard>
       </div>
 
       <JobFormChecklistGateModal

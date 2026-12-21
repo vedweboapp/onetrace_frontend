@@ -239,7 +239,7 @@ export function EntityNotesTab({ detailPath }: { detailPath: string }) {
   }
 
   return (
-    <div className="min-w-0 space-y-5 px-4 py-4 sm:px-6">
+    <div className="min-w-0 space-y-5 px-0 py-4">
       {!isEditing ? (
         <NoteComposer {...composerProps} variant="create" titleInputId="entity-note-title-create" />
       ) : (

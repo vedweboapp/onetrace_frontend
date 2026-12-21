@@ -53,15 +53,13 @@ export function IntegrationsSettingsPanel() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 px-4 pt-5 lg:px-5">
       <div>
         <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{t("title")}</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-400">{t("description")}</p>
       </div>
 
-      <SurfaceShell className="rounded-none">
-        <div className="p-4 sm:p-6">
-          <ListPageCardGrid className="sm:grid-cols-1 lg:grid-cols-2">
+      <ListPageCardGrid className="sm:grid-cols-1 lg:grid-cols-2">
             {STATIC_INTEGRATIONS.map((item) => (
               <div
                 key={item.id}
@@ -119,8 +117,6 @@ export function IntegrationsSettingsPanel() {
               </div>
             ))}
           </ListPageCardGrid>
-        </div>
-      </SurfaceShell>
     </div>
   );
 }

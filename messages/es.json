@@ -1192,7 +1192,7 @@
       "Phones": "Teléfonos",
       "AddPhone": "Añadir teléfono",
       "AddEmail": "Añadir correo electrónico",
-      "AddAddress": "Añadir dirección",
+      "AddAddress": "Añadir",
       "RemoveAddress": "Quitar",
       "AddressN": "Dirección {n}",
       "Addresses": "Direcciones",
@@ -1479,7 +1479,10 @@
         "solid": "Continua",
         "dashed": "Discontinua",
         "dotted": "Punteada"
-      }
+      },
+      "recommendedTitle": "Apariencia recomendada",
+      "recommendedHint": "Tema claro, acento celeste, fuente Inter, etiquetas a la izquierda y lineas suaves. Pulsa Guardar para conservarla.",
+      "recommendedAction": "Restablecer"
     },
     "pinStatus": {
       "metaTitle": "Estados de Pin",
@@ -2455,7 +2458,7 @@
         }
       },
       "addresses": {
-        "add": "Añadir dirección",
+        "add": "Añadir",
         "remove": "Eliminar dirección",
         "primary": "Principal",
         "rowLabel": "Dirección {number}"
@@ -2502,7 +2505,7 @@
       },
       "modal": {
         "save": "Guardar",
-        "saveChanges": "Guardar cambios",
+        "saveChanges": "Guardar",
         "cancel": "Cancelar"
       },
       "detail": {
@@ -2628,7 +2631,7 @@
       },
       "modal": {
         "save": "Guardar",
-        "saveChanges": "Guardar cambios",
+        "saveChanges": "Guardar",
         "cancel": "Cancelar"
       },
       "detail": {
@@ -2680,7 +2683,7 @@
       },
       "modal": {
         "save": "Guardar",
-        "saveChanges": "Guardar cambios",
+        "saveChanges": "Guardar",
         "cancel": "Cancelar"
       },
       "detail": {
@@ -2827,7 +2830,7 @@
         "editTitle": "Editar",
         "cancel": "Cancelar",
         "save": "Crear cliente",
-        "saveChanges": "Guardar cambios"
+        "saveChanges": "Guardar"
       },
       "page": {
         "createTitle": "Crear cliente",
@@ -2836,7 +2839,7 @@
         "editSubtitle": "Actualiza los datos del cliente y guarda los cambios."
       },
       "addresses": {
-        "add": "Añadir dirección",
+        "add": "Añadir",
         "remove": "Eliminar",
         "primary": "Principal",
         "rowLabel": "Dirección {number}"
@@ -2925,7 +2928,7 @@
         "type": "Seleccionar tipos de proveedor"
       },
       "addresses": {
-        "add": "Añadir dirección",
+        "add": "Añadir",
         "remove": "Eliminar",
         "primary": "Principal",
         "rowLabel": "Dirección {number}"
@@ -2958,7 +2961,7 @@
       "modal": {
         "cancel": "Cancelar",
         "save": "Guardar",
-        "saveChanges": "Guardar cambios"
+        "saveChanges": "Guardar"
       },
       "page": {
         "createTitle": "Crear proveedor",
@@ -3172,7 +3175,7 @@
         "createTitle": "Nuevo contacto",
         "cancel": "Cancelar",
         "save": "Crear contacto",
-        "saveChanges": "Guardar cambios"
+        "saveChanges": "Guardar"
       },
       "page": {
         "createTitle": "Crear contacto",
@@ -3181,7 +3184,7 @@
         "editSubtitle": "Actualiza los datos del contacto y las direcciones."
       },
       "addresses": {
-        "add": "Añadir dirección",
+        "add": "Añadir",
         "remove": "Eliminar",
         "primary": "Principal",
         "rowLabel": "Dirección {number}"
@@ -3305,7 +3308,7 @@
         "editTitle": "Editar",
         "cancel": "Cancelar",
         "save": "Crear sitio",
-        "saveChanges": "Guardar cambios"
+        "saveChanges": "Guardar"
       },
       "page": {
         "createTitle": "Crear sitio",
@@ -3852,7 +3855,7 @@
         "createServiceSubtitle": "Completa los datos de la cotización de servicio y guarda.",
         "createProjectSubtitle": "Completa los datos de la cotización de proyecto y guarda.",
         "editTitle": "Editar",
-        "saveEdit": "Guardar cambios",
+        "saveEdit": "Guardar",
         "lastUpdated": "Última actualización {date}",
         "editQuoteScopeTitle": "Alcance cotizado",
         "editQuoteScopeHint": "Secciones, parcelas y líneas guardadas en esta cotización (según el API de cotización).",
@@ -4029,7 +4032,7 @@
         "notes": "Notas y condiciones"
       },
       "addresses": {
-        "add": "Añadir dirección",
+        "add": "Añadir",
         "remove": "Eliminar",
         "primary": "Principal",
         "rowLabel": "Dirección {number}"
@@ -4069,7 +4072,7 @@
       },
       "modal": {
         "cancel": "Cancelar",
-        "save": "Guardar cambios"
+        "save": "Guardar"
       },
       "validation": {
         "client": "Selecciona un cliente.",
@@ -4192,7 +4195,7 @@
         "notes": "Notas"
       },
       "addresses": {
-        "add": "Añadir dirección",
+        "add": "Añadir",
         "remove": "Eliminar",
         "primary": "Principal",
         "rowLabel": "Dirección {number}"
@@ -4223,7 +4226,7 @@
       },
       "modal": {
         "cancel": "Cancelar",
-        "save": "Guardar cambios"
+        "save": "Guardar"
       },
       "validation": {
         "vendor": "Selecciona un proveedor.",
@@ -4336,7 +4339,7 @@
       },
       "modal": {
         "cancel": "Cancelar",
-        "save": "Guardar cambios"
+        "save": "Guardar"
       },
       "validation": {
         "vendor": "Selecciona un proveedor.",
@@ -4530,7 +4533,7 @@
       "modal": {
         "cancel": "Cancelar",
         "submit": "Enviar solicitud",
-        "saveChanges": "Guardar cambios"
+        "saveChanges": "Guardar"
       },
       "validation": {
         "worker": "Selecciona un trabajador.",
@@ -5118,7 +5121,7 @@
         "editSubtitle": "Actualice los valores enviados y guarde.",
         "backAria": "Volver al trabajo",
         "submit": "Enviar formulario",
-        "saveChanges": "Guardar cambios",
+        "saveChanges": "Guardar",
         "edit": "Editar",
         "cancel": "Cancelar",
         "retry": "Reintentar",
@@ -5240,7 +5243,7 @@
       "modal": {
         "cancel": "Cancelar",
         "save": "Guardar",
-        "saveChanges": "Guardar cambios"
+        "saveChanges": "Guardar"
       },
       "contactPerson": {
         "sectionTitle": "Título y Contactos",
@@ -5733,7 +5736,7 @@
         "editTitle": "Editar",
         "cancel": "Cancelar",
         "save": "Crear proyecto",
-        "saveChanges": "Guardar cambios"
+        "saveChanges": "Guardar"
       },
       "page": {
         "createTitle": "Crear proyecto",
@@ -5948,7 +5951,7 @@
         "editTitle": "Editar",
         "cancel": "Cancelar",
         "save": "Crear ítem",
-        "saveChanges": "Guardar cambios",
+        "saveChanges": "Guardar",
         "name": "Nombre",
         "namePlaceholder": "p. ej. Cemento Ambuja",
         "nameError": "Introduce un nombre.",
@@ -6098,7 +6101,7 @@
         "editTitle": "Editar",
         "cancel": "Cancelar",
         "save": "Crear ítem",
-        "saveChanges": "Guardar cambios",
+        "saveChanges": "Guardar",
         "name": "Nombre",
         "namePlaceholder": "p. ej. Bisagras",
         "nameError": "Introduce un nombre.",
@@ -6140,11 +6143,11 @@
         "removeAttachment": "Quitar",
         "createdToast": "Ítem creado",
         "updatedToast": "Ítem actualizado",
-        "vendorColumn": "Proveedor",
+        "vendorColumn": "Nombre",
         "vendorTypeColumn": "Tipo",
         "vendorEmailColumn": "Correo",
         "vendorPhoneColumn": "Teléfono",
-        "addVendor": "Añadir proveedor",
+        "addVendor": "Añadir",
         "removeVendor": "Quitar proveedor",
         "vendorCount": "{count, plural, one {# proveedor} other {# proveedores}}"
       },

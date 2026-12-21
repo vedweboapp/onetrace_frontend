@@ -51,6 +51,7 @@ import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format
 import { useSimpleListEmptyState } from "@/shared/hooks/use-simple-list-empty-state";
 import { hasListActiveFilters, useListUrlState } from "@/shared/hooks/use-list-url-state";
 import { useListRowHighlight } from "@/shared/hooks/use-list-row-highlight";
+import { QuotationStatusBadge } from "@/features/quotations/components/quotation-status-badge";
 import {
   DashboardLoadErrorState,
   ActiveStatusBadge,
@@ -559,7 +560,9 @@ export function QuotationsPanel() {
       c.truncate("tags", t("table.tags"), (r) => tagsDisplay(r), {
         title: (r) => tagsDisplay(r),
       }),
-      c.text("status", t("table.status"), (r) => quoteStatusLabel(r.status)),
+      c.custom("status", t("table.status"), (r) => (
+        <QuotationStatusBadge status={r.status} label={quoteStatusLabel(r.status)} />
+      )),
       c.tabular("due", t("table.due"), (r) => formatFlexibleApiDate(r.due_date, dueFmt)),
       c.date("created", t("table.created"), (r) => r.created_at, dateFmt),
     ];

@@ -233,10 +233,11 @@ export function CustomizableAppTabs({
         variant={variant}
         className="min-w-0 flex-1 border-b-0"
       />
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-label={labels.customizeAria}
+      {visibleTabs.length > 2 ? (
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-label={labels.customizeAria}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((v) => !v)}
@@ -251,6 +252,7 @@ export function CustomizableAppTabs({
       >
         <SlidersHorizontal className="size-3.5" strokeWidth={2.25} aria-hidden />
       </button>
+      ) : null}
       {panel}
     </div>
   );

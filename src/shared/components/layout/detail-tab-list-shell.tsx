@@ -45,13 +45,14 @@ export function DetailTabListShell({
 }: Props) {
   const showTable = !loadError && !loading && !isEmpty;
   const fillViewport = !showTable;
+  const useFramedShell = framed && showTable;
 
   return (
     <div
       className={cn(
         "flex min-w-0 w-full flex-col",
-        framed
-          ? cn(detailTabScrollFrameClassName, fillViewport && "justify-center")
+        useFramedShell
+          ? cn(detailTabScrollFrameClassName, "[&>.detail-tab-toolbar]:px-4")
           : fillViewport
             ? detailTabStandaloneFillClassName
             : null,
@@ -62,7 +63,7 @@ export function DetailTabListShell({
       <div
         className={cn(
           "flex min-w-0 flex-col",
-          (fillViewport || framed) && "min-h-0 flex-1",
+          (fillViewport || useFramedShell) && "min-h-0 flex-1",
         )}
       >
         {loadError ? (

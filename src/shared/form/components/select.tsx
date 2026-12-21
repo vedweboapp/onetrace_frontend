@@ -2,13 +2,11 @@
 
 import React, { SelectHTMLAttributes } from "react";
 import { FieldError, UseFormRegisterReturn } from "react-hook-form";
-import { Paperclip } from "lucide-react";
 import {
+  CheckmarkSelect,
   FieldErrorText,
   FieldGroup,
-  surfaceSelectClassName,
 } from "@/shared/ui";
-import { cn } from "@/core/utils/http.util";
 
 type DropdownOption =
   | string
@@ -52,41 +50,130 @@ const Select = ({
   required,
   id,
   name,
+  value: controlledValue,
+  defaultValue,
+  onChange,
+  onBlur,
+  disabled,
   ...rest
 }: FormDropdownProps) => {
   const selectId = id ?? register?.name ?? name;
   const isRequired = Boolean(fieldRequired ?? required ?? labelLooksRequired(label));
   const displayLabel = cleanLabelNode(label);
+  const isDisabled = Boolean(readOnly || disabled);
+
+  const normalizedOptions = React.useMemo(
+    () =>
+      options.map((item) =>
+        typeof item === "string"
+          ? { value: item, label: formatLabel(item) }
+          : { value: item.value, label: item.label },
+      ),
+    [options],
+  );
+
+  const hiddenSelectRef = React.useRef<HTMLSelectElement | null>(null);
+  const [internalValue, setInternalValue] = React.useState<string>(() =>
+    controlledValue != null
+      ? String(controlledValue)
+      : defaultValue != null
+        ? String(defaultValue)
+        : "",
+  );
+
+  const currentValue = controlledValue != null ? String(controlledValue) : internalValue;
+
+  // Keep custom trigger in sync when react-hook-form calls reset() on the registered hidden select.
+  React.useEffect(() => {
+    if (controlledValue != null) return;
+    const el = hiddenSelectRef.current;
+    if (!el) return;
+    if (el.value !== internalValue) {
+      setInternalValue(el.value);
+    }
+  });
+
+  const handleSelectChange = (nextVal: string) => {
+    if (controlledValue == null) {
+      setInternalValue(nextVal);
+    }
+    const el = hiddenSelectRef.current;
+    if (el) {
+      el.value = nextVal;
+      const syntheticEvent = {
+        target: el,
+        currentTarget: el,
+        type: "change",
+      } as React.ChangeEvent<HTMLSelectElement>;
+      register?.onChange?.(syntheticEvent);
+      onChange?.(syntheticEvent);
+    }
+  };
+
+  const handleSelectBlur = () => {
+    const el = hiddenSelectRef.current;
+    if (el) {
+      const syntheticEvent = {
+        target: el,
+        currentTarget: el,
+        type: "blur",
+      } as React.FocusEvent<HTMLSelectElement>;
+      register?.onBlur?.(syntheticEvent);
+      onBlur?.(syntheticEvent);
+    }
+  };
 
   const control = (
-    <select
-      id={selectId}
-      name={name}
-      {...register}
-      {...rest}
-      required={required}
-      disabled={readOnly || rest.disabled}
-      aria-invalid={errors ? true : undefined}
-      className={cn(
-        surfaceSelectClassName,
-        "field-control",
-        readOnly &&
-          "cursor-not-allowed border-slate-200 bg-slate-50 select-none focus-visible:border-slate-200 focus-visible:ring-0 dark:border-slate-700 dark:bg-slate-800/50",
-        errors && "border-red-500 dark:border-red-500",
-        className,
-      )}
-    >
-      <option value="">Select...</option>
-      {options.map((item, index) => {
-        const value = typeof item === "string" ? item : item.value;
-        const optionLabel = typeof item === "string" ? formatLabel(item) : item.label;
-        return (
-          <option key={index} value={value}>
-            {optionLabel}
+    <div className="relative w-full min-w-0">
+      <select
+        {...rest}
+        {...register}
+        ref={(node) => {
+          hiddenSelectRef.current = node;
+          register?.ref?.(node);
+        }}
+        name={register?.name ?? name}
+        value={controlledValue}
+        defaultValue={controlledValue == null ? defaultValue : undefined}
+        onChange={(e) => {
+          setInternalValue(e.target.value);
+          register?.onChange?.(e);
+          onChange?.(e);
+        }}
+        onBlur={(e) => {
+          register?.onBlur?.(e);
+          onBlur?.(e);
+        }}
+        required={required}
+        disabled={isDisabled}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="sr-only"
+      >
+        <option value="">Select...</option>
+        {normalizedOptions.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
           </option>
-        );
-      })}
-    </select>
+        ))}
+      </select>
+      <CheckmarkSelect
+        id={selectId}
+        options={normalizedOptions}
+        value={currentValue}
+        onChange={handleSelectChange}
+        onBlur={handleSelectBlur}
+        disabled={isDisabled}
+        invalid={Boolean(errors)}
+        emptyLabel={
+          typeof displayLabel === "string" && displayLabel.trim()
+            ? `Select ${displayLabel.trim().toLowerCase()}`
+            : "Select…"
+        }
+        portaled
+        className={className}
+      />
+    </div>
   );
 
   if (!label) {

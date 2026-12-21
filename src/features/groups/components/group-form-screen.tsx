@@ -49,6 +49,7 @@ import {
   FormFieldRow,
   fieldErrorTextClassName,
   LineItemsAddBar,
+  LineItemsAddButton,
   LineItemsCard,
   LineItemsCell,
   LineItemsRemoveCell,
@@ -343,7 +344,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
             <p className="text-sm text-red-600 dark:text-red-400">{screenError}</p>
           </div>
         ) : (
-          <form id="group-form-screen" className="space-y-5 p-4 sm:p-6" onSubmit={(e) => void submit(e)}>
+          <form id="group-form-screen" className="dashboard-form-body" onSubmit={(e) => void submit(e)}>
             <FormFieldRow cols="2" from="md">
               <FieldGroup label={tModal("name")} htmlFor={nameId} required>
                 <input
@@ -398,24 +399,50 @@ export function GroupFormScreen({ mode, groupId }: Props) {
               ) : null}
               <LineItemsCard
                 className={compositeLoadError ? "mt-2" : undefined}
-                title={tModal("compositeItems")}
+                title="Parts"
                 count={tModal("itemCount", { count: rows.filter((r) => r.item).length })}
+                headerRight={
+                  <ItemSourceSearch
+                    sources={["prebuild", "item"]}
+                    disabled={submitting}
+                    excludeIds={pickedItemIds}
+                    className="w-60 sm:w-72"
+                    onPick={(pick) => {
+                      if (pick.item) {
+                        const picked = pick.item;
+                        setCompositeOptions((prev) =>
+                          prev.some((o) => o.id === picked.id) ? prev : [...prev, picked],
+                        );
+                      }
+                      setRows((prev) => fillGroupRowWithItem(prev, String(pick.itemId), nextRowId));
+                    }}
+                  />
+                }
               >
                 <LineItemsTable
-                  minWidth="min-w-[30rem]"
+                  minWidth="min-w-[44rem]"
                   columns={[
-                    { id: "item", header: tModal("compositeItem"), required: true },
-                    { id: "abbr", header: tModal("abbreviation"), width: "w-[14rem]", required: true },
+                    { id: "item", header: "Name" },
+                    { id: "cost", header: "Cost price", width: "w-[7.5rem]", align: "center" },
+                    { id: "sell", header: "Sell price", width: "w-[7.5rem]", align: "center" },
+                    { id: "markup", header: "Markup", width: "w-[6rem]", align: "center" },
+                    { id: "abbr", header: tModal("abbreviation"), width: "w-[11rem]" },
                   ]}
                 >
                   {rows.map((row) => {
                     const errors = rowErrors[row.id];
+                    const pickedItem = compositeOptions.find((o) => String(o.id) === row.item);
+                    const costNum = Number(pickedItem?.cost_price);
+                    const sellNum = Number(pickedItem?.selling_price);
+                    const hasCost = pickedItem?.cost_price != null && pickedItem.cost_price !== "" && Number.isFinite(costNum);
+                    const hasSell = pickedItem?.selling_price != null && pickedItem.selling_price !== "" && Number.isFinite(sellNum);
+                    const markupPct = hasCost && hasSell && costNum > 0 ? Math.round(((sellNum - costNum) / costNum) * 100) : null;
                     return (
                     <LineItemsRow key={row.id}>
                       <LineItemsCell className="align-top">
                         <CheckmarkSelect
-                          listLabel={tModal("compositeItem")}
-                          buttonAriaLabel={tModal("compositeItem")}
+                          listLabel="Name"
+                          buttonAriaLabel="Name"
                           value={row.item}
                           onChange={(value) => {
                             clearRowError(row.id, "item");
@@ -441,6 +468,15 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                           addLabel={compositeQuickCreate.addLabel}
                         />
                         {errors?.item ? <p className={fieldErrorTextClassName}>{errors.item}</p> : null}
+                      </LineItemsCell>
+                      <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                        {hasCost ? costNum.toFixed(2) : "—"}
+                      </LineItemsCell>
+                      <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                        {hasSell ? sellNum.toFixed(2) : "—"}
+                      </LineItemsCell>
+                      <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                        {markupPct != null ? `${markupPct}%` : "—"}
                       </LineItemsCell>
                       <LineItemsCell className="align-top">
                         <input
@@ -481,20 +517,14 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                   })}
                 </LineItemsTable>
                 <LineItemsAddBar>
-                  <ItemSourceSearch
-                    sources={["prebuild", "item"]}
+                  <LineItemsAddButton
                     disabled={submitting}
-                    excludeIds={pickedItemIds}
-                    onPick={(pick) => {
-                      if (pick.item) {
-                        const picked = pick.item;
-                        setCompositeOptions((prev) =>
-                          prev.some((o) => o.id === picked.id) ? prev : [...prev, picked],
-                        );
-                      }
-                      setRows((prev) => fillGroupRowWithItem(prev, String(pick.itemId), nextRowId));
-                    }}
-                  />
+                    onClick={() =>
+                      setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "" }])
+                    }
+                  >
+                    Add part
+                  </LineItemsAddButton>
                 </LineItemsAddBar>
               </LineItemsCard>
             </div>

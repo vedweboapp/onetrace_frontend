@@ -211,9 +211,15 @@ export function ProjectJobsTab({ projectId }: Props) {
           status?: string;
           [key: string]: unknown;
         };
-      }>("door-survey/export-pdf/", {
-        project_id: projectId,
-      });
+      }>(
+        "door-survey/export-pdf/",
+        {
+          project_id: projectId,
+        },
+        {
+          params: { project_id: projectId },
+        },
+      );
 
       const respData = response?.data;
       if (respData && respData.success === false) {

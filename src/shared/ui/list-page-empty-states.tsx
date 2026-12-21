@@ -38,10 +38,8 @@ export function listPageSurfaceShellClassName(
         : cn(
           // Fill remaining viewport: table body scrolls; pagination stays pinned at the foot.
           // Stay inside gutters — negative -mx + parent overflow-x-hidden clipped both table sides.
-          "min-h-0 w-full min-w-0 flex-1 overflow-hidden rounded-none bg-white shadow-none ring-0 dark:bg-slate-950",
-          hideListChrome
-            ? "border border-dashed border-slate-200 dark:border-slate-800"
-            : "border border-slate-200 dark:border-slate-800",
+          "dashboard-list-surface min-h-0 w-full min-w-0 flex-1 overflow-hidden rounded-none border-0 bg-white shadow-none ring-0 dark:bg-slate-950",
+          hideListChrome && "bg-white dark:bg-slate-950",
         ),
   );
 }
@@ -49,8 +47,8 @@ export function listPageSurfaceShellClassName(
 /** Toolbar row above an embedded list table (search inside the module). */
 export function listPageEmbeddedToolbarClassName(): string {
   return cn(
-    "flex min-w-0 items-center gap-2 border-b border-slate-200 bg-slate-50/80 px-3 py-2.5",
-    "dark:border-slate-800 dark:bg-slate-900/40",
+    "flex min-w-0 items-center gap-2 border-b border-slate-100 bg-white px-3.5 py-2.5",
+    "dark:border-slate-800 dark:bg-slate-950",
   );
 }
 
@@ -88,7 +86,7 @@ export function dashboardPageSurfaceClassName(): string {
 
 /** Standard create/edit form body padding inside {@link dashboardPageSurfaceClassName}. */
 export function dashboardFormBodyClassName(): string {
-  return "w-full max-w-none space-y-6 px-0 py-5 sm:py-6";
+  return "dashboard-form-body";
 }
 
 /** Shared empty states for dashboard list panels and detail tabs. */

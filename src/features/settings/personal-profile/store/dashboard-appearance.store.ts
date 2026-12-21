@@ -160,6 +160,33 @@ const userScopedStorage: StateStorage = {
   },
 };
 
+export type DashboardAppearanceValues = {
+  accentKind: DashboardAccentKind;
+  accent: DashboardAccentId;
+  customAccentHex: string;
+  fontFamily: DashboardFontFamily;
+  fontSize: DashboardFontSize;
+  sidebarLayout: DashboardSidebarLayout;
+  formLabelPlacement: FormLabelPlacement;
+  requiredIndicator: RequiredFieldIndicator;
+  detailRowLineWidth: DetailRowLineWidth;
+  detailRowLineStyle: DetailRowLineStyle;
+};
+
+/** Recommended look for new accounts and Appearance → "Restore recommended defaults". */
+export const RECOMMENDED_DASHBOARD_APPEARANCE: DashboardAppearanceValues = {
+  accentKind: "preset",
+  accent: "sky",
+  customAccentHex: DEFAULT_HEX,
+  fontFamily: "inter",
+  fontSize: DEFAULT_FONT_SIZE_PX,
+  sidebarLayout: "lithium",
+  formLabelPlacement: "left",
+  requiredIndicator: "asterisk",
+  detailRowLineWidth: "0.5",
+  detailRowLineStyle: "solid",
+};
+
 type State = {
   accentKind: DashboardAccentKind;
   accent: DashboardAccentId;
@@ -180,6 +207,7 @@ type State = {
   setRequiredIndicator: (requiredIndicator: RequiredFieldIndicator) => void;
   setDetailRowLineWidth: (detailRowLineWidth: DetailRowLineWidth) => void;
   setDetailRowLineStyle: (detailRowLineStyle: DetailRowLineStyle) => void;
+  resetToRecommended: () => void;
 };
 
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -191,16 +219,8 @@ function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallb
 export const useDashboardAppearanceStore = create<State>()(
   persist(
     (set) => ({
-      accentKind: "preset",
-      accent: "black",
-      customAccentHex: DEFAULT_HEX,
-      fontFamily: "inter",
-      fontSize: DEFAULT_FONT_SIZE_PX,
-      sidebarLayout: "lithium",
-      formLabelPlacement: "left",
-      requiredIndicator: "asterisk",
-      detailRowLineWidth: "1",
-      detailRowLineStyle: "solid",
+      ...RECOMMENDED_DASHBOARD_APPEARANCE,
+      resetToRecommended: () => set({ ...RECOMMENDED_DASHBOARD_APPEARANCE }),
       setAccentPreset: (accent) => set({ accentKind: "preset", accent }),
       setAccentCustom: (hex) =>
         set({
@@ -235,7 +255,7 @@ export const useDashboardAppearanceStore = create<State>()(
           formLabelPlacement: pickEnum(
             p?.formLabelPlacement,
             FORM_LABEL_PLACEMENT_ORDER,
-            "left",
+            current.formLabelPlacement,
           ),
           requiredIndicator: pickEnum(
             p?.requiredIndicator,

@@ -18,9 +18,8 @@ import { DetailPagePadding } from "@/shared/components/layout/detail-metric-card
 import {
   detailTabEmptyClassName,
   detailTabErrorClassName,
-  detailTabSectionClassName,
-  detailTabTableBodyClassName,
-  detailTabTitleClassName,
+  detailTabScrollFrameClassName,
+  detailTabScrollTableBodyClassName,
 } from "@/shared/components/layout/detail-tab-layout";
 import { getListPageRange } from "@/shared/utils/list-pagination-range.util";
 import { listPageSizeSelectOptions } from "@/shared/utils/list-page-size.util";
@@ -121,17 +120,12 @@ export function EntityAuditTimeline({
 
   return (
     <DetailPagePadding>
-      <section className={cn(detailTabSectionClassName, "overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950")}>
-        <div className={cn(detailTabTitleClassName, "flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800")}>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
-            {title ?? t("timeline.title")}
-          </h2>
-          {showTable ? (
-            <DataTableTextModeToggle variant="header" className="shrink-0" />
-          ) : null}
-        </div>
+      <section
+        aria-label={title ?? t("timeline.title")}
+        className={cn(showTable ? detailTabScrollFrameClassName : "mt-3 w-full min-w-0")}
+      >
 
-        <div className={detailTabTableBodyClassName}>
+        <div className={detailTabScrollTableBodyClassName}>
           {loading ? (
             <div className="space-y-2 p-4 sm:p-6">
               {Array.from({ length: 5 }, (_, i) => (
@@ -143,15 +137,18 @@ export function EntityAuditTimeline({
           ) : items.length === 0 ? (
             <p className={detailTabEmptyClassName}>{t("timeline.empty")}</p>
           ) : (
-            <DataTableScroll className="min-h-0">
-              <table className="w-full min-w-max border-collapse table-auto text-left text-sm">
-                <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
+            <DataTableScroll className="min-h-0 max-h-[calc(100dvh-11.5rem)] flex-1 overflow-auto">
+              <table className="w-full min-w-max border-collapse table-auto text-left text-[13px]">
+                <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 shadow-[inset_0_-1px_0_rgb(241_245_249)] dark:bg-slate-900 dark:text-slate-400">
                   <tr>
-                    <th className="whitespace-nowrap px-4 py-3 sm:px-6">{t("table.when")}</th>
-                    <th className="whitespace-nowrap px-4 py-3 sm:px-6">{t("table.changedBy")}</th>
-                    <th className="whitespace-nowrap px-4 py-3 sm:px-6">{t("table.action")}</th>
-                    <th className="whitespace-nowrap px-4 py-3 sm:px-6">{t("table.description")}</th>
-                    <th className="whitespace-nowrap px-4 py-3 pr-12 sm:px-6">{t("table.changes")}</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">{t("table.when")}</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">{t("table.changedBy")}</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">{t("table.action")}</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">{t("table.description")}</th>
+                    <th className="relative whitespace-nowrap px-4 py-2.5 pr-12">
+                      {t("table.changes")}
+                      <DataTableTextModeToggle variant="header" className="absolute right-2 top-1/2 -translate-y-1/2" />
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -167,12 +164,12 @@ export function EntityAuditTimeline({
                     return (
                       <tr
                         key={`${row.id ?? "row"}-${index}`}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40"
+                        className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40"
                       >
                         <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-200 sm:px-6">
                           {when ? formatFlexibleApiDate(when, dateFmt) : "—"}
                         </td>
-                        <td className={cn("px-4 py-3 sm:px-6", cellTextClass)}>
+                        <td className={cn("px-4 py-3", cellTextClass)}>
                           <AuditTrailActorChip
                             actor={actor}
                             fallbackName={t("unknownUser")}
@@ -181,7 +178,7 @@ export function EntityAuditTimeline({
                             nameClassName={cellTextClass}
                           />
                         </td>
-                        <td className="px-4 py-3 sm:px-6">
+                        <td className="px-4 py-3">
                           <span
                             className={cn(
                               "inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300",
@@ -196,11 +193,11 @@ export function EntityAuditTimeline({
                             {description}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 pr-12 sm:px-6">
+                        <td className="whitespace-nowrap px-4 py-3 pr-12">
                           {hasChanges ? (
                             <button
                               type="button"
-                              className="text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                              className="text-[13px] font-medium text-[color:var(--dash-accent,#2563eb)] hover:underline"
                               onClick={() => setSelected(row)}
                             >
                               {t("table.viewChanges", { count: changeCount })}

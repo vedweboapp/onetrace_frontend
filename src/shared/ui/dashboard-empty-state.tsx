@@ -175,15 +175,15 @@ export function DashboardEmptyState({
     >
       <div
         className={cn(
-          "mb-5 inline-flex size-14 items-center justify-center rounded-2xl sm:mb-6",
+          "mb-4 inline-flex size-12 items-center justify-center rounded-xl",
           "bg-[color:var(--dash-accent,#0f766e)]/10 text-[color:var(--dash-accent,#0f766e)]",
           "ring-1 ring-[color:var(--dash-accent,#0f766e)]/20",
           "dark:bg-[color:var(--dash-accent,#0f766e)]/15 dark:text-[color:var(--dash-accent,#0f766e)] dark:ring-[color:var(--dash-accent,#0f766e)]/30",
         )}
       >
-        <Icon className="size-7" strokeWidth={1.6} aria-hidden />
+        <Icon className="size-6" strokeWidth={1.6} aria-hidden />
       </div>
-      <h3 className="max-w-lg text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-2xl">
+      <h3 className="max-w-lg text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
         {title}
       </h3>
       <p className="mt-2.5 max-w-md text-[length:var(--dash-body-size,0.875rem)] leading-6 text-slate-500 dark:text-slate-400 sm:mt-3">

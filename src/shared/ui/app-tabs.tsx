@@ -99,10 +99,10 @@ export function AppTabs({
             onClick={() => onValueChange(tab.id)}
             className={cn(
               "relative shrink-0 whitespace-nowrap outline-none transition-colors",
-              "focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-slate-600 dark:focus-visible:ring-offset-slate-950",
+              "rounded-t-md focus-visible:bg-slate-50 dark:focus-visible:bg-slate-900/60",
               module
                 ? "px-4 py-2.5 text-[13px] font-semibold tracking-tight"
-                : "px-3.5 py-2.5 text-[13px] font-semibold tracking-tight",
+                : "px-3.5 py-2.5 text-[13px] font-semibold tracking-tight first:pl-0",
               selected
                 ? "text-[color:var(--dash-accent,#111111)]"
                 : cn(

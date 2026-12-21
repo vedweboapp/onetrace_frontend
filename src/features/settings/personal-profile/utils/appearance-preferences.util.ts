@@ -74,7 +74,7 @@ export const DEFAULT_API_APPEARANCE_PREFERENCES: Required<
   },
   accent: {
     type: "preset",
-    preset_id: "black",
+    preset_id: "sky",
     custom_hex: "#111111",
   },
   error_message: {
@@ -82,7 +82,7 @@ export const DEFAULT_API_APPEARANCE_PREFERENCES: Required<
     custom_hex: "#DC2626",
   },
   detail_row_line: {
-    width: "1",
+    width: "0.5",
     style: "solid",
   },
 };

@@ -36,8 +36,7 @@ type Props = {
 const DetailLinkedTableRowNumbersContext = React.createContext(true);
 
 function detailLinkedAlignClass(align: DetailLinkedTableColumn["align"]) {
-  if (align === "right") return "text-right";
-  if (align === "center") return "text-center";
+  if (align === "right" || align === "center") return "text-center";
   return "text-left";
 }
 

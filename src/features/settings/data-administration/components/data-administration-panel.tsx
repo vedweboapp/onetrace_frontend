@@ -53,20 +53,22 @@ export function DataAdministrationPanel() {
   }
 
   return (
-    <div className="space-y-5">
-      <div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="px-4 pt-5 pb-3 lg:px-5">
         <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{t("title")}</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-400">{t("description")}</p>
       </div>
 
-      <CustomizableAppTabs
-        tabs={tabs}
-        value={activeTab}
-        onValueChange={handleTabChange}
-        storageKey={tabsStorageKey}
-        ariaLabel={t("tabsAria")}
-        panelIdPrefix="data-administration-tab"
-      />
+      <div className="px-4 lg:px-5">
+        <CustomizableAppTabs
+          tabs={tabs}
+          value={activeTab}
+          onValueChange={handleTabChange}
+          storageKey={tabsStorageKey}
+          ariaLabel={t("tabsAria")}
+          panelIdPrefix="data-administration-tab"
+        />
+      </div>
 
       <div
         role="tabpanel"
