@@ -103,7 +103,15 @@ type Props = {
   itemId?: number;
 };
 
-type ComponentRow = { id: string; dbId?: number; child_item: string; quantity: string; kind?: "parts" | "labour" };
+type ComponentRow = {
+  id: string;
+  dbId?: number;
+  child_item: string;
+  quantity: string;
+  kind?: "parts" | "labour";
+  /** Labour install hours still follow the item's `installation_hours` until the user edits them. */
+  hoursAuto?: boolean;
+};
 
 type AttachmentDraft = {
   key: string;
@@ -551,10 +559,28 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
           }
         }
 
-        return { ...x, child_item: value, dbId: newDbId };
+        return { ...x, child_item: value, dbId: newDbId, hoursAuto: x.kind === "labour" };
       });
     });
   }, []);
+
+  React.useEffect(() => {
+    setRows((prev) => {
+      let changed = false;
+      const next = prev.map((r) => {
+        if (!r.hoursAuto || !r.child_item) return r;
+        const it = itemById.get(r.child_item);
+        if (!it || it.item_type !== "service") return r;
+        const hours = Number(it.installation_hours);
+        if (!Number.isFinite(hours) || hours <= 0) return r;
+        const hoursStr = String(hours);
+        if (r.quantity === hoursStr) return r;
+        changed = true;
+        return { ...r, quantity: hoursStr };
+      });
+      return changed ? next : prev;
+    });
+  }, [itemById, rows]);
 
   const removeRow = React.useCallback((rowId: string) => {
     setRows((prev) => {
@@ -1303,10 +1329,21 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                         const emptyIdx = prev.findIndex((r) => !r.child_item && rowKind(r) === targetKind);
                         if (emptyIdx >= 0) {
                           return prev.map((r, i) =>
-                            i === emptyIdx ? { ...r, child_item: idStr, quantity: defaultQty, kind: targetKind } : r,
+                            i === emptyIdx
+                              ? { ...r, child_item: idStr, quantity: defaultQty, kind: targetKind, hoursAuto: targetKind === "labour" }
+                              : r,
                           );
                         }
-                        return [...prev, { id: nextRowId(), child_item: idStr, quantity: defaultQty, kind: targetKind }];
+                        return [
+                          ...prev,
+                          {
+                            id: nextRowId(),
+                            child_item: idStr,
+                            quantity: defaultQty,
+                            kind: targetKind,
+                            hoursAuto: targetKind === "labour",
+                          },
+                        ];
                       });
                     }}
                   />
@@ -1394,7 +1431,9 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                               disabled={submitting}
                               aria-label={tModal("partInstallHours")}
                               onChange={(next) =>
-                                setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: next } : x)))
+                                setRows((prev) =>
+                                  prev.map((x) => (x.id === r.id ? { ...x, quantity: next, hoursAuto: false } : x)),
+                                )
                               }
                               className="h-8 w-20 text-center tabular-nums"
                             />
