@@ -47,6 +47,7 @@ import {
   SurfaceShell,
   surfaceInputClassName,
   surfaceTextareaClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 type Props = {
@@ -454,7 +455,7 @@ export function InvoiceFormScreen({ mode, invoiceId }: Props) {
         }
       />
 
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -463,9 +464,9 @@ export function InvoiceFormScreen({ mode, invoiceId }: Props) {
         ) : screenError ? (
           <p className="p-6 text-sm text-red-600 dark:text-red-400">{screenError}</p>
         ) : (
-          <form id="invoice-upsert-form" className="space-y-10 p-4 sm:p-6" noValidate onSubmit={handleSubmit(submit)}>
+          <form id="invoice-upsert-form" className="dashboard-form-body" noValidate onSubmit={handleSubmit(submit)}>
             <section className="space-y-6 pb-1">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <h2 className="dashboard-form-section-title">
                 {t("sections.basic")}
               </h2>
               <FormFieldRow cols="2">
@@ -576,7 +577,7 @@ export function InvoiceFormScreen({ mode, invoiceId }: Props) {
             </section>
 
             <section className="space-y-6">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <h2 className="dashboard-form-section-title">
                 {t("sections.metadata")}
               </h2>
               <FormFieldRow cols="2">
@@ -605,7 +606,7 @@ export function InvoiceFormScreen({ mode, invoiceId }: Props) {
 
             <section className="space-y-4">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <h2 className="dashboard-form-section-title">
                   {t("sections.lineItems")}
                 </h2>
                 <AppButton
@@ -784,7 +785,7 @@ export function InvoiceFormScreen({ mode, invoiceId }: Props) {
             </section>
 
             <section className="space-y-6">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <h2 className="dashboard-form-section-title">
                 {t("sections.notes")}
               </h2>
               <FormFieldRow cols="2">

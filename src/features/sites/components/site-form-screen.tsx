@@ -35,6 +35,7 @@ import {
   FormFieldRow,
   SurfaceShell,
   surfaceInputClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 type Props = {
@@ -231,7 +232,7 @@ export function SiteFormScreen({ mode, siteId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -244,7 +245,7 @@ export function SiteFormScreen({ mode, siteId }: Props) {
           </div>
         ) : (
           <>
-          <form id="site-upsert-screen-form" className="space-y-6 p-4 sm:p-6" noValidate onSubmit={handleSubmit(submit)}>
+          <form id="site-upsert-screen-form" className="dashboard-form-body" noValidate onSubmit={handleSubmit(submit)}>
             {noClients ? (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
                 {t("noClientsHint")}

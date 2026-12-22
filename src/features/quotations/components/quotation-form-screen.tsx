@@ -137,6 +137,7 @@ import {
   SurfaceShell,
   surfaceInputClassName,
   surfaceTextareaClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 const AddressMultiMiniMap = dynamic(
@@ -741,7 +742,7 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const { items } = await fetchTagsPage(1, 20, { is_active: true, dropdown: true });
+        const { items } = await fetchTagsPage(1, 20, { is_active: true, dropdown: true, customer_tags: true });
         if (!cancelled) {
           const toLabel = (row: Tag) => row.name ?? row.tag_name ?? `#${row.id}`;
           setTagOptions(items.map((row) => ({ value: String(row.id), label: toLabel(row) })));
@@ -1275,7 +1276,7 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
       const [{ items: clients }, byRole, tagsRes] = await Promise.all([
         fetchClientsPage(1, 20, { is_active: true, dropdown: true }),
         fetchUsersForAppRoles(["technician", "sales", "manager"]),
-        fetchTagsPage(1, 20, { is_active: true, dropdown: true }),
+        fetchTagsPage(1, 20, { is_active: true, dropdown: true, customer_tags: true }),
       ]);
       setClientOptions((prev) => {
         const incoming = clientsToSelectOptions(clients);
@@ -1666,7 +1667,7 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -1678,7 +1679,7 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
             <p className="text-sm text-red-600 dark:text-red-400">{screenError}</p>
           </div>
         ) : (
-          <form id="quotation-form-screen" className="space-y-6 p-4 sm:p-6" noValidate onSubmit={handleSubmit(onSubmit, onInvalid)}>
+          <form id="quotation-form-screen" className="dashboard-form-body" noValidate onSubmit={handleSubmit(onSubmit, onInvalid)}>
             {/* {noProjects ? (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
                 {t("noClientsHint")}
@@ -2030,7 +2031,6 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
               className={cn(formTab !== "pricing" && "hidden")}
             >
               <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-700">
-                <p className="mb-3 text-sm font-medium text-slate-800 dark:text-slate-100">{t("levels.sectionsTitle")}</p>
                 {isEdit && (!existingDetail?.quote_sections || existingDetail.quote_sections.length === 0) ? (
                   <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">{t("page.editQuoteScopeEmpty")}</p>
                 ) : null}
@@ -2065,6 +2065,8 @@ export function QuotationFormScreen({ mode, quotationId }: Props) {
       <TagFormModal
         open={tagModalOpen}
         onClose={() => setTagModalOpen(false)}
+        defaultType="customer_tags"
+        lockType
         onSaved={handleTagCreated}
       />
     </div>

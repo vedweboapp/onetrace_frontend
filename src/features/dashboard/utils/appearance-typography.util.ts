@@ -20,6 +20,7 @@ export type DashTextScale = {
   label: string;
   body: string;
   scale: string;
+  text2xs: string;
   textXs: string;
   textSm: string;
   textBase: string;
@@ -43,11 +44,12 @@ export function buildDashTextScale(bodyPx: DashboardFontSize): DashTextScale {
   const scale = body / BASE_PX;
   return {
     root: px(body),
-    label: px(Math.max(6, body * 0.94)),
-    body: px(body),
+    label: px(Math.max(6, body * 0.875)),
+    body: px(Math.max(6, body * 0.875)),
     scale: String(Number(scale.toFixed(4))),
-    textXs: px(Math.max(6, body * 0.875)),
-    textSm: px(Math.max(6, body * 0.9375)),
+    text2xs: px(Math.max(6, body * 0.6875)),
+    textXs: px(Math.max(6, body * 0.75)),
+    textSm: px(Math.max(6, body * 0.875)),
     textBase: px(body),
     textLg: px(Math.min(48, body * 1.125)),
     textXl: px(Math.min(52, body * 1.25)),
@@ -72,6 +74,7 @@ export function applyDashTextScaleVars(
   target.setProperty("--dash-label-size", scale.label);
   target.setProperty("--dash-body-size", scale.body);
   target.setProperty("--dash-type-scale", scale.scale);
+  target.setProperty("--dash-text-2xs", scale.text2xs);
   target.setProperty("--dash-text-xs", scale.textXs);
   target.setProperty("--dash-text-sm", scale.textSm);
   target.setProperty("--dash-text-base", scale.textBase);

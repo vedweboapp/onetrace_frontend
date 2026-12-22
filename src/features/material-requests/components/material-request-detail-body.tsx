@@ -1,7 +1,8 @@
 "use client";
 
+import { Briefcase, Package, PackagePlus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { DetailEntityLink } from "@/shared/components/entity";
+import { DetailEntityLink, DetailRelatedSection } from "@/shared/components/entity";
 import { updateMaterialRequest } from "@/features/material-requests/api/material-request.api";
 import type { MaterialRequestDetail } from "@/features/material-requests/types/material-request.types";
 import type { WorkflowColourStatus } from "@/shared/types/workflow-colour-status.types";
@@ -32,7 +33,6 @@ import {
   DetailMetricsGrid,
   DetailPagePadding,
   DetailPanelCard,
-  DetailSectionCountBadge,
   detailPageStackClassName,
 } from "@/shared/components/layout/detail-metric-card";
 import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
@@ -190,14 +190,11 @@ export function MaterialRequestDetailBody({
         </DetailPanelCard>
       ) : null}
 
-      <DetailPanelCard
+      <DetailRelatedSection
+        id="jobs"
         title={t("detail.sectionJobs")}
-        badge={
-          (detail.jobs ?? []).length > 0 ? (
-            <DetailSectionCountBadge count={(detail.jobs ?? []).length} />
-          ) : null
-        }
-        toggleAriaLabel={t("sections.toggle")}
+        icon={Briefcase}
+        count={(detail.jobs ?? []).length}
       >
         {(detail.jobs ?? []).length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-slate-400">{t("jobs.empty")}</p>
@@ -260,14 +257,13 @@ export function MaterialRequestDetailBody({
             })}
           </DetailLinkedTable>
         )}
-      </DetailPanelCard>
+      </DetailRelatedSection>
 
-      <DetailPanelCard
+      <DetailRelatedSection
+        id="items"
         title={t("detail.sectionItems")}
-        badge={
-          itemRows.length > 0 ? <DetailSectionCountBadge count={itemRows.length} /> : null
-        }
-        toggleAriaLabel={t("sections.toggle")}
+        icon={Package}
+        count={itemRows.length}
       >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
@@ -330,10 +326,15 @@ export function MaterialRequestDetailBody({
             </tbody>
           </table>
         </div>
-      </DetailPanelCard>
+      </DetailRelatedSection>
 
       {extraItems.length > 0 ? (
-        <DetailPanelCard title={t("dispatch.sectionExtraSent")}>
+        <DetailRelatedSection
+          id="extraSent"
+          title={t("dispatch.sectionExtraSent")}
+          icon={PackagePlus}
+          count={extraItems.length}
+        >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[480px] text-left text-sm">
               <thead>
@@ -362,7 +363,7 @@ export function MaterialRequestDetailBody({
               </tbody>
             </table>
           </div>
-        </DetailPanelCard>
+        </DetailRelatedSection>
       ) : null}
 
       <DetailSystemMetadataSection

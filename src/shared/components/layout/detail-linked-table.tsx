@@ -36,8 +36,7 @@ type Props = {
 const DetailLinkedTableRowNumbersContext = React.createContext(true);
 
 function detailLinkedAlignClass(align: DetailLinkedTableColumn["align"]) {
-  if (align === "right") return "text-right";
-  if (align === "center") return "text-center";
+  if (align === "right" || align === "center") return "text-center";
   return "text-left";
 }
 
@@ -58,8 +57,8 @@ export function DetailLinkedTable({
 }: Props) {
   return (
     <DetailLinkedTableRowNumbersContext.Provider value={showRowNumbers}>
-      <DataTableScroll className="max-h-[min(28rem,50vh)] rounded-lg border border-slate-200 dark:border-slate-700">
-        <DataTable className={cn("min-w-0 table-fixed", tableClassName)}>
+      <DataTableScroll className="max-h-[min(28rem,50vh)] rounded-lg border border-slate-200 [scrollbar-gutter:auto] dark:border-slate-700">
+        <DataTable className={cn("w-full min-w-0 table-fixed", tableClassName)}>
           <colgroup>
             {showRowNumbers ? <col className="w-11" /> : null}
             {columns.map((col) => (
@@ -77,9 +76,14 @@ export function DetailLinkedTable({
                 <DataTableTh
                   key={col.id}
                   narrow={col.narrow}
-                  className={cn(detailLinkedAlignClass(col.align), col.headerClassName)}
+                  className={cn(
+                    detailLinkedAlignClass(col.align),
+                    // Empty actions headers still need a painted cell edge-to-edge.
+                    !col.header ? "w-12 min-w-12" : null,
+                    col.headerClassName,
+                  )}
                 >
-                  {col.header}
+                  {col.header || <span className="sr-only">Actions</span>}
                 </DataTableTh>
               ))}
             </tr>

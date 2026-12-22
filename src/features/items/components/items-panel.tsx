@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, ScanBarcode, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { fetchAllItemIds, fetchItemsPage } from "@/features/items/api/item.api";
 import type { Item } from "@/features/items/types/item.types";
-import { resolveItemType } from "@/features/items/utils/item-type.util";
+import { isServiceItem, resolveItemType } from "@/features/items/utils/item-type.util";
+import { useBarcodeJobsStore } from "@/features/items/store/barcode-jobs.store";
 import { toastError, toastSuccess, toastApiError, getApiErrorDisplayMessage } from "@/shared/feedback/app-toast";
 import { ListPageActionGroup, ModuleImportControl } from "@/shared/import";
 import { EntityDataTable, entityCol } from "@/shared/components/entity";
@@ -16,6 +17,7 @@ import { useSimpleListEmptyState } from "@/shared/hooks/use-simple-list-empty-st
 import { hasListActiveFilters, useListUrlState } from "@/shared/hooks/use-list-url-state";
 import { useListRowHighlight } from "@/shared/hooks/use-list-row-highlight";
 import {
+  AppButton,
   DashboardLoadErrorState,
   CheckmarkSelect,
   DetailActionMenuDropdown,
@@ -143,6 +145,27 @@ export function ItemsPanel() {
     updateFields: massUpdateFields,
     onApplied: () => setRefreshNonce((n) => n + 1),
   });
+
+  const barcodeStarting = useBarcodeJobsStore((s) => s.starting);
+  const startBarcodeGeneration = useBarcodeJobsStore((s) => s.startGeneration);
+
+  const canGenerateBarcodes = React.useMemo(() => {
+    if (mass.selectedIds.length === 0 || itemTypeFilter === "service") return false;
+    if (itemTypeFilter === "goods") return true;
+    const selectedSet = new Set(mass.selectedIds);
+    const pageSelected = items.filter((row) => selectedSet.has(row.id));
+    if (pageSelected.length === 0) return false;
+    return pageSelected.every((row) => !isServiceItem(row));
+  }, [mass.selectedIds, itemTypeFilter, items]);
+
+  const handleGenerateBarcodes = React.useCallback(() => {
+    if (!canGenerateBarcodes) return;
+    void startBarcodeGeneration(mass.selectedIds, {
+      readyToast: t("barcode.readyToast"),
+      startedToast: t("barcode.startedToast"),
+      failedToast: t("barcode.failedToast"),
+    });
+  }, [canGenerateBarcodes, mass.selectedIds, startBarcodeGeneration, t]);
 
   const massSel = React.useMemo(() => massSelectionColumn(mass, items.length), [mass, items.length]);
 
@@ -338,6 +361,21 @@ export function ItemsPanel() {
           config={mass.config}
           updateFields={mass.updateFields}
           onSuccess={mass.handleMassSuccess}
+          extraActions={
+            canGenerateBarcodes ? (
+              <AppButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={barcodeStarting}
+                disabled={barcodeStarting}
+                onClick={handleGenerateBarcodes}
+              >
+                <ScanBarcode className="size-3.5" aria-hidden />
+                {t("barcode.generate")}
+              </AppButton>
+            ) : null
+          }
         />
       ) : null}
 

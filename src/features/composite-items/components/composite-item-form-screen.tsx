@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Paperclip, Upload, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -31,6 +32,7 @@ import {
   resolveItemAttachmentUrl,
 } from "@/features/items/utils/item-attachment-display.util";
 import { fetchItem, fetchItemsPage } from "@/features/items/api/item.api";
+import { ItemSourceSearch } from "@/features/items/components/item-source-search";
 import { cn } from "@/core/utils/http.util";
 import type {
   DimensionUnit,
@@ -75,11 +77,25 @@ import {
   FormSubsection,
   DimensionsLwhInput,
   InputWithEndSelect,
+  LineItemsAddBar,
+  LineItemsAddButton,
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
   MoneyInput,
   NumericInput,
+  QtyStepper,
   SurfaceShell,
   surfaceInputClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
+import {
+  CompositePartHoursCell,
+  CompositePartPriceCells,
+  compositePartColumns,
+} from "@/features/composite-items/components/composite-part-cells";
 import { parseOrgMoneyOrNull } from "@/shared/money/format-money.util";
 
 type Props = {
@@ -87,7 +103,7 @@ type Props = {
   itemId?: number;
 };
 
-type ComponentRow = { id: string; dbId?: number; child_item: string; quantity: string };
+type ComponentRow = { id: string; dbId?: number; child_item: string; quantity: string; kind?: "parts" | "labour" };
 
 type AttachmentDraft = {
   key: string;
@@ -214,7 +230,8 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
   const [sell, setSell] = React.useState("0");
   const costManualRef = React.useRef(isEdit);
   const sellManualRef = React.useRef(isEdit);
-  const [rows, setRows] = React.useState<ComponentRow[]>([{ id: nextRowId(), child_item: "", quantity: "1" }]);
+  const [componentTab, setComponentTab] = React.useState<"parts" | "labour">("parts");
+  const [rows, setRows] = React.useState<ComponentRow[]>([{ id: nextRowId(), child_item: "", quantity: "1", kind: "parts" }]);
   const [deletedComponents, setDeletedComponents] = React.useState<
     { id: number; child_item: number; quantity: number; is_deleted: true }[]
   >([]);
@@ -306,9 +323,40 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
     skuTouched && sku.trim().length === 0 ? tModal("skuError") : serverErrors.sku;
   const hasAtLeastOneComponentItem = rows.some((r) => r.child_item.trim().length > 0);
   const componentsInvalid = componentsTouched && !hasAtLeastOneComponentItem;
-  const itemSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
-    () => itemOptions.map((it) => ({ value: String(it.id), label: it.name })),
+  const partsItemSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
+    () => itemOptions.filter((it) => it.item_type !== "service").map((it) => ({ value: String(it.id), label: it.name })),
     [itemOptions],
+  );
+  const labourItemSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
+    () => itemOptions.filter((it) => it.item_type === "service").map((it) => ({ value: String(it.id), label: it.name })),
+    [itemOptions],
+  );
+  const itemById = React.useMemo(() => new Map(itemOptions.map((it) => [String(it.id), it])), [itemOptions]);
+  const rowKind = React.useCallback(
+    (r: ComponentRow): "parts" | "labour" => {
+      const it = itemById.get(r.child_item);
+      if (it) return it.item_type === "service" ? "labour" : "parts";
+      return r.kind === "labour" ? "labour" : "parts";
+    },
+    [itemById],
+  );
+  const partsRows = React.useMemo(() => rows.filter((r) => rowKind(r) === "parts"), [rows, rowKind]);
+  const labourRows = React.useMemo(() => rows.filter((r) => rowKind(r) === "labour"), [rows, rowKind]);
+  const activeRows = componentTab === "labour" ? labourRows : partsRows;
+  const partColumns = React.useMemo(
+    () =>
+      compositePartColumns(
+        {
+          name: tModal("partName"),
+          costPrice: tModal("partCostPrice"),
+          sellPrice: tModal("partSellPrice"),
+          markup: tModal("partMarkup"),
+          quantity: tModal("componentQuantity"),
+          installHours: tModal("partInstallHours"),
+        },
+        { nameRequired: true, mode: componentTab },
+      ),
+    [tModal, componentTab],
   );
 
   const draftReturnTo = React.useMemo(() => {
@@ -609,13 +657,13 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
   });
 
   const itemOptionsForRow = React.useCallback(
-    (rowId: string) =>
+    (rowId: string, kind: "parts" | "labour") =>
       checkmarkOptionsExcludingUsed(
-        itemSelectOptions,
+        kind === "labour" ? labourItemSelectOptions : partsItemSelectOptions,
         rows.filter((r) => r.id !== rowId).map((r) => r.child_item),
         rows.find((r) => r.id === rowId)?.child_item ?? "",
       ),
-    [itemSelectOptions, rows],
+    [partsItemSelectOptions, labourItemSelectOptions, rows],
   );
 
   React.useEffect(() => {
@@ -1049,7 +1097,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="overflow-visible rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -1061,7 +1109,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
             <p className="text-sm text-red-600 dark:text-red-400">{screenError}</p>
           </div>
         ) : (
-          <form id="composite-item-form-screen" className="space-y-5 p-4 sm:p-6" onSubmit={(e) => void submit(e)}>
+          <form id="composite-item-form-screen" className="dashboard-form-body" onSubmit={(e) => void submit(e)}>
             <FormFieldRow cols="2" from="md" className="gap-4">
               <FieldGroup label={tModal("name")} htmlFor={nameId} required>
                 <input
@@ -1167,34 +1215,6 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                   addLabel={installationTypeAddLabel}
                 />
               </FieldGroup>
-              <FieldGroup label={tModal("installationCost")} htmlFor="composite-installation-cost">
-                <InputWithEndSelect
-                  inputId="composite-installation-cost"
-                  orgMoney
-                  showCurrencyAffix
-                  inputMode="decimal"
-                  inputValue={installationCost}
-                  onInputChange={setInstallationCost}
-                  placeholder={tModal("installationCostPlaceholder")}
-                  disabled={submitting}
-                  selectValue={installationCostType}
-                  onSelectChange={(v) => setInstallationCostType(v === "rate_per_hr" ? "rate_per_hr" : "fixed_amount")}
-                  selectOptions={installationCostTypeOptions}
-                  selectAriaLabel={tModal("installationCostType")}
-                />
-              </FieldGroup>
-            </FormFieldRow>
-            <FormFieldRow cols="2" from="md" className="gap-4">
-              <FieldGroup label={tModal("installationHours")} htmlFor="composite-installation-hours">
-                <NumericInput
-                  id="composite-installation-hours"
-                  maxDecimals={2}
-                  value={installationHours}
-                  onChange={setInstallationHours}
-                  placeholder={tModal("installationHoursPlaceholder")}
-                  disabled={submitting}
-                />
-              </FieldGroup>
             </FormFieldRow>
             <FormSubsection title={tModal("fulfilmentDetails")}>
               <FormFieldRow cols="2" from="md" className="gap-4">
@@ -1238,54 +1258,143 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                 </FieldGroup>
               </FormFieldRow>
             </FormSubsection>
-            <FormSubsection title={tModal("components")}>
-              {itemsError ? <p className="mb-1.5 text-sm text-amber-700 dark:text-amber-300">{itemsError}</p> : null}
-              <div className="space-y-2">
-                {rows.map((r, idx) => (
-                  <div key={r.id} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-                    <div className="min-w-0 w-full sm:max-w-[22rem] sm:flex-1">
-                      <span className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">{tModal("childItem")}<span className="ml-1 text-red-500">*</span></span>
-                      <CheckmarkSelect
-                        listLabel={tModal("childItem")}
-                        buttonAriaLabel={tModal("childItem")}
-                        value={r.child_item}
-                        onChange={(v) => updateRowChildItem(r.id, v)}
-                        options={itemOptionsForRow(r.id)}
-                        emptyLabel={tModal("childItemPlaceholder")}
-                        disabled={submitting || noItems}
-                        portaled
-                        searchable
-                        className="w-full"
-                        onAdd={
-                          itemQuickCreate.onAdd
-                            ? () => {
-                                pendingItemRowRef.current = r.id;
-                                itemQuickCreate.onAdd?.();
-                              }
-                            : undefined
+            <div className="space-y-2">
+              {itemsError ? <p className="text-sm text-amber-700 dark:text-amber-300">{itemsError}</p> : null}
+              <LineItemsCard
+                title={componentTab === "labour" ? "Labour" : tModal("components")}
+                count={
+                  componentTab === "labour"
+                    ? `${labourRows.filter((r) => r.child_item).length} labour`
+                    : tModal("componentCount", { count: partsRows.filter((r) => r.child_item).length })
+                }
+                headerRight={
+                  <ItemSourceSearch
+                    sources={["item"]}
+                    itemType={componentTab === "labour" ? "service" : "goods"}
+                    placeholder={componentTab === "labour" ? "Search labour" : "Search item"}
+                    disabled={submitting}
+                    excludeIds={new Set(rows.map((r) => Number(r.child_item)).filter((n) => Number.isFinite(n) && n > 0))}
+                    className="w-60 sm:w-72"
+                    onPick={(pick) => {
+                      if (pick.item) {
+                        const picked = pick.item;
+                        setItemOptions((prev) =>
+                          prev.some((o) => o.id === picked.id) ? prev : [...prev, picked],
+                        );
+                      }
+                      const idStr = String(pick.itemId);
+                      const targetKind: "parts" | "labour" =
+                        pick.item?.item_type === "service" || componentTab === "labour" ? "labour" : "parts";
+                      setRows((prev) => {
+                        const emptyIdx = prev.findIndex((r) => !r.child_item && rowKind(r) === targetKind);
+                        if (emptyIdx >= 0) {
+                          return prev.map((r, i) =>
+                            i === emptyIdx ? { ...r, child_item: idStr, kind: targetKind } : r,
+                          );
                         }
-                        addAriaLabel={itemQuickCreate.addAriaLabel}
-                        addLabel={itemQuickCreate.addLabel}
+                        return [...prev, { id: nextRowId(), child_item: idStr, quantity: "1", kind: targetKind }];
+                      });
+                    }}
+                  />
+                }
+              >
+                <div className="flex items-center gap-1 border-b border-slate-200 bg-slate-50/60 px-4 pt-2 dark:border-slate-800 dark:bg-slate-900/40">
+                  {(
+                    [
+                      { id: "parts", label: tModal("components"), count: partsRows.filter((r) => r.child_item).length },
+                      { id: "labour", label: "Labour", count: labourRows.filter((r) => r.child_item).length },
+                    ] as const
+                  ).map((tab) => {
+                    const active = componentTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setComponentTab(tab.id)}
+                        className={
+                          active
+                            ? "relative -mb-px inline-flex items-center gap-1.5 border-b-2 border-[color:var(--dash-accent)] px-3 py-2 text-xs font-semibold text-[color:var(--dash-accent)]"
+                            : "relative -mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                        }
+                      >
+                        <span>{tab.label}</span>
+                        <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <LineItemsTable
+                  minWidth="min-w-[46rem]"
+                  columns={partColumns}
+                >
+                  {activeRows.map((r) => (
+                    <LineItemsRow key={r.id}>
+                      <LineItemsCell>
+                        <CheckmarkSelect
+                          listLabel={componentTab === "labour" ? "Labour" : tModal("childItem")}
+                          buttonAriaLabel={componentTab === "labour" ? "Labour" : tModal("childItem")}
+                          value={r.child_item}
+                          onChange={(v) => updateRowChildItem(r.id, v)}
+                          options={itemOptionsForRow(r.id, componentTab)}
+                          emptyLabel={componentTab === "labour" ? "Select labour" : tModal("childItemPlaceholder")}
+                          disabled={submitting || noItems}
+                          portaled
+                          searchable
+                          size="sm"
+                          className="w-full"
+                          onAdd={
+                            itemQuickCreate.onAdd
+                              ? () => {
+                                  pendingItemRowRef.current = r.id;
+                                  itemQuickCreate.onAdd?.();
+                                }
+                              : undefined
+                          }
+                          addAriaLabel={itemQuickCreate.addAriaLabel}
+                          addLabel={itemQuickCreate.addLabel}
+                        />
+                      </LineItemsCell>
+                      <CompositePartPriceCells item={itemById.get(r.child_item)} />
+                      {componentTab === "parts" ? (
+                        <LineItemsCell align="center">
+                          <QtyStepper
+                            value={Math.max(1, Number.parseInt(r.quantity, 10) || 1)}
+                            disabled={submitting}
+                            ariaLabel={tModal("componentQuantity")}
+                            onChange={(n) =>
+                              setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: String(n) } : x)))
+                            }
+                          />
+                        </LineItemsCell>
+                      ) : (
+                        <CompositePartHoursCell item={itemById.get(r.child_item)} />
+                      )}
+                      <LineItemsRemoveCell
+                        label={tModal("removeComponent")}
+                        disabled={submitting || (componentTab === "parts" && rows.length <= 1)}
+                        onRemove={() => removeRow(r.id)}
                       />
-                    </div>
-                    <div className="w-[5.5rem] shrink-0">
-                      <span className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">{tModal("componentQuantity")}</span>
-                      <NumericInput
-                        integer
-                        value={r.quantity}
-                        onChange={(v) => setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: v } : x)))}
-                        disabled={submitting}
-                      />
-                    </div>
-                    <div className="flex shrink-0 gap-2 pb-px">
-                      <AppButton type="button" variant="secondary" size="sm" onClick={() => removeRow(r.id)} disabled={submitting || rows.length <= 1}>{tModal("removeComponent")}</AppButton>
-                      {idx === rows.length - 1 ? <AppButton type="button" variant="secondary" size="sm" onClick={() => setRows((prev) => [...prev, { id: nextRowId(), child_item: "", quantity: "1" }])} disabled={submitting}>{tModal("addComponent")}</AppButton> : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    </LineItemsRow>
+                  ))}
+                </LineItemsTable>
+                <LineItemsAddBar>
+                  <LineItemsAddButton
+                    disabled={submitting}
+                    onClick={() =>
+                      setRows((prev) => [
+                        ...prev,
+                        { id: nextRowId(), child_item: "", quantity: "1", kind: componentTab },
+                      ])
+                    }
+                  >
+                    {componentTab === "labour" ? "Add labour" : tModal("addComponent")}
+                  </LineItemsAddButton>
+                </LineItemsAddBar>
+              </LineItemsCard>
               {componentsInvalid ? <FieldErrorText>{tModal("atLeastOneComponentError")}</FieldErrorText> : null}
-            </FormSubsection>
+            </div>
             <div className="space-y-3">
               <FormFieldRow cols="2" from="md" className="gap-4">
                 <FieldGroup label={tModal("costPrice")} htmlFor={costId} required>
@@ -1321,63 +1430,86 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
               </FormFieldRow>
             </div>
             <FormSubsection title={tModal("attachments")}>
-              <div className="flex items-center gap-2">
-                <input
-                  ref={attachmentInputRef}
-                  type="file"
-                  multiple
-                  className="sr-only"
-                  disabled={submitting}
-                  onChange={(e) => onAttachmentFilesSelected(e.target.files)}
-                />
-                <AppButton
+              <input
+                ref={attachmentInputRef}
+                type="file"
+                multiple
+                className="sr-only"
+                disabled={submitting}
+                onChange={(e) => onAttachmentFilesSelected(e.target.files)}
+              />
+              {visibleAttachments.length > 0 ? (
+                <div className="overflow-hidden rounded-lg border border-slate-200/90 bg-white dark:border-slate-700 dark:bg-slate-950">
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {visibleAttachments.map((draft) => {
+                      const href = attachmentUrl(draft);
+                      return (
+                        <li
+                          key={draft.key}
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <Paperclip className="size-4 shrink-0 text-slate-400" aria-hidden />
+                            {href ? (
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="min-w-0 truncate font-medium text-[color:var(--dash-accent,#2563eb)] underline-offset-2 hover:underline"
+                              >
+                                {attachmentLabel(draft)}
+                              </a>
+                            ) : (
+                              <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-100">
+                                {attachmentLabel(draft)}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => removeAttachment(draft.key)}
+                            aria-label={tModal("removeAttachment")}
+                            title={tModal("removeAttachment")}
+                            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-red-500 transition hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                          >
+                            <X className="size-4" aria-hidden />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="border-t border-slate-100 px-3.5 py-2 dark:border-slate-800">
+                    <AppButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={submitting}
+                      onClick={() => attachmentInputRef.current?.click()}
+                      className="gap-1.5"
+                    >
+                      <Upload className="size-3.5" aria-hidden />
+                      {tModal("addAttachments")}
+                    </AppButton>
+                  </div>
+                </div>
+              ) : (
+                <button
                   type="button"
-                  variant="secondary"
-                  size="sm"
                   disabled={submitting}
                   onClick={() => attachmentInputRef.current?.click()}
+                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-4 py-3.5 text-left transition hover:border-slate-300 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900/40 dark:hover:border-slate-600"
                 >
-                  {tModal("addAttachments")}
-                </AppButton>
-              </div>
-              {visibleAttachments.length > 0 ? (
-                <ul className="mt-3 space-y-2">
-                  {visibleAttachments.map((draft) => {
-                    const href = attachmentUrl(draft);
-                    return (
-                      <li
-                        key={draft.key}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm dark:border-slate-700"
-                      >
-                        {href ? (
-                          <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="min-w-0 truncate text-blue-600 underline-offset-2 hover:underline"
-                          >
-                            {attachmentLabel(draft)}
-                          </a>
-                        ) : (
-                          <span className="min-w-0 truncate text-slate-800 dark:text-slate-100">
-                            {attachmentLabel(draft)}
-                          </span>
-                        )}
-                        <AppButton
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          className="!px-2"
-                          disabled={submitting}
-                          onClick={() => removeAttachment(draft.key)}
-                        >
-                          {tModal("removeAttachment")}
-                        </AppButton>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[color:var(--dash-accent,#111111)]/10 text-[color:var(--dash-accent,#111111)]">
+                      <Upload className="size-4" aria-hidden />
+                    </span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                      {tModal("addAttachments")}
+                    </span>
+                  </div>
+                </button>
+              )}
             </FormSubsection>
           </form>
         )}

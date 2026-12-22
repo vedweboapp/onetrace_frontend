@@ -18,11 +18,23 @@ import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
 import {
   EntityDetailDeleteEditActions,
   EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
 } from "@/shared/components/entity";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { ConfirmDialog, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { ConfirmDialog, type AppTabItem } from "@/shared/ui";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import {
+  detailCardRefName,
+  detailCardText,
+} from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 
 type Props = {
@@ -37,7 +49,6 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
   const tAudit = useTranslations("Dashboard.auditTrails");
   const router = useRouter();
   const tabsStorageKey = useTabOrderStorageKey("compositeItemDetail");
-  const [activeTab, setActiveTab] = React.useState("details");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [detailForDelete, setDetailForDelete] = React.useState<CompositeItem | null>(null);
@@ -56,13 +67,25 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
 
   const detailTabs = React.useMemo<AppTabItem[]>(
     () => [
-      { id: "details", label: tAudit("tabDetails") },
-      { id: "attachments", label: tCommon("attachmentsTab.title") },
-      { id: "notes", label: tCommon("notesTab.title") },
+      { id: "details", label: tCommon("relatedList.overview") },
       { id: "timeline", label: tAudit("tabTimeline") },
     ],
     [tAudit, tCommon],
   );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
+      { id: "attachments", label: tCommon("attachmentsTab.title") },
+      { id: "notes", label: tCommon("notesTab.title") },
+    ],
+    [tCommon],
+  );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "details",
+  });
 
   return (
     <EntityDetailScreen
@@ -87,15 +110,42 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
         backAria: t("detail.backAria"),
         retry: tItems("detail.retry"),
       }}
+      showSummary={activeTab === "details"}
+      summary={(detail) => (
+        <DetailBusinessCard
+          avatar={<DetailBusinessCardAvatar label={detail.name} />}
+          title={detail.name}
+          fields={[
+            { key: "name", label: t("table.name"), value: detailCardText(detail.name) },
+            { key: "sku", label: t("modal.sku"), value: detailCardText(detail.sku) },
+            {
+              key: "group",
+              label: t("table.group"),
+              value: detailCardRefName(detail.group),
+            },
+            {
+              key: "components",
+              label: t("table.componentCount"),
+              value: detailCardText(detail.components?.length ?? 0),
+            },
+            {
+              key: "sell",
+              label: tItems("table.prices"),
+              value: detailCardText(detail.selling_price),
+            },
+          ]}
+        />
+      )}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={setActiveTab}
+          onValueChange={changeTab}
+          overviewTabId="details"
           storageKey={tabsStorageKey}
           ariaLabel={t("detail.backAria")}
           panelIdPrefix="composite-item-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
       }
       actions={({ detail, listBack }) => (
@@ -125,18 +175,26 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
       }
     >
       {({ detail, dateFmt, retry }) =>
-        activeTab === "attachments" ? (
-          <CompositeItemAttachmentsTab detail={detail} onSaved={retry} />
-        ) : activeTab === "notes" ? (
-          <EntityNotesTab detailPath={ITEM_PATHS.detail(detail.id)} />
-        ) : activeTab === "timeline" ? (
+        activeTab === "timeline" ? (
           <EntityAuditTimeline
             module={AUDIT_TRAIL_MODULES.compositeItem}
             objectId={detail.id}
             dateFmt={dateFmt}
           />
         ) : (
-          <ItemDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
+          <EntityRelatedListLayout
+            scope="compositeItem"
+            overview={<ItemDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />}
+            sections={related.map((s) => ({
+              ...s,
+              render: () =>
+                s.id === "attachments" ? (
+                  <CompositeItemAttachmentsTab detail={detail} onSaved={retry} />
+                ) : (
+                  <EntityNotesTab detailPath={ITEM_PATHS.detail(detail.id)} />
+                ),
+            }))}
+          />
         )
       }
     </EntityDetailScreen>

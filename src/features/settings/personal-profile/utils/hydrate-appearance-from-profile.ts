@@ -1,4 +1,7 @@
-import { useDashboardAppearanceStore } from "../store/dashboard-appearance.store";
+import {
+  RECOMMENDED_DASHBOARD_APPEARANCE,
+  useDashboardAppearanceStore,
+} from "../store/dashboard-appearance.store";
 import { appearanceStoreFromApiPreferences, type ApiAppearancePreferences } from "./appearance-preferences.util";
 import { useTabLayoutsStore } from "@/shared/store/tab-layouts.store";
 import { writeStoredTabLayout } from "@/shared/utils/tab-layout.util";
@@ -16,13 +19,14 @@ function syncLayoutsToLocalStorage(layouts: Record<string, { order: string[]; hi
 export function hydrateAppearanceFromProfile(
   preferences: ApiAppearancePreferences | null | undefined,
 ): { themeMode?: "light" | "dark"; language?: string } {
+  // Backend is the source of truth; any field it omits falls back to the defaults
+  // (never to a previous login's cached local values).
   const patch = appearanceStoreFromApiPreferences(preferences);
-  if (Object.keys(patch).length > 0) {
-    useDashboardAppearanceStore.setState((state) => ({
-      ...state,
-      ...patch,
-    }));
-  }
+  useDashboardAppearanceStore.setState((state) => ({
+    ...state,
+    ...RECOMMENDED_DASHBOARD_APPEARANCE,
+    ...patch,
+  }));
 
   useTabLayoutsStore.getState().setApiPreferencesCache(preferences ?? null);
   // Always replace (never merge previous user). Empty → appearance catalog defaults apply.

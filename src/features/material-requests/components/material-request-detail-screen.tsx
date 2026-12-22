@@ -10,6 +10,11 @@ import { MATERIAL_REQUEST_PATHS } from "@/features/material-requests/api/materia
 import { MaterialRequestDetailBody } from "@/features/material-requests/components/material-request-detail-body";
 import { MaterialRequestDispatchesTab } from "@/features/material-requests/components/material-request-dispatches-tab";
 import type { MaterialRequestDetail } from "@/features/material-requests/types/material-request.types";
+import {
+  materialRequestJobLabel,
+  materialRequestWorkerLabel,
+  nestedId,
+} from "@/features/material-requests/utils/material-request-nested-fields.util";
 import { loadTechnicianOptions } from "@/features/jobs/utils/load-technician-options.util";
 import { MaterialRequestAttachmentsTab } from "./material-request-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
@@ -19,14 +24,23 @@ import {
   EntityDetailErrorState,
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
 } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { buildPathWithStoredBack } from "@/shared/utils/detail-from-list.util";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { AppButton, CustomizableAppTabs } from "@/shared/ui";
-import { cn } from "@/core/utils/http.util";
+import { AppButton } from "@/shared/ui";
+import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 
 type Props = {
   materialRequestId: number;
@@ -41,7 +55,6 @@ export function MaterialRequestDetailScreen({ materialRequestId }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const tabsStorageKey = useTabOrderStorageKey("materialRequestDetail");
-  const [activeTab, setActiveTab] = React.useState("overview");
   const dueFmt = React.useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
@@ -81,13 +94,25 @@ export function MaterialRequestDetailScreen({ materialRequestId }: Props) {
   const detailTabs = React.useMemo(
     () => [
       { id: "overview", label: t("detail.tabOverview") },
+      { id: "timeline", label: tAudit("tabTimeline") },
+    ],
+    [t, tAudit],
+  );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
       { id: "dispatches", label: t("detail.tabDispatches") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
-      { id: "timeline", label: tAudit("tabTimeline") },
     ],
-    [t, tAudit, tCommon],
+    [t, tCommon],
   );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "overview",
+  });
 
   return (
     <EntityDetailScreen<MaterialRequestDetail>
@@ -109,15 +134,56 @@ export function MaterialRequestDetailScreen({ materialRequestId }: Props) {
           ]}
         />
       )}
+      showSummary={activeTab === "overview"}
+      summary={(detail) => {
+        const workerId = nestedId(detail.worker_name);
+        return (
+          <DetailBusinessCard
+            avatar={<DetailBusinessCardAvatar label={detail.request_number || "Request"} />}
+            title={detail.request_number}
+            fields={[
+              {
+                key: "number",
+                label: t("table.requestNumber"),
+                value: detailCardText(detail.request_number),
+              },
+              {
+                key: "job",
+                label: t("table.jobName"),
+                value: materialRequestJobLabel(detail),
+              },
+              {
+                key: "worker",
+                label: t("fields.workerName"),
+                value: materialRequestWorkerLabel(
+                  detail.worker_name,
+                  workerId != null ? workerNames[workerId] : undefined,
+                ),
+              },
+              {
+                key: "requestedDate",
+                label: t("fields.requestedDate"),
+                value: formatFlexibleApiDate(detail.requested_date, dueFmt) || "—",
+              },
+              {
+                key: "status",
+                label: t("fields.status"),
+                value: detailCardText(statusLabel(detail.status)),
+              },
+            ]}
+          />
+        );
+      }}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={setActiveTab}
+          onValueChange={changeTab}
+          overviewTabId="overview"
           storageKey={tabsStorageKey}
           ariaLabel={t("detail.tabsAria")}
           panelIdPrefix="material-request-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
       }
       actions={({ listBack }) => (
@@ -139,10 +205,7 @@ export function MaterialRequestDetailScreen({ materialRequestId }: Props) {
           role="tabpanel"
           id={`material-request-detail-tab-${activeTab}`}
           aria-labelledby={`material-request-detail-tab-trigger-${activeTab}`}
-          className={cn(
-            entityDetailTabPanelClassName,
-            activeTab === "dispatches" && "flex min-h-0 flex-1 flex-col",
-          )}
+          className={entityDetailTabPanelClassName}
         >
           {loading ? (
             <EntityDetailLoadingSkeleton />
@@ -157,24 +220,34 @@ export function MaterialRequestDetailScreen({ materialRequestId }: Props) {
                     ? detail.worker_name.id
                     : undefined;
               return (
-                <MaterialRequestDetailBody
-                  detail={detail}
-                  workerName={workerId != null ? workerNames[workerId] : undefined}
-                  dateFmt={dateFmt}
-                  dueFmt={dueFmt}
-                  statusLabel={statusLabel(detail.status)}
-                  statusRow={statusRowFor(detail.status)}
-                  statusOptions={statusOptions}
-                  onSaved={retry}
+                <EntityRelatedListLayout
+                  scope="materialRequest"
+                  overview={
+                    <MaterialRequestDetailBody
+                      detail={detail}
+                      workerName={workerId != null ? workerNames[workerId] : undefined}
+                      dateFmt={dateFmt}
+                      dueFmt={dueFmt}
+                      statusLabel={statusLabel(detail.status)}
+                      statusRow={statusRowFor(detail.status)}
+                      statusOptions={statusOptions}
+                      onSaved={retry}
+                    />
+                  }
+                  sections={related.map((s) => ({
+                    ...s,
+                    render: () =>
+                      s.id === "dispatches" ? (
+                        <MaterialRequestDispatchesTab materialRequestId={detail.id} />
+                      ) : s.id === "attachments" ? (
+                        <MaterialRequestAttachmentsTab detail={detail} onSaved={retry} />
+                      ) : (
+                        <EntityNotesTab detailPath={MATERIAL_REQUEST_PATHS.detail(detail.id)} />
+                      ),
+                  }))}
                 />
               );
             })()
-          ) : detail && activeTab === "dispatches" ? (
-            <MaterialRequestDispatchesTab materialRequestId={detail.id} />
-          ) : detail && activeTab === "attachments" ? (
-            <MaterialRequestAttachmentsTab detail={detail} onSaved={retry} />
-          ) : detail && activeTab === "notes" ? (
-            <EntityNotesTab detailPath={MATERIAL_REQUEST_PATHS.detail(detail.id)} />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.materialRequest}

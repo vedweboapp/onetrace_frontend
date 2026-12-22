@@ -1,7 +1,6 @@
 "use client";
 
-import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { AppButton, CustomizableAppTabs } from "@/shared/ui";
+import { AppButton, AppTabs } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 import React from "react";
 
@@ -28,21 +27,18 @@ const CompanySettingsHeader = ({
   showEdit = true,
   ariaLabel = "Company settings sections",
 }: Props) => {
-  const tabsStorageKey = useTabOrderStorageKey("companySettings");
-
   return (
     <div
       className={cn(
         "relative z-10 -mx-1 flex shrink-0 items-end justify-between gap-3 px-1 pb-3 pt-1",
         // Opaque chrome so scrolling body content never peeks above the tabs.
-        "bg-slate-50 dark:bg-slate-950",
+        "bg-white dark:bg-slate-950",
       )}
     >
-      <CustomizableAppTabs
+      <AppTabs
         tabs={tabs}
         value={activeTab}
         onValueChange={onTabChange}
-        storageKey={tabsStorageKey}
         ariaLabel={ariaLabel}
         className="relative z-10 min-w-0 flex-1"
       />

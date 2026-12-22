@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { Package } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { DetailEntityLink, DetailSystemMetadataSection } from "@/shared/components/entity";
+import { DetailEntityLink, DetailRelatedSection, DetailSystemMetadataSection } from "@/shared/components/entity";
 import { DetailUserAttribution, normalizeDetailAuditUser } from "@/shared/components/entity/entity-detail-fields";
 import type { DispatchDetail } from "@/features/dispatches/types/dispatch.types";
 import { dispatchWorkerLabel } from "@/features/dispatches/utils/dispatch-display.util";
@@ -67,7 +68,7 @@ export function DispatchDetailBody({ detail, dateFmt, dueFmt }: Props) {
         </DetailMetricsGrid>
       </DetailPanelCard>
 
-      <DetailPanelCard title={t("detail.sectionItems")}>
+      <DetailRelatedSection id="items" title={t("detail.sectionItems")} icon={Package} count={detail.lines.length}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
@@ -113,7 +114,7 @@ export function DispatchDetailBody({ detail, dateFmt, dueFmt }: Props) {
             </tbody>
           </table>
         </div>
-      </DetailPanelCard>
+      </DetailRelatedSection>
 
       <DetailSystemMetadataSection
         createdAt={detail.created_at ?? new Date().toISOString()}

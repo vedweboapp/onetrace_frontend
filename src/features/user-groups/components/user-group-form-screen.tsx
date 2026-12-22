@@ -30,6 +30,7 @@ import {
   FieldGroup,
   SurfaceShell,
   surfaceInputClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 type MemberOption = { id: number; label: string; subtitle?: string };
@@ -186,7 +187,7 @@ export function UserGroupFormScreen({ mode, groupId }: { mode: "create" | "edit"
         }
       />
 
-      <SurfaceShell className="mt-3">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {screenError ? (
           <p className="p-6 text-sm text-red-600 dark:text-red-400">{screenError}</p>
         ) : loadingExisting ? (
@@ -195,7 +196,7 @@ export function UserGroupFormScreen({ mode, groupId }: { mode: "create" | "edit"
             <div className="h-40 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
           </div>
         ) : (
-          <div className="space-y-5 p-4 sm:p-6">
+          <div className="dashboard-form-body">
             <FieldGroup
               label={
                 <span>

@@ -44,6 +44,10 @@ export type EntityDetailScreenProps<T> = {
   entityId: number;
   listSection: DashboardListSection;
   listRoute: string;
+  /** Override resolved list back href (e.g. quote-embedded catalogue). */
+  listBackHref?: string;
+  /** Prefer over listBackHref when staying in-host. */
+  onBack?: () => void;
   labels: EntityDetailScreenLabels;
   loadError: string;
   fetch: (id: number) => Promise<T>;
@@ -56,6 +60,16 @@ export type EntityDetailScreenProps<T> = {
     reloadQuiet: () => Promise<void>;
   }) => ReactNode;
   headerExtension?: ReactNode;
+  /**
+   * Glanceable summary / business card under tabs.
+   * Prefer gating with `showSummary` so it only appears on Details/Overview.
+   */
+  summary?: (
+    detail: T,
+    ctx: { retry: () => void; reloadQuiet: () => Promise<void> },
+  ) => ReactNode;
+  /** When false, hide `summary` (use for non-details tabs). Defaults to true. */
+  showSummary?: boolean;
   children?: (ctx: { detail: T; dateFmt: Intl.DateTimeFormat; retry: () => void }) => ReactNode;
   renderSurface?: (ctx: EntityDetailScreenContext<T>) => ReactNode;
   onDetailChange?: (detail: T | null) => void;
@@ -64,6 +78,14 @@ export type EntityDetailScreenProps<T> = {
   /** When false, skip the white SurfaceShell wrapper (e.g. full scheduling calendar). */
   wrapSurface?: boolean;
 };
+
+export type EntityDetailSummaryContextValue = {
+  summary: ReactNode;
+  claimSummary: () => () => void;
+};
+
+export const EntityDetailSummaryContext =
+  React.createContext<EntityDetailSummaryContextValue | null>(null);
 
 /**
  * Shared entity detail chrome.
@@ -75,6 +97,8 @@ export function EntityDetailScreen<T>({
   entityId,
   listSection,
   listRoute,
+  listBackHref,
+  onBack,
   labels,
   loadError,
   fetch,
@@ -84,12 +108,15 @@ export function EntityDetailScreen<T>({
   children,
   renderSurface,
   headerExtension,
+  summary,
+  showSummary = true,
   onDetailChange,
   footer,
   className,
   wrapSurface = true,
 }: EntityDetailScreenProps<T>) {
-  const listBack = useEntityDetailBack(listSection, listRoute);
+  const resolvedListBack = useEntityDetailBack(listSection, listRoute);
+  const listBack = listBackHref ?? resolvedListBack;
   const { detail, loading, error, notFound, retry, reloadQuiet, dateFmt } = useEntityDetailScreen({
     entityId,
     fetch,
@@ -124,6 +151,22 @@ export function EntityDetailScreen<T>({
       children({ detail, dateFmt, retry })
     ) : null;
 
+  const [summaryClaimedCount, setSummaryClaimedCount] = React.useState(0);
+  const claimSummary = React.useCallback(() => {
+    setSummaryClaimedCount((c) => c + 1);
+    return () => setSummaryClaimedCount((c) => Math.max(0, c - 1));
+  }, []);
+
+  const summaryNode =
+    !loading && !error && !notFound && detail && summary && showSummary
+      ? summary(detail, { retry, reloadQuiet })
+      : null;
+
+  const summaryContextValue = React.useMemo<EntityDetailSummaryContextValue>(
+    () => ({ summary: summaryNode, claimSummary }),
+    [summaryNode, claimSummary],
+  );
+
   const surfaceBody = notFound
     ? notFoundSurface
     : renderSurface
@@ -132,33 +175,42 @@ export function EntityDetailScreen<T>({
         )
       : defaultSurface;
 
+  const renderTopSummary = summaryNode && summaryClaimedCount === 0;
+
   return (
-    <div className={cn(entityDetailPageClassName, "pb-8 sm:pb-10", className)}>
-      <DetailPageHeader
-        title={title}
-        titleLoading={titleLoading}
-        backHref={listBack}
-        backAriaLabel={labels.backAria}
-        subtitle={detail && subtitle ? subtitle(detail) : undefined}
-        extension={headerExtension}
-        actions={
-          !loading && !error && !notFound && detail && actions
-            ? actions({ detail, listBack, retry, reloadQuiet })
-            : null
-        }
-      />
+    <EntityDetailSummaryContext.Provider value={summaryContextValue}>
+      <div className={cn(entityDetailPageClassName, "pb-4", className)}>
+        <DetailPageHeader
+          title={title}
+          titleLoading={titleLoading}
+          backHref={onBack ? null : listBack}
+          onBack={onBack}
+          backAriaLabel={labels.backAria}
+          subtitle={detail && subtitle ? subtitle(detail) : undefined}
+          extension={headerExtension}
+          actions={
+            !loading && !error && !notFound && detail && actions
+              ? actions({ detail, listBack, retry, reloadQuiet })
+              : null
+          }
+        />
 
-      {wrapSurface ? (
-        <SurfaceShell className={cn(detailRecordSurfaceShellClassName, entityDetailSurfaceClassName)}>
-          <div className={cn(detailRecordInnerClassName, entityDetailSurfaceInnerClassName)}>
+        {wrapSurface ? (
+          <SurfaceShell className={cn(detailRecordSurfaceShellClassName, entityDetailSurfaceClassName)}>
+            <div className={cn(detailRecordInnerClassName, entityDetailSurfaceInnerClassName)}>
+              {renderTopSummary ? summaryNode : null}
+              {surfaceBody}
+            </div>
+          </SurfaceShell>
+        ) : (
+          <>
+            {renderTopSummary ? summaryNode : null}
             {surfaceBody}
-          </div>
-        </SurfaceShell>
-      ) : (
-        surfaceBody
-      )}
+          </>
+        )}
 
-      {footer}
-    </div>
+        {footer}
+      </div>
+    </EntityDetailSummaryContext.Provider>
   );
 }

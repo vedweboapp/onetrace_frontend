@@ -7,6 +7,8 @@ import { cn } from "@/core/utils/http.util";
 export type EntityPathSegment = {
   label: string;
   href?: string;
+  /** Prefer over href when staying in-host (e.g. quote-embedded catalogue). */
+  onClick?: () => void;
 };
 
 type Props = {
@@ -45,7 +47,20 @@ export function EntityPathBreadcrumb({
                 /
               </span>
             ) : null}
-            {segment.href && !isLast ? (
+            {!isLast && segment.onClick ? (
+              <button
+                type="button"
+                onClick={segment.onClick}
+                className={cn(
+                  "min-w-0 truncate transition hover:underline",
+                  compact
+                    ? "font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+                    : "font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100",
+                )}
+              >
+                {segment.label}
+              </button>
+            ) : segment.href && !isLast ? (
               <Link
                 href={segment.href}
                 className={cn(

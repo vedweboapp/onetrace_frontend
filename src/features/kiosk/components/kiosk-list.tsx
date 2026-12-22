@@ -145,7 +145,7 @@ export const KioskList = () => {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col bg-slate-50/50 p-6 dark:bg-slate-950">
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-white px-4 pt-4 pb-6 lg:px-5 dark:bg-slate-950">
       {/* Header bar with Search and Create Button */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="w-full max-w-sm">
@@ -224,7 +224,7 @@ export const KioskList = () => {
                     <th className="px-4 py-3.5">Questions</th>
                     <th className="px-4 py-3.5">Status</th>
                     <th className="px-4 py-3.5">Created</th>
-                    <th className="py-3.5 pl-4 pr-6 text-right">Actions</th>
+                    <th className="w-28 py-3.5 pl-4 pr-6 text-right" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -244,7 +244,7 @@ export const KioskList = () => {
                               <LayoutList className="size-4" />
                             </div>
                             <div>
-                              <p className="font-semibold text-slate-900 dark:text-white leading-tight">
+                              <p className="font-semibold leading-tight text-[color:var(--dash-accent)] hover:underline">
                                 {row.name}
                               </p>
                               {row.description && (
@@ -295,59 +295,50 @@ export const KioskList = () => {
                               ? dateFmt.format(new Date(row.created_at))
                               : "—"}
                           </div>
-                          <div className="text-[11px] text-slate-400">
-                            {userLabel(row.created_by)}
-                          </div>
+                          {userLabel(row.created_by) !== "—" ? (
+                            <div className="text-[11px] text-slate-400">
+                              {userLabel(row.created_by)}
+                            </div>
+                          ) : null}
                         </td>
 
                         {/* Actions */}
                         <td
-                          className="py-4 pl-4 pr-6 text-right"
+                          className="w-28 py-4 pl-4 pr-6 text-right"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <DataTableRowActionsMenu
-                            menuAriaLabel="Kiosk options"
-                            items={
-                              activeTab === "drafts"
-                                ? [
-                                    {
-                                      id: "edit",
-                                      label: "Edit Kiosk",
-                                      icon: Edit2,
-                                      onSelect: () => handleEdit(row.id),
-                                    },
-                                    {
-                                      id: "publish",
-                                      label: "Publish",
-                                      icon: Send,
-                                      onSelect: () => void handlePublish(row.id),
-                                      disabled: publishingId === row.id,
-                                    },
-                                    {
-                                      id: "delete",
-                                      label: "Delete",
-                                      icon: Trash2,
-                                      tone: "danger",
-                                      onSelect: () => handleDelete(row.id),
-                                    },
-                                  ]
-                                : [
-                                    {
-                                      id: "edit",
-                                      label: "Edit Kiosk",
-                                      icon: Edit2,
-                                      onSelect: () => handleEdit(row.id),
-                                    },
-                                    {
-                                      id: "delete",
-                                      label: "Delete",
-                                      icon: Trash2,
-                                      tone: "danger",
-                                      onSelect: () => handleDelete(row.id),
-                                    },
-                                  ]
-                            }
-                          />
+                          <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                            {activeTab === "drafts" ? (
+                              <button
+                                type="button"
+                                disabled={publishingId === row.id}
+                                onClick={() => void handlePublish(row.id)}
+                                title="Publish"
+                                aria-label="Publish"
+                                className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-[color:var(--dash-accent)] disabled:opacity-50 dark:hover:bg-slate-800"
+                              >
+                                <Send className="size-3.5" />
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => handleEdit(row.id)}
+                              title="Edit Kiosk"
+                              aria-label="Edit Kiosk"
+                              className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                            >
+                              <Edit2 className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(row.id)}
+                              title="Delete"
+                              aria-label="Delete"
+                              className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );

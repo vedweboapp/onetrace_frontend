@@ -8,6 +8,7 @@ import { DashboardChromeSlot } from "@/features/dashboard/components/dashboard-c
 import { DashboardHeader } from "@/features/dashboard/components/dashboard-header";
 import { DashboardPageScrollHost } from "@/features/dashboard/components/dashboard-page-scroll-host";
 import { DashboardSidebar } from "@/features/dashboard/components/dashboard-sidebar";
+import { BarcodeJobsFloatingStatus } from "@/features/items/components/barcode-jobs-floating-status";
 import { useDashboardAppearanceStore } from "@/features/settings/personal-profile/store/dashboard-appearance.store";
 
 type Props = {
@@ -46,7 +47,7 @@ export function DashboardShellLayout({ children }: Props) {
   );
 
   const main = (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-slate-950">
       {/*
         Scroll host picks mode from page markers (CSS :has):
         - list / fill pages: lock height, scroll inside the table only
@@ -72,6 +73,7 @@ export function DashboardShellLayout({ children }: Props) {
     >
       {sidebar}
       {contentColumn}
+      <BarcodeJobsFloatingStatus />
     </div>
   );
 }

@@ -4,18 +4,12 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { updateContact } from "@/features/contacts/api/contact.api";
 import type { Contact } from "@/features/contacts/types/contact.types";
-import {
-  getContactClientId,
-  getContactType,
-  getContactVendorId,
-} from "@/features/contacts/utils/contact-nested-fields.util";
-import { formatContactName } from "@/features/contacts/utils/contact-name.util";
+import { ContactBusinessCard } from "@/features/contacts/components/contact-business-card";
 import { resolveContactAddresses } from "@/features/contacts/utils/contact-form-map";
-import { DetailEntityLink, DetailSystemMetadataSection } from "@/shared/components/entity";
+import { DetailSystemMetadataSection } from "@/shared/components/entity";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import { DetailEntityAddressFields } from "@/shared/components/layout/detail-entity-address-fields";
 import {
-  DetailActiveStatusField,
   DetailMetricsGrid,
   DetailPagePadding,
   DetailPanelCard,
@@ -23,7 +17,6 @@ import {
   detailPageStackClassName,
 } from "@/shared/components/layout/detail-metric-card";
 import { entityAddressTypeOptions, sortEntityAddressesForDisplay } from "@/shared/form/entity-address-form.util";
-import { routes } from "@/shared/config/routes";
 import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
 import type { CheckmarkSelectOption } from "@/shared/ui/checkmark-select";
 
@@ -51,9 +44,6 @@ export function ContactDetailBody({
   const t = useTranslations("Dashboard.contacts");
   const tMeta = useTranslations("Dashboard.common.detail");
   const tActions = useTranslations("Dashboard.common.actions");
-  const contactType = getContactType(detail);
-  const clientId = getContactClientId(detail);
-  const vendorId = getContactVendorId(detail);
 
   const addresses = resolveContactAddresses(detail);
   const sortedAddresses = React.useMemo(() => sortEntityAddressesForDisplay(addresses), [addresses]);
@@ -100,63 +90,18 @@ export function ContactDetailBody({
   return (
     <DetailPagePadding className={detailPageBodyPaddingClassName}>
       <div className={detailPageStackClassName}>
+        <ContactBusinessCard
+          detail={detail}
+          clientName={clientName}
+          vendorName={vendorName}
+          clientOptions={clientOptions}
+          vendorOptions={vendorOptions}
+          contactTypeOptions={contactTypeOptions}
+          onSaved={onSaved}
+        />
+
         <DetailPanelCard title={t("detail.sectionOverview")} variant="flat">
           <DetailMetricsGrid>
-            <DetailEditableField
-              label={t("fields.contactType")}
-              value={contactType}
-              kind="select"
-              options={contactTypeOptions}
-              required
-              locked
-              requiredMessage={t("validation.contactType")}
-              editAriaLabel={tActions("edit")}
-            >
-              {contactType === "vendor" ? t("tabs.vendor") : t("tabs.client")}
-            </DetailEditableField>
-
-            {contactType === "vendor" ? (
-              <DetailEditableField
-                label={t("fields.vendor")}
-                value={vendorId != null ? String(vendorId) : ""}
-                kind="select"
-                options={vendorOptions}
-                selectSearchable
-                required
-                requiredMessage={t("validation.vendor")}
-                editAriaLabel={tActions("edit")}
-                onSave={(next) => patchField({ vendor: Number(next), contact_type: "vendor" })}
-              >
-                {vendorId ? (
-                  <DetailEntityLink href={`${routes.dashboard.vendors}/${vendorId}`}>
-                    {vendorName ?? "—"}
-                  </DetailEntityLink>
-                ) : (
-                  vendorName ?? "—"
-                )}
-              </DetailEditableField>
-            ) : (
-              <DetailEditableField
-                label={t("fields.client")}
-                value={clientId != null ? String(clientId) : ""}
-                kind="select"
-                options={clientOptions}
-                selectSearchable
-                required
-                requiredMessage={t("validation.client")}
-                editAriaLabel={tActions("edit")}
-                onSave={(next) => patchField({ client: Number(next), contact_type: "client" })}
-              >
-                {clientId ? (
-                  <DetailEntityLink href={`${routes.dashboard.clients}/${clientId}`}>
-                    {clientName ?? "—"}
-                  </DetailEntityLink>
-                ) : (
-                  clientName ?? "—"
-                )}
-              </DetailEditableField>
-            )}
-
             <DetailEditableField
               label={t("fields.firstName")}
               value={detail.first_name ?? ""}
@@ -180,39 +125,6 @@ export function ContactDetailBody({
             >
               {detail.last_name?.trim() || "—"}
             </DetailEditableField>
-
-            <DetailEditableField
-              label={t("fields.phone")}
-              value={detail.phone ?? ""}
-              kind="tel"
-              required
-              requiredMessage={t("validation.phoneInvalid")}
-              editAriaLabel={tActions("edit")}
-              onSave={(next) => patchField({ phone: next })}
-            >
-              {detail.phone?.trim() ? detail.phone : null}
-            </DetailEditableField>
-
-            <DetailEditableField
-              label={t("fields.email")}
-              value={detail.email}
-              kind="email"
-              required
-              requiredMessage={t("validation.email")}
-              editAriaLabel={tActions("edit")}
-              onSave={(next) => patchField({ email: next })}
-            >
-              {detail.email}
-            </DetailEditableField>
-
-            <DetailActiveStatusField
-              label={t("fields.status")}
-              isActive={detail.is_active}
-              activeLabel={t("status.active")}
-              inactiveLabel={t("status.inactive")}
-              editAriaLabel={tActions("edit")}
-              onSave={(next) => patchField({ is_active: next })}
-            />
           </DetailMetricsGrid>
         </DetailPanelCard>
 

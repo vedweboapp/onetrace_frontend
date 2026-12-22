@@ -2,11 +2,9 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { usePathname, useRouter } from "@/i18n/navigation";
-import { useSearchParams } from "next/navigation";
 import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
 import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
-import { fetchClient, updateClientAttachments } from "@/features/clients/api/client.api";
+import { fetchClient } from "@/features/clients/api/client.api";
 import { CLIENT_PATHS } from "@/features/clients/api/client.paths";
 import { ClientContactsTab } from "@/features/clients/components/client-contacts-tab";
 import { ClientDetailBody } from "@/features/clients/components/client-detail-body";
@@ -20,12 +18,20 @@ import {
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
   EntityDetailTabLoadingState,
+  EntityHistoryCategorySection,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
 } from "@/shared/components/entity";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import type { AppTabItem } from "@/shared/ui";
+import type { EntityHistoryCategory } from "@/shared/components/entity/entity-history-types";
+
+const CLIENT_HISTORY: EntityHistoryCategory[] = ["jobs", "quotations", "invoices"];
 
 type Props = {
   clientId: number;
@@ -37,40 +43,37 @@ export function ClientDetailScreen({ clientId, className }: Props) {
   const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
   const tAudit = useTranslations("Dashboard.auditTrails");
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const tabsStorageKey = useTabOrderStorageKey("clientDetail");
+
   const detailTabs = React.useMemo<AppTabItem[]>(
     () => [
-      { id: "details", label: t("detail.tabs.details") },
+      { id: "details", label: tCommon("relatedList.overview") },
+      { id: "timeline", label: tAudit("tabTimeline") },
+    ],
+    [tAudit, tCommon],
+  );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
+    () => [
       { id: "contacts", label: t("detail.tabs.contacts") },
       { id: "sites", label: t("detail.tabs.sites") },
       { id: "projects", label: t("detail.tabs.projects") },
       { id: "attachments", label: t("detail.tabs.attachments") },
       { id: "notes", label: tCommon("notesTab.title") },
-      { id: "timeline", label: tAudit("tabTimeline") },
+      ...CLIENT_HISTORY.map((c) => ({
+        id: `history-${c}`,
+        label: tCommon(`historyTab.categories.${c}`),
+        defaultOpen: false,
+      })),
     ],
-    [t, tAudit, tCommon],
+    [t, tCommon],
   );
 
-  const allowedDetailTabIds = React.useMemo(() => new Set(detailTabs.map((x) => x.id)), [detailTabs]);
-
-  const tabFromUrl = searchParams.get("tab");
-  const [activeTab, setActiveTab] = React.useState(() =>
-    tabFromUrl && allowedDetailTabIds.has(tabFromUrl) ? tabFromUrl : "details",
-  );
-
-  React.useEffect(() => {
-    const tab = searchParams.get("tab");
-    if (!tab || !allowedDetailTabIds.has(tab)) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setActiveTab(tab);
-    const p = new URLSearchParams(searchParams.toString());
-    p.delete("tab");
-    const qs = p.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [searchParams, pathname, router, allowedDetailTabIds]);
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "details",
+  });
 
   return (
     <EntityDetailScreen
@@ -93,23 +96,16 @@ export function ClientDetailScreen({ clientId, className }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
-
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={(tab) => {
-            setActiveTab(tab);
-            const p = new URLSearchParams(searchParams.toString());
-            if (tab === "details") p.delete("tab");
-            else p.set("tab", tab);
-            const qs = p.toString();
-            router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-          }}
+          onValueChange={changeTab}
+          overviewTabId="details"
           storageKey={tabsStorageKey}
           ariaLabel={t("detail.tabsAria")}
           panelIdPrefix="client-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
       }
       actions={({ listBack }) => (
@@ -119,8 +115,6 @@ export function ClientDetailScreen({ clientId, className }: Props) {
           fallbackRoute={routes.dashboard.clients}
         />
       )}
-
-
       renderSurface={({ detail, loading, error, retry, dateFmt }) => (
         <div
           role="tabpanel"
@@ -130,17 +124,6 @@ export function ClientDetailScreen({ clientId, className }: Props) {
         >
           {loading && activeTab === "details" ? (
             <EntityDetailLoadingSkeleton fill />
-          ) : error && activeTab === "details" ? (
-            <EntityDetailErrorState
-              fill
-              message={error}
-              retryLabel={t("detail.retry")}
-              onRetry={retry}
-            />
-          ) : detail && activeTab === "details" ? (
-            <ClientDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />
-          ) : loading ? (
-            <EntityDetailTabLoadingState />
           ) : error ? (
             <EntityDetailErrorState
               fill
@@ -148,16 +131,37 @@ export function ClientDetailScreen({ clientId, className }: Props) {
               retryLabel={t("detail.retry")}
               onRetry={retry}
             />
-          ) : detail && activeTab === "contacts" ? (
-            <ClientContactsTab clientId={detail.id} />
-          ) : detail && activeTab === "sites" ? (
-            <ClientSitesTab clientId={detail.id} />
-          ) : detail && activeTab === "projects" ? (
-            <ClientProjectsTab clientId={detail.id} />
-          ) : detail && activeTab === "attachments" ? (
-            <ClientAttachmentsTab detail={detail} onSaved={retry} />
-          ) : detail && activeTab === "notes" ? (
-            <EntityNotesTab detailPath={CLIENT_PATHS.detail(detail.id)} />
+          ) : loading ? (
+            <EntityDetailTabLoadingState />
+          ) : detail && activeTab === "details" ? (
+            <EntityRelatedListLayout
+              scope="client"
+              overview={<ClientDetailBody detail={detail} dateFmt={dateFmt} onSaved={retry} />}
+              sections={related.map((s) => ({
+                ...s,
+                render: () => {
+                  switch (s.id) {
+                    case "contacts":
+                      return <ClientContactsTab clientId={detail.id} />;
+                    case "sites":
+                      return <ClientSitesTab clientId={detail.id} />;
+                    case "projects":
+                      return <ClientProjectsTab clientId={detail.id} />;
+                    case "attachments":
+                      return <ClientAttachmentsTab detail={detail} onSaved={retry} />;
+                    case "notes":
+                      return <EntityNotesTab detailPath={CLIENT_PATHS.detail(detail.id)} />;
+                    default:
+                      return s.id.startsWith("history-") ? (
+                        <EntityHistoryCategorySection
+                          scope={{ kind: "client", id: detail.id }}
+                          category={s.id.slice("history-".length) as EntityHistoryCategory}
+                        />
+                      ) : null;
+                  }
+                },
+              }))}
+            />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.client}
@@ -170,5 +174,3 @@ export function ClientDetailScreen({ clientId, className }: Props) {
     />
   );
 }
-
-

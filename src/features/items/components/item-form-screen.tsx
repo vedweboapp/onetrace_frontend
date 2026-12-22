@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { fetchLabourRatesPage } from "@/features/settings/inventory/api/inventory-settings.api";
+import type { LabourRate } from "@/features/settings/inventory/types/inventory-settings.types";
+import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useFormBackUrl } from "@/shared/hooks/use-entity-detail-back";
@@ -26,7 +30,21 @@ import {
 } from "@/shared/utils/quick-create-navigation.util";
 import { sanitizeTitleInput } from "@/shared/form/field-input.util";
 import type { InputWithEndSelectOption } from "@/shared/ui";
-import { AppButton, CheckmarkSelect, DimensionsLwhInput, FieldErrorText, FieldGroup, FormFieldRow, FormSubsection, InputWithEndSelect, MoneyInput, MultiCheckSelect, NumericInput, SurfaceShell, surfaceInputClassName } from "@/shared/ui";
+import {
+  AppButton,
+  CheckmarkSelect,
+  DimensionsLwhInput,
+  FieldErrorText,
+  FieldGroup,
+  FormFieldRow,
+  FormSubsection,
+  InputWithEndSelect,
+  MoneyInput,
+  NumericInput,
+  SurfaceShell,
+  surfaceInputClassName,
+  dashboardPageSurfaceClassName,
+} from "@/shared/ui";
 import { fetchUnitTypesPage } from "@/features/unit-types/api/unit-type.api";
 import { UnitTypeFormModal } from "@/features/unit-types/components/unit-type-form-modal";
 import type { UnitType } from "@/features/unit-types/types/unit-type.types";
@@ -34,6 +52,12 @@ import { formatUnitTypeShortLabel } from "@/features/unit-types/utils/unit-type-
 import { getUnitTypeId, resolveDefaultUnitTypeSelectValue } from "@/features/items/utils/item-unit-type.util";
 import { getItemDimensionUnit, parseDimensionsInput } from "@/features/items/utils/item-dimensions-input.util";
 import { getItemVendorIds, itemVendorFallbackLabels, vendorIdsPayload } from "@/features/items/utils/item-vendors.util";
+import {
+  ItemSuppliersTable,
+  pickSupplierIntoRows,
+  vendorToSupplierOption,
+  type ItemSupplierOption,
+} from "@/features/items/components/item-suppliers-table";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 import type { DimensionUnit, ItemType, WeightUnit } from "@/features/items/types/item.types";
 import { generateServiceItemSku, resolveItemType } from "@/features/items/utils/item-type.util";
@@ -111,13 +135,51 @@ export function ItemFormScreen({ mode, itemId }: Props) {
   const [qty, setQty] = React.useState("");
   const [cost, setCost] = React.useState("");
   const [markup, setMarkup] = React.useState("0");
+  const [markupType, setMarkupType] = React.useState<"percentage" | "fixed">("percentage");
   const [sell, setSell] = React.useState("");
+  const [benefitType, setBenefitType] = React.useState<"percentage" | "fixed">("percentage");
+  const [benefitCost, setBenefitCost] = React.useState("");
+  const [marginType, setMarginType] = React.useState<"percentage" | "fixed">("percentage");
+  const [marginCost, setMarginCost] = React.useState("");
+  const [otherChargesType, setOtherChargesType] = React.useState<"percentage" | "fixed">("percentage");
+  const [otherChargesCost, setOtherChargesCost] = React.useState("");
+  const [labourRates, setLabourRates] = React.useState<LabourRate[]>([]);
+  const [selectedLabourRateId, setSelectedLabourRateId] = React.useState("");
+  const { formatMoneyValue } = useOrgCurrency();
+  const [installationHours, setInstallationHours] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [touched, setTouched] = React.useState<{ name?: boolean; sku?: boolean; cost?: boolean; sell?: boolean }>({});
   const [serverErrors, setServerErrors] = React.useState<{ name?: string; sku?: string }>({});
   const [loadingExisting, setLoadingExisting] = React.useState(isEdit);
   const [screenError, setScreenError] = React.useState<string | null>(null);
   const isService = itemType === "service";
+
+  React.useEffect(() => {
+    if (!isService) return;
+    let cancelled = false;
+    fetchLabourRatesPage(1, 50, { is_active: true, dropdown: true })
+      .then(({ items }) => {
+        if (!cancelled) setLabourRates(items);
+      })
+      .catch(() => {
+        if (!cancelled) setLabourRates([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isService]);
+
+  const labourRateOptions = React.useMemo(
+    () =>
+      labourRates.map((r) => {
+        const unit = r.rate_unit === "per_day" ? "day" : r.rate_unit === "fixed" ? "fixed" : "hr";
+        return {
+          value: String(r.id),
+          label: `${r.name} (${formatMoneyValue(r.rate)} / ${unit})`,
+        };
+      }),
+    [labourRates, formatMoneyValue],
+  );
 
   const [unitType, setUnitType] = React.useState("");
   const [unitTypeOptions, setUnitTypeOptions] = React.useState<InputWithEndSelectOption[]>([]);
@@ -147,9 +209,10 @@ export function ItemFormScreen({ mode, itemId }: Props) {
   const [weight, setWeight] = React.useState("");
   const [weightUnit, setWeightUnit] = React.useState<WeightUnit>("kg");
   const [vendorIds, setVendorIds] = React.useState<string[]>([]);
-  const [vendorOptions, setVendorOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [vendorOptions, setVendorOptions] = React.useState<ItemSupplierOption[]>([]);
   const [vendorFallbackLabels, setVendorFallbackLabels] = React.useState<Record<string, string>>({});
   const [vendorsError, setVendorsError] = React.useState<string | null>(null);
+  const pendingVendorRowRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     if (!isEdit || !itemId) return;
@@ -167,6 +230,11 @@ export function ItemFormScreen({ mode, itemId }: Props) {
           setCost(String(item.cost_price ?? 0));
           setMarkup(String(resolveItemDefaultMarkup(item)));
           setSell(String(item.selling_price ?? 0));
+          setInstallationHours(
+            item.installation_hours != null && String(item.installation_hours).trim() !== ""
+              ? String(item.installation_hours)
+              : "",
+          );
           const unitId = getUnitTypeId(item.unit_type);
           setUnitType(unitId != null ? String(unitId) : "");
           setLength(item.length != null && String(item.length).trim() !== "" ? String(item.length) : "");
@@ -233,9 +301,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     (async () => {
       setVendorsError(null);
       try {
-        const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
+        const { items } = await fetchVendorsPage(1, 100, { is_active: true });
         if (!cancelled) {
-          setVendorOptions(items.map((v) => ({ value: String(v.id), label: v.name })));
+          setVendorOptions(items.map(vendorToSupplierOption));
         }
       } catch {
         if (!cancelled) setVendorsError(tModal("vendorsLoadError"));
@@ -254,7 +322,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       qty,
       cost,
       markup,
+      markupType,
       sell,
+      installationHours,
       unitType,
       length,
       width,
@@ -271,7 +341,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       qty,
       cost,
       markup,
+      markupType,
       sell,
+      installationHours,
       unitType,
       length,
       width,
@@ -291,7 +363,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
       qty: string;
       cost: string;
       markup: string;
+      markupType?: "percentage" | "fixed";
       sell: string;
+      installationHours: string;
       unitType: string;
       length: string;
       width: string;
@@ -307,7 +381,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     if (typeof saved.qty === "string") setQty(saved.qty);
     if (typeof saved.cost === "string") setCost(saved.cost);
     if (typeof saved.markup === "string") setMarkup(saved.markup);
+    if (saved.markupType === "fixed" || saved.markupType === "percentage") setMarkupType(saved.markupType);
     if (typeof saved.sell === "string") setSell(saved.sell);
+    if (typeof saved.installationHours === "string") setInstallationHours(saved.installationHours);
     if (typeof saved.unitType === "string") setUnitType(saved.unitType);
     if (typeof saved.length === "string") setLength(saved.length);
     if (typeof saved.width === "string") setWidth(saved.width);
@@ -325,8 +401,8 @@ export function ItemFormScreen({ mode, itemId }: Props) {
   const reloadVendors = React.useCallback(async () => {
     setVendorsError(null);
     try {
-      const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
-      setVendorOptions(items.map((v) => ({ value: String(v.id), label: v.name })));
+      const { items } = await fetchVendorsPage(1, 100, { is_active: true });
+      setVendorOptions(items.map(vendorToSupplierOption));
     } catch {
       setVendorsError(tModal("vendorsLoadError"));
     }
@@ -342,12 +418,25 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     onReloadOptions: reloadVendors,
     onApplySelect: ({ selectTarget, selectId }) => {
       if (selectTarget !== "vendor") return;
-      setVendorIds((prev) => (prev.includes(selectId) ? prev : [...prev, selectId]));
+      const rowIndex = pendingVendorRowRef.current;
+      pendingVendorRowRef.current = null;
+      setVendorIds((prev) => pickSupplierIntoRows(prev, rowIndex, selectId));
     },
   });
 
-  function syncSellFromCostMarkup(nextCost: string, nextMarkup: string) {
-    setSell(String(suggestedItemSellPrice(parseItemNumber(nextCost), parseItemNumber(nextMarkup))));
+  function syncSellFromCostMarkup(
+    nextCost: string,
+    nextMarkup: string,
+    nextType: "percentage" | "fixed" = markupType,
+  ) {
+    const costN = parseItemNumber(nextCost);
+    const markupN = parseItemNumber(nextMarkup);
+    if (nextType === "fixed") {
+      const total = (Number.isFinite(costN) ? costN : 0) + (Number.isFinite(markupN) ? markupN : 0);
+      setSell(String(Math.round(total * 100) / 100));
+      return;
+    }
+    setSell(String(suggestedItemSellPrice(costN, markupN)));
   }
 
   const nameInvalid = Boolean(touched.name) && name.trim().length === 0;
@@ -397,6 +486,10 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     if (costN == null || costN < 0 || sellN == null || sellN < 0) return;
     if (qtyN < 0) return;
     if (!Number.isFinite(markupN) || markupN < 0) return;
+    const effectiveMarkupPct =
+      !isService && markupType === "fixed" && costN > 0
+        ? Math.round((markupN / costN) * 100 * 100) / 100
+        : markupN;
 
     setSubmitting(true);
     try {
@@ -406,12 +499,14 @@ export function ItemFormScreen({ mode, itemId }: Props) {
         item_type: itemType,
         quantity: qtyN,
         cost_price: costN,
-        default_markup: markupN,
+        default_markup: effectiveMarkupPct,
         selling_price: sellN,
       };
 
       const goodsExtras = isService
-        ? {}
+        ? {
+            installation_hours: installationHours.trim() ? numOrNull(installationHours) : null,
+          }
         : (() => {
             const unitTypePayload = unitTypeIdPayload(unitType);
             const dimensionsFields = dimensionsPayload(length, width, height);
@@ -476,7 +571,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -488,9 +583,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
             <p className="text-sm text-red-600 dark:text-red-400">{screenError}</p>
           </div>
         ) : (
-          <form id="item-form-screen" className="space-y-5 p-4 sm:p-6" onSubmit={(e) => void submit(e)}>
-            <FormFieldRow cols="2" from="md" className="gap-4">
-              <FieldGroup label={tModal("name")} htmlFor={nameId} required className="md:col-span-2">
+          <form id="item-form-screen" className="dashboard-form-body" onSubmit={(e) => void submit(e)}>
+            <FormFieldRow cols="2" from="md">
+              <FieldGroup label={tModal("name")} htmlFor={nameId} required>
                 <input
                   id={nameId}
                   type="text"
@@ -514,11 +609,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                   />
                 ) : null}
               </FieldGroup>
-            </FormFieldRow>
 
-            {!isService ? (
-              <>
-                <FormFieldRow cols="2" from="md" className="gap-4">
+              {!isService ? (
+                <>
                   <FieldGroup label={tModal("sku")} htmlFor={skuId} required>
                     <input
                       id={skuId}
@@ -543,11 +636,11 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       />
                     ) : null}
                   </FieldGroup>
+
                   <FieldGroup label={tModal("quantity")} htmlFor={qtyId}>
                     <NumericInput id={qtyId} integer value={qty} onChange={setQty} disabled={submitting} />
                   </FieldGroup>
-                </FormFieldRow>
-                <FormFieldRow cols="2" from="md" className="gap-4">
+
                   <FieldGroup label={tModal("unitType")} htmlFor={unitId}>
                     <CheckmarkSelect
                       id={unitId}
@@ -570,83 +663,375 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{unitTypesError}</p>
                     ) : null}
                   </FieldGroup>
-                </FormFieldRow>
-              </>
-            ) : null}
+                </>
+              ) : null}
 
-            <FormFieldRow cols="2" from="md" className="gap-4">
-              <FieldGroup label={tModal("costPrice")} htmlFor={costId} required>
-                <MoneyInput
-                  id={costId}
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  value={cost}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setCost(next);
-                    syncSellFromCostMarkup(next, markup);
-                  }}
-                  onBlur={() => setTouched((p) => ({ ...p, cost: true }))}
-                  disabled={submitting}
-                  invalid={!!costError}
-                />
-                <FieldErrorText>{costError}</FieldErrorText>
-              </FieldGroup>
-              <FieldGroup label={tModal("markup")} htmlFor={markupId}>
-                <NumericInput
-                  id={markupId}
-                  value={markup}
-                  onChange={(next) => {
-                    setMarkup(next);
-                    syncSellFromCostMarkup(cost, next);
-                  }}
-                  disabled={submitting}
-                />
-              </FieldGroup>
-            </FormFieldRow>
-            <FormFieldRow cols="2" from="md" className="gap-4">
-              <FieldGroup label={tModal("sellingPrice")} htmlFor={sellId} required>
-                <MoneyInput
-                  id={sellId}
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  value={sell}
-                  onChange={(e) => setSell(e.target.value)}
-                  onBlur={() => setTouched((p) => ({ ...p, sell: true }))}
-                  disabled={submitting}
-                  invalid={!!sellError}
-                />
-                <FieldErrorText>{sellError}</FieldErrorText>
-              </FieldGroup>
+              {isService ? (
+                <>
+                  {labourRateOptions.length > 0 ? (
+                    <FieldGroup label="Labour Rate" htmlFor="labour-rate-card">
+                      <CheckmarkSelect
+                        id="labour-rate-card"
+                        listLabel="Labour Rate"
+                        buttonAriaLabel="Labour Rate"
+                        options={labourRateOptions}
+                        value={selectedLabourRateId}
+                        emptyLabel="Select labour rate (optional)"
+                        disabled={submitting}
+                        portaled
+                        searchable
+                        clearable
+                        className="w-full"
+                        onChange={(nextId) => {
+                          setSelectedLabourRateId(nextId);
+                          const picked = labourRates.find((r) => String(r.id) === nextId);
+                          if (!picked) return;
+                          const rateNum = parseItemNumber(picked.rate);
+                          if (!Number.isFinite(rateNum) || rateNum < 0) return;
+                          const nextCost = String(rateNum);
+                          setCost(nextCost);
+                          const addPart = (m: "percentage" | "fixed", raw: string) => {
+                            const v = parseItemNumber(raw);
+                            if (!Number.isFinite(v) || v <= 0) return 0;
+                            return m === "percentage" ? (rateNum * v) / 100 : v;
+                          };
+                          const total =
+                            rateNum +
+                            addPart(benefitType, benefitCost) +
+                            addPart(marginType, marginCost) +
+                            addPart(otherChargesType, otherChargesCost);
+                          setSell(total > 0 ? total.toFixed(2) : "");
+                        }}
+                      />
+                    </FieldGroup>
+                  ) : null}
+
+                  <FieldGroup label="Base Pay Per Hour" htmlFor={costId} required>
+                    <MoneyInput
+                      id={costId}
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={cost}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setCost(next);
+                        const base = parseItemNumber(next);
+                        const addPart = (m: "percentage" | "fixed", raw: string) => {
+                          const v = parseItemNumber(raw);
+                          if (!Number.isFinite(v) || v <= 0) return 0;
+                          return m === "percentage" ? (base * v) / 100 : v;
+                        };
+                        const total =
+                          (Number.isFinite(base) ? base : 0) +
+                          addPart(benefitType, benefitCost) +
+                          addPart(marginType, marginCost) +
+                          addPart(otherChargesType, otherChargesCost);
+                        setSell(total > 0 ? total.toFixed(2) : "");
+                      }}
+                      onBlur={() => setTouched((p) => ({ ...p, cost: true }))}
+                      disabled={submitting}
+                      invalid={!!costError}
+                    />
+                    <FieldErrorText>{costError}</FieldErrorText>
+                  </FieldGroup>
+
+                  <FieldGroup label="Benefit Cost Per Hour" htmlFor="labour-benefit-cost">
+                    <div className="flex items-stretch">
+                      <select
+                        aria-label="Benefit Cost Per Hour type"
+                        value={benefitType}
+                        disabled={submitting}
+                        onChange={(e) => {
+                          const nextType = e.target.value === "fixed" ? "fixed" : "percentage";
+                          setBenefitType(nextType);
+                          const base = parseItemNumber(cost);
+                          const addPart = (m: "percentage" | "fixed", raw: string) => {
+                            const v = parseItemNumber(raw);
+                            if (!Number.isFinite(v) || v <= 0) return 0;
+                            return m === "percentage" ? (base * v) / 100 : v;
+                          };
+                          const total =
+                            (Number.isFinite(base) ? base : 0) +
+                            addPart(nextType, benefitCost) +
+                            addPart(marginType, marginCost) +
+                            addPart(otherChargesType, otherChargesCost);
+                          setSell(total > 0 ? total.toFixed(2) : "");
+                        }}
+                        className="h-9 rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <option value="percentage">Percentage</option>
+                        <option value="fixed">Fixed</option>
+                      </select>
+                      <NumericInput
+                        id="labour-benefit-cost"
+                        maxDecimals={2}
+                        value={benefitCost}
+                        onChange={(next) => {
+                          setBenefitCost(next);
+                          const base = parseItemNumber(cost);
+                          const addPart = (m: "percentage" | "fixed", raw: string) => {
+                            const v = parseItemNumber(raw);
+                            if (!Number.isFinite(v) || v <= 0) return 0;
+                            return m === "percentage" ? (base * v) / 100 : v;
+                          };
+                          const total =
+                            (Number.isFinite(base) ? base : 0) +
+                            addPart(benefitType, next) +
+                            addPart(marginType, marginCost) +
+                            addPart(otherChargesType, otherChargesCost);
+                          setSell(total > 0 ? total.toFixed(2) : "");
+                        }}
+                        disabled={submitting}
+                        className="rounded-l-none"
+                      />
+                    </div>
+                  </FieldGroup>
+
+                  <FieldGroup label="Margin Cost Per Hour" htmlFor="labour-margin-cost">
+                    <div className="flex items-stretch">
+                      <select
+                        aria-label="Margin Cost Per Hour type"
+                        value={marginType}
+                        disabled={submitting}
+                        onChange={(e) => {
+                          const nextType = e.target.value === "fixed" ? "fixed" : "percentage";
+                          setMarginType(nextType);
+                          const base = parseItemNumber(cost);
+                          const addPart = (m: "percentage" | "fixed", raw: string) => {
+                            const v = parseItemNumber(raw);
+                            if (!Number.isFinite(v) || v <= 0) return 0;
+                            return m === "percentage" ? (base * v) / 100 : v;
+                          };
+                          const total =
+                            (Number.isFinite(base) ? base : 0) +
+                            addPart(benefitType, benefitCost) +
+                            addPart(nextType, marginCost) +
+                            addPart(otherChargesType, otherChargesCost);
+                          setSell(total > 0 ? total.toFixed(2) : "");
+                        }}
+                        className="h-9 rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <option value="percentage">Percentage</option>
+                        <option value="fixed">Fixed</option>
+                      </select>
+                      <NumericInput
+                        id="labour-margin-cost"
+                        maxDecimals={2}
+                        value={marginCost}
+                        onChange={(next) => {
+                          setMarginCost(next);
+                          const base = parseItemNumber(cost);
+                          const addPart = (m: "percentage" | "fixed", raw: string) => {
+                            const v = parseItemNumber(raw);
+                            if (!Number.isFinite(v) || v <= 0) return 0;
+                            return m === "percentage" ? (base * v) / 100 : v;
+                          };
+                          const total =
+                            (Number.isFinite(base) ? base : 0) +
+                            addPart(benefitType, benefitCost) +
+                            addPart(marginType, next) +
+                            addPart(otherChargesType, otherChargesCost);
+                          setSell(total > 0 ? total.toFixed(2) : "");
+                        }}
+                        disabled={submitting}
+                        className="rounded-l-none"
+                      />
+                    </div>
+                  </FieldGroup>
+
+                  <FieldGroup label="Other Charges Per Hour" htmlFor="labour-other-charges">
+                    <div className="flex items-stretch">
+                      <select
+                        aria-label="Other Charges Per Hour type"
+                        value={otherChargesType}
+                        disabled={submitting}
+                        onChange={(e) => {
+                          const nextType = e.target.value === "fixed" ? "fixed" : "percentage";
+                          setOtherChargesType(nextType);
+                          const base = parseItemNumber(cost);
+                          const addPart = (m: "percentage" | "fixed", raw: string) => {
+                            const v = parseItemNumber(raw);
+                            if (!Number.isFinite(v) || v <= 0) return 0;
+                            return m === "percentage" ? (base * v) / 100 : v;
+                          };
+                          const total =
+                            (Number.isFinite(base) ? base : 0) +
+                            addPart(benefitType, benefitCost) +
+                            addPart(marginType, marginCost) +
+                            addPart(nextType, otherChargesCost);
+                          setSell(total > 0 ? total.toFixed(2) : "");
+                        }}
+                        className="h-9 rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <option value="percentage">Percentage</option>
+                        <option value="fixed">Fixed</option>
+                      </select>
+                      <NumericInput
+                        id="labour-other-charges"
+                        maxDecimals={2}
+                        value={otherChargesCost}
+                        onChange={(next) => {
+                          setOtherChargesCost(next);
+                          const base = parseItemNumber(cost);
+                          const addPart = (m: "percentage" | "fixed", raw: string) => {
+                            const v = parseItemNumber(raw);
+                            if (!Number.isFinite(v) || v <= 0) return 0;
+                            return m === "percentage" ? (base * v) / 100 : v;
+                          };
+                          const total =
+                            (Number.isFinite(base) ? base : 0) +
+                            addPart(benefitType, benefitCost) +
+                            addPart(marginType, marginCost) +
+                            addPart(otherChargesType, next);
+                          setSell(total > 0 ? total.toFixed(2) : "");
+                        }}
+                        disabled={submitting}
+                        className="rounded-l-none"
+                      />
+                    </div>
+                  </FieldGroup>
+
+                  <FieldGroup label="Client Charge Per Hour" htmlFor={sellId}>
+                    <div className="relative">
+                      <MoneyInput
+                        id={sellId}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="0.01"
+                        value={sell || "0"}
+                        readOnly
+                        disabled
+                        className="bg-slate-100 pr-9 text-slate-700 dark:bg-slate-900/70 dark:text-slate-300"
+                      />
+                      <Lock
+                        className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400"
+                        aria-hidden
+                      />
+                    </div>
+                    <FieldErrorText>{sellError}</FieldErrorText>
+                  </FieldGroup>
+
+                  <FieldGroup label={tModal("installationHours")} htmlFor="item-installation-hours">
+                    <NumericInput
+                      id="item-installation-hours"
+                      maxDecimals={2}
+                      value={installationHours}
+                      onChange={setInstallationHours}
+                      placeholder={tModal("installationHoursPlaceholder")}
+                      disabled={submitting}
+                    />
+                  </FieldGroup>
+                </>
+              ) : (
+                <>
+                  <FieldGroup label={tModal("costPrice")} htmlFor={costId} required>
+                    <MoneyInput
+                      id={costId}
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={cost}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setCost(next);
+                        syncSellFromCostMarkup(next, markup);
+                      }}
+                      onBlur={() => setTouched((p) => ({ ...p, cost: true }))}
+                      disabled={submitting}
+                      invalid={!!costError}
+                    />
+                    <FieldErrorText>{costError}</FieldErrorText>
+                  </FieldGroup>
+
+                  <FieldGroup label={tModal("markup")} htmlFor={markupId}>
+                    <div className="flex items-stretch">
+                      <select
+                        aria-label={`${tModal("markup")} type`}
+                        value={markupType}
+                        disabled={submitting}
+                        onChange={(e) => {
+                          const nextType = e.target.value === "fixed" ? "fixed" : "percentage";
+                          setMarkupType(nextType);
+                          syncSellFromCostMarkup(cost, markup, nextType);
+                        }}
+                        className="h-9 rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <option value="percentage">Percentage</option>
+                        <option value="fixed">Fixed</option>
+                      </select>
+                      <NumericInput
+                        id={markupId}
+                        value={markup}
+                        onChange={(next) => {
+                          setMarkup(next);
+                          syncSellFromCostMarkup(cost, next, markupType);
+                        }}
+                        disabled={submitting}
+                        className="rounded-l-none"
+                      />
+                    </div>
+                  </FieldGroup>
+
+                  <FieldGroup label={tModal("sellingPrice")} htmlFor={sellId} required>
+                    <MoneyInput
+                      id={sellId}
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={sell}
+                      onChange={(e) => setSell(e.target.value)}
+                      onBlur={() => setTouched((p) => ({ ...p, sell: true }))}
+                      disabled={submitting}
+                      invalid={!!sellError}
+                    />
+                    <FieldErrorText>{sellError}</FieldErrorText>
+                  </FieldGroup>
+                </>
+              )}
             </FormFieldRow>
 
             {!isService ? (
               <>
-                <FormFieldRow cols="2" from="md" className="gap-4">
-                  <FieldGroup label={tModal("vendors")} htmlFor="item-vendors">
-                    <MultiCheckSelect
-                      id="item-vendors"
-                      options={vendorOptions}
-                      values={vendorIds}
+                {mode === "edit" ? (
+                  <div className="space-y-2">
+                    <ItemSuppliersTable
+                      value={vendorIds}
                       onChange={setVendorIds}
-                      disabled={submitting}
-                      placeholder={tModal("vendorsPlaceholder")}
-                      listLabel={tModal("vendors")}
-                      searchable
+                      options={vendorOptions}
                       fallbackLabels={vendorFallbackLabels}
-                      onAdd={vendorQuickCreate.onAdd}
-                      addAriaLabel={vendorQuickCreate.addAriaLabel}
-                      addLabel={vendorQuickCreate.addLabel}
+                      disabled={submitting}
+                      title={tModal("vendors")}
+                      countLabel={tModal("vendorCount", { count: vendorIds.filter(Boolean).length })}
+                      columnLabel={tModal("vendorColumn")}
+                      typeColumnLabel={tModal("vendorTypeColumn")}
+                      emailColumnLabel={tModal("vendorEmailColumn")}
+                      phoneColumnLabel={tModal("vendorPhoneColumn")}
+                      placeholder={tModal("vendorsPlaceholder")}
+                      addLabel={tModal("addVendor")}
+                      removeLabel={tModal("removeVendor")}
+                      quickCreate={
+                        vendorQuickCreate.onAdd
+                          ? {
+                              addAriaLabel: vendorQuickCreate.addAriaLabel,
+                              addLabel: vendorQuickCreate.addLabel,
+                              onCreate: (rowIndex) => {
+                                pendingVendorRowRef.current = rowIndex;
+                                vendorQuickCreate.onAdd?.();
+                              },
+                            }
+                          : undefined
+                      }
                     />
                     {vendorsError ? (
                       <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
                     ) : null}
-                  </FieldGroup>
-                </FormFieldRow>
+                  </div>
+                ) : null}
 
                 <FormSubsection title={tModal("fulfilmentDetails")}>
                   <FormFieldRow cols="2" from="md" className="gap-4">

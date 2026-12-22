@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { fetchGroupsPage } from "@/features/groups/api/group.api";
 import { fetchItemsPage } from "@/features/items/api/item.api";
+import { ItemSourceSearch } from "@/features/items/components/item-source-search";
 import type { Job, JobMetaPayload } from "@/features/jobs/types/job.types";
 import {
   buildJobMetaPayload,
@@ -211,8 +212,7 @@ export function JobDetailWorkScopeEditor({
               showRowNumbers={false}
               tableClassName="min-w-[720px]"
               columns={[
-                { id: "group", header: t("fields.plotGroup"), widthClass: "w-[20%]" },
-                { id: "name", header: t("fields.compositeItem"), widthClass: "w-[32%]" },
+                { id: "name", header: "Item", widthClass: "w-auto" },
                 { id: "qty", header: t("lineItems.qty"), narrow: true, align: "right", widthClass: "w-24" },
                 { id: "unit", header: t("lineItems.rate"), narrow: true, align: "right", widthClass: "w-32" },
                 { id: "amount", header: t("lineItems.amount"), narrow: true, align: "right", widthClass: "w-32" },
@@ -240,18 +240,8 @@ export function JobDetailWorkScopeEditor({
                   (row.item && typeof row.item === "object" && row.item.name?.trim()) ||
                   (itemId != null ? nameById.get(itemId) : undefined) ||
                   "—";
-                const groupName = resolveJobMetaCompositeGroupLabel(row, groupLabelById);
                 return (
                   <DetailLinkedTableRow key={`${itemId ?? "row"}-${index}`} index={index}>
-                    <DetailLinkedTableTd
-                      className={detailLinkedTableCellClassName({
-                        cellClassName: "align-middle text-slate-700 dark:text-slate-300",
-                      })}
-                    >
-                      <span className="block truncate" title={groupName !== "—" ? groupName : undefined}>
-                        {groupName}
-                      </span>
-                    </DetailLinkedTableTd>
                     <DetailLinkedTableTd
                       className={detailLinkedTableCellClassName({
                         cellClassName: "align-middle font-medium text-slate-900 dark:text-slate-100",
@@ -326,6 +316,45 @@ export function JobDetailWorkScopeEditor({
       title={title}
       headerRight={
         <div className="flex flex-wrap items-center gap-2">
+          <ItemSourceSearch
+            sources={["catalogue", "prebuild", "item"]}
+            disabled={saving}
+            excludeIds={
+              new Set(
+                usedItemIds
+                  .map((id) => Number(id))
+                  .filter((n) => Number.isFinite(n) && n > 0),
+              )
+            }
+            className="w-60 sm:w-72"
+            onPick={(pick) => {
+              const idStr = String(pick.itemId);
+              const price =
+                pick.catalogueSell ??
+                (pick.item?.selling_price != null
+                  ? Number(pick.item.selling_price)
+                  : itemPriceById.get(pick.itemId));
+              const rateStr =
+                price != null && Number.isFinite(price) ? String(price) : "";
+              const groupStr = pick.groupId ? String(pick.groupId) : "";
+              const groupNameStr = pick.groupName ?? "";
+              setDraftRows((prev) => {
+                const emptyIdx = prev.findIndex((r) => !r.item);
+                const nextPatch: Partial<DraftRow> = {
+                  group: groupStr,
+                  group_name: groupNameStr,
+                  item: idStr,
+                  item_name: pick.name,
+                  quantity: "1",
+                  rate: rateStr,
+                };
+                if (emptyIdx >= 0) {
+                  return prev.map((r, i) => (i === emptyIdx ? { ...r, ...nextPatch } : r));
+                }
+                return [...prev, { ...emptyRow(), ...nextPatch }];
+              });
+            }}
+          />
           <AppButton type="button" variant="secondary" size="sm" disabled={saving} onClick={cancelEdit}>
             {tActions("cancel")}
           </AppButton>
@@ -349,11 +378,10 @@ export function JobDetailWorkScopeEditor({
         </AppButton>
       </div>
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[600px] text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:bg-slate-900/60">
-              <th className="px-3 py-2">{t("fields.plotGroup")}</th>
-              <th className="px-3 py-2">{t("fields.compositeItem")}</th>
+              <th className="px-3 py-2">Item</th>
               <th className="px-3 py-2">{t("lineItems.qty")}</th>
               <th className="px-3 py-2">{t("lineItems.rate")}</th>
               <th className="px-3 py-2">{t("lineItems.amount")}</th>
@@ -366,35 +394,12 @@ export function JobDetailWorkScopeEditor({
               const rate = parseMoneyValue(row.rate);
               const amount = qty * rate;
               const filteredItems = checkmarkOptionsExcludingUsed(
-                ensureCheckmarkOption(itemOptionsForGroup(row.group), row.item, row.item_name),
+                ensureCheckmarkOption(itemOptions, row.item, row.item_name),
                 usedItemIds,
                 row.item,
               );
               return (
                 <tr key={row.key} className="border-b border-slate-100 dark:border-slate-800">
-                  <td className="px-3 py-2 align-top">
-                    <CheckmarkSelect
-                      options={groupOptions}
-                      value={row.group}
-                      fallbackLabel={row.group_name}
-                      onChange={(v) =>
-                        updateRow(index, {
-                          group: v,
-                          group_name: v ? (groupLabelById.get(v) ?? "") : "",
-                          item: "",
-                          item_name: "",
-                          rate: "",
-                        })
-                      }
-                      emptyLabel={t("placeholders.plotGroup")}
-                      disabled={saving}
-                      portaled
-                      searchable
-                      size="sm"
-                      clearable
-                      className="h-8"
-                    />
-                  </td>
                   <td className="px-3 py-2 align-top">
                     <CheckmarkSelect
                       options={filteredItems}

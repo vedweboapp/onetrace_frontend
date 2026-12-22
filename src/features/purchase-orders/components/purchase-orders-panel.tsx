@@ -341,12 +341,6 @@ export function PurchaseOrdersPanel() {
       c.custom("status", t("table.status"), (r) => (
         <PurchaseOrderStatusBadge status={r.status} label={statusLabel(r.status)} />
       )),
-      c.actions("actions", tList("openRowActions"), (row) => (
-        <DataTableRowActionsMenu
-          menuAriaLabel={tList("openRowActions")}
-          items={[{ id: "edit", label: t("edit"), icon: Pencil, onSelect: () => openEdit(row.id) }]}
-        />
-      )),
     ];
   }, [t, tList, dateFmt, locale, vendorLabelById, statusLabel, openEdit, massSel.tableColumn]);
 
@@ -522,14 +516,6 @@ export function PurchaseOrdersPanel() {
                       </div>
                     }
                     onCardClick={() => openDetail(row.id)}
-                    menu={
-                      <DataTableRowActionsMenu
-                        menuAriaLabel={tList("openRowActions")}
-                        items={[
-                          { id: "edit", label: t("edit"), icon: Pencil, onSelect: () => openEdit(row.id) },
-                        ]}
-                      />
-                    }
                   />
                 );
               })}

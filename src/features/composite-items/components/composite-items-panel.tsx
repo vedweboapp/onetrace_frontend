@@ -31,12 +31,14 @@ import {
   ListPageEmptyStates,
   listPageSurfaceShellClassName,
   listPageRootClassName,
+  listPageEmbeddedToolbarClassName,
   ListPageCard,
   ListPageCardGrid,
   ListPageCardSkeleton,
   ListPageHeader,
   ListPageSearchField,
   SurfaceShell,
+  AppButton,
 } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
 import { buildDetailHrefWithListReturn, buildPathWithStoredBack } from "@/shared/utils/detail-from-list.util";
@@ -51,6 +53,7 @@ import {
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useOrgNumber } from "@/shared/number/use-org-number";
 import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
+import { routes } from "@/shared/config/routes";
 
 function installationTypeCell(row: CompositeItem) {
   const chip = resolveInstallationTypeChipData(row.installation_type);
@@ -58,9 +61,31 @@ function installationTypeCell(row: CompositeItem) {
   return <InstallationTypeChip row={chip} />;
 }
 
-export function CompositeItemsPanel() {
+export type CompositeItemsPanelProps = {
+  /** Embed inside another screen (e.g. quote Parts & Labour) — same UI, local list state. */
+  embedded?: boolean;
+  /** Override Materials route base for create/detail/edit links. */
+  basePath?: string;
+  /** Where detail/create should return; defaults to current list URL. */
+  returnHref?: string;
+  /** Label for optional row “Add” action (⋮). */
+  addActionLabel?: string;
+  onAdd?: (row: CompositeItem) => void;
+  onAddMany?: (rows: CompositeItem[]) => void;
+};
+
+export function CompositeItemsPanel({
+  embedded = false,
+  basePath = routes.dashboard.compositeItems,
+  returnHref,
+  addActionLabel,
+  onAdd,
+  onAddMany,
+}: CompositeItemsPanelProps = {}) {
   const t = useTranslations("Dashboard.compositeItems");
   const tList = useTranslations("Dashboard.list");
+  const tDraft = useTranslations("Dashboard.quotations.draft");
+  const [embeddedSelectedIds, setEmbeddedSelectedIds] = React.useState<Set<number>>(() => new Set());
   const { formatMoneyValue: moneyDisplay } = useOrgCurrency();
   const { formatQuantity } = useOrgNumber();
   const dateFmt = useDashboardDateFormat();
@@ -68,19 +93,21 @@ export function CompositeItemsPanel() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { highlightClassName } = useListRowHighlight();
+  const resourcePath = embedded ? basePath : pathname;
 
   const listHref = React.useMemo(() => {
+    if (returnHref) return returnHref;
     const p = new URLSearchParams(searchParams.toString());
     p.delete("highlight");
     const qs = p.toString();
     return `${pathname}${qs ? `?${qs}` : ""}`;
-  }, [pathname, searchParams]);
+  }, [pathname, returnHref, searchParams]);
 
   const openCompositeDetail = React.useCallback(
     (id: number) => {
-      router.push(buildDetailHrefWithListReturn(`${pathname}/${id}`, listHref, id));
+      router.push(buildDetailHrefWithListReturn(`${resourcePath}/${id}`, listHref, id));
     },
-    [listHref, pathname, router],
+    [listHref, resourcePath, router],
   );
 
   const {
@@ -92,7 +119,7 @@ export function CompositeItemsPanel() {
     setPage,
     setPageSize,
     setListViewMode,
-  } = useListUrlState();
+  } = useListUrlState({ mode: embedded ? "local" : "url" });
 
   const [items, setItems] = React.useState<CompositeItem[]>([]);
   const [pagination, setPagination] = React.useState({
@@ -225,12 +252,53 @@ export function CompositeItemsPanel() {
   }, [page, pageSize, search, refreshNonce, t]);
 
   function openCreate() {
-    router.push(buildPathWithStoredBack(`${pathname}/new`, listHref));
+    router.push(buildPathWithStoredBack(`${resourcePath}/new`, listHref));
   }
 
   function openEdit(row: CompositeItem) {
-    router.push(buildPathWithStoredBack(`${pathname}/${row.id}/edit`, listHref));
+    router.push(buildPathWithStoredBack(`${resourcePath}/${row.id}/edit`, listHref));
   }
+
+  const addLabel = addActionLabel ?? "Add";
+  const rowMenuItems = React.useCallback(
+    (row: CompositeItem) => {
+      type MenuItem = {
+        id: string;
+        label: string;
+        icon?: typeof Pencil;
+        tone?: "danger";
+        onSelect: () => void;
+      };
+      const items: MenuItem[] = [
+        {
+          id: "edit",
+          label: t("edit"),
+          icon: Pencil,
+          onSelect: () => openEdit(row),
+        },
+        {
+          id: "delete",
+          label: t("delete"),
+          icon: Trash2,
+          tone: "danger",
+          onSelect: () => {
+            setDeletingItem(row);
+            setDeleteOpen(true);
+          },
+        },
+      ];
+      if (onAdd) {
+        items.unshift({
+          id: "add",
+          label: addLabel,
+          icon: Plus,
+          onSelect: () => onAdd(row),
+        });
+      }
+      return items;
+    },
+    [addLabel, onAdd, t],
+  );
 
   function handleSaved() {
     setRefreshNonce((n) => n + 1);
@@ -260,9 +328,103 @@ export function CompositeItemsPanel() {
     hasActiveFilters,
   });
   const pageRange = getListPageRange(pagination);
+  const allEmbeddedSelected = items.length > 0 && items.every((r) => embeddedSelectedIds.has(r.id));
+
+  const toggleEmbeddedRow = React.useCallback((id: number) => {
+    setEmbeddedSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleAllEmbedded = React.useCallback(() => {
+    setEmbeddedSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (items.every((r) => next.has(r.id))) {
+        items.forEach((r) => next.delete(r.id));
+      } else {
+        items.forEach((r) => next.add(r.id));
+      }
+      return next;
+    });
+  }, [items]);
+
+  const handleAddSelectedEmbedded = React.useCallback(() => {
+    if (!onAddMany) return;
+    const picked = items.filter((r) => embeddedSelectedIds.has(r.id));
+    if (picked.length === 0) return;
+    onAddMany(picked);
+    setEmbeddedSelectedIds(new Set());
+  }, [embeddedSelectedIds, items, onAddMany]);
 
   const tableColumns = React.useMemo(() => {
     const c = entityCol<CompositeItem>();
+    if (embedded) {
+      return [
+        ...(onAddMany
+          ? [
+              c.selection(
+                "select",
+                <input
+                  type="checkbox"
+                  aria-label={tDraft("partsLabourAddSelected")}
+                  checked={allEmbeddedSelected}
+                  onChange={toggleAllEmbedded}
+                  className="size-4 cursor-pointer rounded border-slate-300 accent-blue-600"
+                />,
+                (row) => (
+                  <input
+                    type="checkbox"
+                    aria-label={row.name}
+                    checked={embeddedSelectedIds.has(row.id)}
+                    onChange={() => toggleEmbeddedRow(row.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    className="size-4 cursor-pointer rounded border-slate-300 accent-blue-600"
+                  />
+                ),
+              ),
+            ]
+          : []),
+        c.text("name", t("table.name"), (r) => r.name, {
+          cellClassName: "font-medium text-slate-900 dark:text-slate-100",
+        }),
+        c.custom("installationType", t("table.installationType"), (r) => installationTypeCell(r)),
+        c.mono("sku", t("modal.sku"), (r) => r.sku || "—", {
+          responsive: "lg",
+          cellClassName: "text-slate-600 dark:text-slate-400",
+        }),
+        c.tabular("cost", t("modal.costPrice"), (r) => moneyDisplay(r.cost_price), {
+          cellClassName: "text-slate-600 dark:text-slate-400",
+        }),
+        c.tabular("sell", t("modal.sellingPrice"), (r) => moneyDisplay(r.selling_price), {
+          cellClassName: "text-slate-600 dark:text-slate-400",
+        }),
+        c.tabular("components", t("table.componentCount"), (r) => r.components?.length ?? 0, {
+          responsive: "xl",
+          cellClassName: "text-slate-600 dark:text-slate-400",
+        }),
+        ...(onAdd
+          ? [
+              c.actions("add", tDraft("partsLabourAddSelected"), (row) => (
+                <AppButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  className="!h-7 !px-2.5 text-xs whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAdd(row);
+                  }}
+                >
+                  {tDraft("partsLabourAddSelected")}
+                </AppButton>
+              )),
+            ]
+          : []),
+      ];
+    }
     return [
       massSel.tableColumn,
       c.primary("name", t("table.name"), (r) => r.name),
@@ -284,36 +446,19 @@ export function CompositeItemsPanel() {
         responsive: "lg",
         cellClassName: "text-slate-600 dark:text-slate-400",
       }),
-      // c.actions("actions", t("table.actions"), (row) => (
-      //   <DataTableRowActionsMenu
-      //     menuAriaLabel={tList("openRowActions")}
-      //     items={[
-      //       {
-      //         id: "edit",
-      //         label: t("edit"),
-      //         icon: Pencil,
-      //         onSelect: () => openEdit(row),
-      //       },
-      //       {
-      //         id: "delete",
-      //         label: t("delete"),
-      //         icon: Trash2,
-      //         tone: "danger",
-      //         onSelect: () => {
-      //           setDeletingItem(row);
-      //           setDeleteOpen(true);
-      //         },
-      //       },
-      //     ]}
-      //   />
-      // )),
+      c.actions("actions", tList("openRowActions"), (row) => (
+        <DataTableRowActionsMenu
+          menuAriaLabel={tList("openRowActions")}
+          items={rowMenuItems(row)}
+        />
+      )),
     ];
-  }, [t, tList, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay]);
+  }, [t, tList, tDraft, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay, rowMenuItems, embedded, onAdd, onAddMany, addLabel, allEmbeddedSelected, embeddedSelectedIds, toggleAllEmbedded, toggleEmbeddedRow]);
 
   return (
-    <div className={listPageRootClassName()}>
-      <MaterialsCatalogueTabs />
-      {!hideListChrome ? (
+    <div className={listPageRootClassName({ embedded })}>
+      {embedded ? null : <MaterialsCatalogueTabs />}
+      {embedded ? null : !hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}
           viewMode={listViewMode}
@@ -335,8 +480,6 @@ export function CompositeItemsPanel() {
               <ListPageSearchField
                 value={search}
                 onCommit={commitSearch}
-
-
                 className="sm:max-w-sm"
               />
             </div>
@@ -344,7 +487,7 @@ export function CompositeItemsPanel() {
         />
       ) : null}
 
-      {mass.selectedCount > 0 && !listLoading && !loadError ? (
+      {!embedded && mass.selectedCount > 0 && !listLoading && !loadError ? (
         <MassActionBar
           selectedIds={mass.selectedIds}
           config={mass.config}
@@ -353,7 +496,40 @@ export function CompositeItemsPanel() {
         />
       ) : null}
 
-      <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome)}>
+      <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome, { embedded })}>
+        {embedded ? (
+          <div className={listPageEmbeddedToolbarClassName()}>
+            <ListPageSearchField
+              value={search}
+              onCommit={commitSearch}
+              density="compact"
+              className="min-w-0 flex-1 sm:max-w-xs"
+            />
+            {onAddMany && embeddedSelectedIds.size > 0 ? (
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  {tDraft("partsLabourSelectedCount", { count: embeddedSelectedIds.size })}
+                </span>
+                <AppButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={handleAddSelectedEmbedded}
+                >
+                  {tDraft("partsLabourAddSelected")}
+                </AppButton>
+                <AppButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setEmbeddedSelectedIds(new Set())}
+                >
+                  {tDraft("partsLabourClearSelection")}
+                </AppButton>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {loadError ? (
           <DashboardLoadErrorState
             message={loadError}
@@ -405,28 +581,11 @@ export function CompositeItemsPanel() {
                       </span>
                     </div>
                   }
-                  onCardClick={() => openCompositeDetail(row.id)}
+                  onCardClick={embedded ? (onAdd ? () => onAdd(row) : undefined) : () => openCompositeDetail(row.id)}
                   menu={
                     <DataTableRowActionsMenu
                       menuAriaLabel={tList("openRowActions")}
-                      items={[
-                        {
-                          id: "edit",
-                          label: t("edit"),
-                          icon: Pencil,
-                          onSelect: () => openEdit(row),
-                        },
-                        {
-                          id: "delete",
-                          label: t("delete"),
-                          icon: Trash2,
-                          tone: "danger",
-                          onSelect: () => {
-                            setDeletingItem(row);
-                            setDeleteOpen(true);
-                          },
-                        },
-                      ]}
+                      items={rowMenuItems(row)}
                     />
                   }
                 />
@@ -437,8 +596,11 @@ export function CompositeItemsPanel() {
           <EntityDataTable
             columns={tableColumns}
             rows={items}
-            onRowClick={(row) => openCompositeDetail(row.id)}
-            getRowClassName={(row) => highlightClassName(row.id)}
+            fillHeight={!embedded}
+            onRowClick={embedded ? undefined : (row) => openCompositeDetail(row.id)}
+            getRowClassName={(row) =>
+              embedded ? `group ${highlightClassName(row.id) ?? ""}`.trim() : highlightClassName(row.id)
+            }
           />
         )}
 

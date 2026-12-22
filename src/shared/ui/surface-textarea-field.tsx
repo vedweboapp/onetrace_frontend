@@ -45,13 +45,19 @@ export function SurfaceTextareaField<TFieldValues extends FieldValues>({
     onChange: rhfSanitizeOnChange(kind, { maxLength: resolvedMaxLength }),
   });
 
+  const resolvedPlaceholder =
+    placeholder ??
+    (typeof label === "string" && label.trim()
+      ? `Add ${label.replace(/[*:]/g, "").trim().toLowerCase()}…`
+      : undefined);
+
   return (
     <FieldGroup label={label} htmlFor={id} required={required} className={className}>
       <textarea
         id={id}
         rows={rows}
         disabled={disabled}
-        placeholder={placeholder}
+        placeholder={resolvedPlaceholder}
         maxLength={resolvedMaxLength}
         aria-invalid={error ? true : undefined}
         aria-describedby={errId}

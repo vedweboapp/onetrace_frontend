@@ -85,7 +85,7 @@ function vendorFromRow(row: unknown): ApprovedVendorOption | null {
     asTrimmed(nestedVendor?.name) ||
     asTrimmed(rec.vendor_name) ||
     asTrimmed(rec.name) ||
-    `Vendor #${id}`;
+    `Supplier #${id}`;
 
   return { id, name };
 }

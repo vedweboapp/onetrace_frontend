@@ -9,10 +9,12 @@ import { stripLocaleSegmentsFromPathname } from "@/i18n/locale-path";
 import { routing } from "@/i18n/routing";
 import {
   ACCENT_ORDER,
+  RECOMMENDED_DASHBOARD_APPEARANCE,
   DETAIL_ROW_LINE_STYLE_ORDER,
   DETAIL_ROW_LINE_WIDTH_ORDER,
   FONT_FAMILY_ORDER,
   FONT_SIZE_PX_OPTIONS,
+  FORM_LABEL_ALIGN_ORDER,
   FORM_LABEL_PLACEMENT_ORDER,
   REQUIRED_INDICATOR_ORDER,
   SIDEBAR_LAYOUT_ORDER,
@@ -22,14 +24,15 @@ import {
   type DashboardSidebarLayout,
   type DetailRowLineStyle,
   type DetailRowLineWidth,
+  type FormLabelAlign,
   type FormLabelPlacement,
   type RequiredFieldIndicator,
 } from "@/features/settings/personal-profile/store/dashboard-appearance.store";
 import { ACCENT_HEX, accentOnAccentHex } from "@/features/dashboard/utils/accent-hex.util";
 import { useShallow } from "zustand/react/shallow";
-import { AppButton, CheckmarkSelect, FieldGroup, surfaceInputClassName } from "@/shared/ui";
+import { AppButton, CheckmarkSelect } from "@/shared/ui";
 import { cn } from "@/core/utils/http.util";
-import { Check, LayoutPanelLeft, LayoutPanelTop, Moon, PanelRight, Sun } from "lucide-react";
+import { AlignLeft, AlignRight, Check, LayoutPanelLeft, LayoutPanelTop, Moon, PanelRight, RotateCcw, Sun } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { updatePersonalProfile } from "../api/personal-profile.api";
 import {
@@ -66,32 +69,17 @@ function isValidHex(v: string): boolean {
 
 function SectionShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-      <div className="border-b border-slate-100 bg-slate-50/80 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900/50 sm:px-6">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-          {title}
-        </h2>
-      </div>
-      <div className="space-y-8 p-5 sm:p-6">{children}</div>
+    <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+      <h2 className="px-5 pt-4 pb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
+      <div className="divide-y divide-slate-100 px-5 dark:divide-slate-800/80">{children}</div>
     </section>
   );
 }
 
-function SettingRow({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
+function SettingRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{label}</p>
-        {hint ? <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p> : null}
-      </div>
+    <div className="grid gap-2 py-3.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center sm:gap-6">
+      <p className="text-sm text-slate-600 dark:text-slate-300">{label}</p>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -116,11 +104,11 @@ function ChoiceChip({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition",
+        "inline-flex h-9 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition",
         active
-          ? "border-[color:var(--dash-accent)] bg-[color:var(--dash-accent)]/10 text-slate-900 dark:text-white"
-          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800",
-        disabled && "pointer-events-none cursor-default opacity-80",
+          ? "border-[color:var(--dash-accent)] bg-[color:var(--dash-accent)]/10 text-[color:var(--dash-accent)]"
+          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300",
+        disabled && "pointer-events-none cursor-default opacity-70",
         className,
       )}
     >
@@ -133,14 +121,12 @@ function LayoutCard({
   active,
   onClick,
   title,
-  subtitle,
   icon,
   disabled = false,
 }: {
   active: boolean;
   onClick: () => void;
   title: string;
-  subtitle: string;
   icon: React.ReactNode;
   disabled?: boolean;
 }) {
@@ -150,71 +136,16 @@ function LayoutCard({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex w-full flex-col items-start gap-3 rounded-xl border p-4 text-left transition",
+        "flex h-11 items-center gap-2.5 rounded-md border px-3 text-left text-sm font-medium transition",
         active
-          ? "border-[color:var(--dash-accent)] bg-[color:var(--dash-accent)]/5 ring-1 ring-[color:var(--dash-accent)]"
-          : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600",
-        disabled && "pointer-events-none cursor-default opacity-80",
+          ? "border-[color:var(--dash-accent)] bg-[color:var(--dash-accent)]/10 text-[color:var(--dash-accent)]"
+          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300",
+        disabled && "pointer-events-none cursor-default opacity-70",
       )}
     >
-      <div
-        className={cn(
-          "flex size-12 items-center justify-center rounded-lg border",
-          active
-            ? "border-[color:var(--dash-accent)]/40 bg-[color:var(--dash-accent)]/10 text-[color:var(--dash-accent)]"
-            : "border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
-        )}
-      >
-        {icon}
-      </div>
-      <div>
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</p>
-        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
-      </div>
+      {icon}
+      <span className="truncate">{title}</span>
     </button>
-  );
-}
-
-function FormLayoutPreview({
-  placement,
-  requiredIndicator,
-}: {
-  placement: FormLabelPlacement;
-  requiredIndicator: RequiredFieldIndicator;
-}) {
-  const t = useTranslations("Dashboard.appearance");
-  return (
-    <div
-      className="rounded-xl border border-dashed border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-900/40"
-      data-form-label={placement}
-      data-required-indicator={requiredIndicator}
-    >
-      <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-        {t("formPreviewHeading")}
-      </p>
-      <div
-        className={cn(
-          "dash-appearance-scope w-full max-w-2xl",
-          /* Keep the sample label on one line beside the control in left/right layouts. */
-          "[&_.field-group:not(.detail-field)>.field-label]:whitespace-nowrap",
-          "[&_.field-group:not(.detail-field)>.field-label]:overflow-visible",
-          "[&_.field-group:not(.detail-field)>.field-label]:[overflow-wrap:normal]",
-        )}
-        style={{ ["--form-label-col" as string]: "10.5rem" }}
-        data-form-label={placement}
-        data-required-indicator={requiredIndicator}
-      >
-        <FieldGroup label={t("formPreviewLabel")} htmlFor="appearance-preview-field" required>
-          <input
-            id="appearance-preview-field"
-            type="text"
-            readOnly
-            value={t("formPreviewValue")}
-            className={surfaceInputClassName}
-          />
-        </FieldGroup>
-      </div>
-    </div>
   );
 }
 
@@ -268,6 +199,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
       fontSize,
       sidebarLayout,
       formLabelPlacement,
+      formLabelAlign,
       requiredIndicator,
       detailRowLineWidth,
       detailRowLineStyle,
@@ -277,6 +209,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
       setFontSize,
       setSidebarLayout,
       setFormLabelPlacement,
+      setFormLabelAlign,
       setRequiredIndicator,
       setDetailRowLineWidth,
       setDetailRowLineStyle,
@@ -289,6 +222,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
         fontSize: s.fontSize,
         sidebarLayout: s.sidebarLayout,
         formLabelPlacement: s.formLabelPlacement,
+        formLabelAlign: s.formLabelAlign,
         requiredIndicator: s.requiredIndicator,
         detailRowLineWidth: s.detailRowLineWidth,
         detailRowLineStyle: s.detailRowLineStyle,
@@ -298,6 +232,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
         setFontSize: s.setFontSize,
         setSidebarLayout: s.setSidebarLayout,
         setFormLabelPlacement: s.setFormLabelPlacement,
+        setFormLabelAlign: s.setFormLabelAlign,
         setRequiredIndicator: s.setRequiredIndicator,
         setDetailRowLineWidth: s.setDetailRowLineWidth,
         setDetailRowLineStyle: s.setDetailRowLineStyle,
@@ -325,6 +260,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
           fontSize: store.fontSize,
           sidebarLayout: store.sidebarLayout,
           formLabelPlacement: store.formLabelPlacement,
+          formLabelAlign: store.formLabelAlign,
           requiredIndicator: store.requiredIndicator,
           detailRowLineWidth: store.detailRowLineWidth,
           detailRowLineStyle: store.detailRowLineStyle,
@@ -385,6 +321,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
             fontSize: store.fontSize,
             sidebarLayout: store.sidebarLayout,
             formLabelPlacement: store.formLabelPlacement,
+            formLabelAlign: store.formLabelAlign,
             requiredIndicator: store.requiredIndicator,
             detailRowLineWidth: store.detailRowLineWidth,
             detailRowLineStyle: store.detailRowLineStyle,
@@ -468,23 +405,44 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
     }
 
     const layoutIcons: Record<DashboardSidebarLayout, React.ReactNode> = {
-      lithium: <LayoutPanelLeft className="size-6" strokeWidth={1.5} />,
-      hydrogen: <LayoutPanelTop className="size-6" strokeWidth={1.5} />,
-      boron: <PanelRight className="size-6" strokeWidth={1.5} />,
+      lithium: <LayoutPanelLeft className="size-4" strokeWidth={1.75} />,
+      hydrogen: <LayoutPanelTop className="size-4" strokeWidth={1.75} />,
+      boron: <PanelRight className="size-4" strokeWidth={1.75} />,
     };
 
     const canEdit = isEditing && !isSaving;
 
+    function handleRestoreRecommended() {
+      if (!canEdit) return;
+      useDashboardAppearanceStore.getState().resetToRecommended();
+      setHexDraft(RECOMMENDED_DASHBOARD_APPEARANCE.customAccentHex);
+      setTheme("light");
+    }
+
     return (
       <div
         className={cn(
-          "w-full space-y-6 pb-10 transition-opacity duration-500",
+          "w-full max-w-4xl space-y-4 pb-10 transition-opacity duration-500",
           isMounted ? "opacity-100" : "opacity-0",
         )}
       >
+        <div className="flex justify-end">
+          <AppButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-1.5"
+            disabled={!canEdit}
+            onClick={handleRestoreRecommended}
+          >
+            <RotateCcw className="size-3.5" aria-hidden />
+            {t("recommendedAction")}
+          </AppButton>
+        </div>
+
         <SectionShell title={t("themeHeading")}>
-          <SettingRow label={t("themeSelectLabel")} hint={t("themeHint")}>
-            <div className="flex w-full max-w-sm items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+          <SettingRow label={t("themeSelectLabel")}>
+            <div className="flex w-full max-w-xs items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-900">
               {(["light", "dark"] as const).map((mode) => {
                 const active = (mounted ? theme : "light") === mode;
                 return (
@@ -494,7 +452,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
                     disabled={!canEdit}
                     onClick={() => setTheme(mode)}
                     className={cn(
-                      "flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition-all",
+                      "flex flex-1 items-center justify-center gap-2 rounded-md py-1.5 text-sm font-medium transition-all",
                       active
                         ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
                         : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200",
@@ -509,7 +467,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
             </div>
           </SettingRow>
 
-          <SettingRow label={t("languageSelectLabel")} hint={t("languageHint")}>
+          <SettingRow label={t("languageSelectLabel")}>
             <CheckmarkSelect
               id="appearance-locale"
               listLabel={t("languageSelectLabel")}
@@ -517,19 +475,13 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
               value={draftLanguage}
               onChange={setDraftLanguage}
               disabled={!canEdit}
-              className="w-full max-w-md"
+              className="w-full max-w-xs"
             />
           </SettingRow>
 
-          <SettingRow label={t("accentPresetsLabel")} hint={t("customHint")}>
-            <div className="max-w-lg space-y-3">
-              <div
-                className={cn(
-                  "rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-700 dark:bg-slate-900/40",
-                  !canEdit && "opacity-80",
-                )}
-              >
-                <div className="flex flex-wrap gap-1.5" role="listbox" aria-label={t("accentPresetsLabel")}>
+          <SettingRow label={t("accentPresetsLabel")}>
+            <div className="max-w-md space-y-3">
+              <div className="flex flex-wrap gap-2" role="listbox" aria-label={t("accentPresetsLabel")}>
                   {ACCENT_ORDER.map((id: DashboardAccentId) => {
                     const hex = ACCENT_HEX[id];
                     const selected = accentKind === "preset" && accent === id;
@@ -546,9 +498,9 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
                           setHexDraft(hex);
                         }}
                         className={cn(
-                          "relative flex size-7 items-center justify-center rounded-md border transition",
+                          "relative flex size-7 items-center justify-center rounded-full border transition",
                           selected
-                            ? "border-slate-900 shadow-sm dark:border-white"
+                            ? "border-white ring-2 ring-slate-900 dark:ring-white"
                             : "border-slate-200/80 hover:border-slate-400 dark:border-slate-600 dark:hover:border-slate-400",
                           !canEdit && "pointer-events-none",
                         )}
@@ -563,36 +515,12 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
                     );
                   })}
                 </div>
-                <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-300">
-                  {accentKind === "preset" ? (
-                    <>
-                      <span className="font-medium text-slate-800 dark:text-slate-100">
-                        {t(`accents.${accent}`)}
-                      </span>
-                      <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
-                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        {ACCENT_HEX[accent]}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="font-medium text-slate-800 dark:text-slate-100">
-                        {t("accentCustom")}
-                      </span>
-                      <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
-                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        {normalizeHex(customAccentHex)}
-                      </span>
-                    </>
-                  )}
-                </p>
-              </div>
 
-              <div className="flex items-stretch overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+              <div className="flex h-9 max-w-xs items-stretch overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
                 <button
                   type="button"
                   disabled={!canEdit}
-                  className="w-10 shrink-0 border-r border-slate-200 dark:border-slate-700 disabled:opacity-70"
+                  className="w-9 shrink-0 border-r border-slate-200 dark:border-slate-700 disabled:opacity-70"
                   style={{ background: normalizeHex(hexDraft) }}
                   onClick={() => colorInputRef.current?.click()}
                   aria-label={t("customColorPicker")}
@@ -608,10 +536,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
                     setAccentCustom(e.target.value);
                   }}
                 />
-                <div className="flex min-w-0 flex-1 flex-col justify-center px-3 py-1.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    {t("customHexLabel")}
-                  </span>
+                <div className="flex min-w-0 flex-1 items-center px-3">
                   <input
                     type="text"
                     value={hexDraft}
@@ -630,7 +555,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
                     variant="secondary"
                     type="button"
                     onClick={handleApplyCustom}
-                    className="m-1.5 shrink-0 px-3 py-1.5 text-xs font-semibold"
+                    className="m-1 h-7 shrink-0 px-2.5 text-xs"
                   >
                     {t("applyCustom")}
                   </AppButton>
@@ -641,7 +566,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
         </SectionShell>
 
         <SectionShell title={t("typographyHeading")}>
-          <SettingRow label={t("fontFamilyLabel")} hint={t("fontFamilyHint")}>
+          <SettingRow label={t("fontFamilyLabel")}>
             <CheckmarkSelect
               id="appearance-font-family"
               listLabel={t("fontFamilyLabel")}
@@ -649,11 +574,11 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
               value={fontFamily}
               onChange={(v) => setFontFamily(v as DashboardFontFamily)}
               disabled={!canEdit}
-              className="w-full max-w-md"
+              className="w-full max-w-xs"
             />
           </SettingRow>
 
-          <SettingRow label={t("fontSizeLabel")} hint={t("fontSizeHint")}>
+          <SettingRow label={t("fontSizeLabel")}>
             <CheckmarkSelect
               id="appearance-font-size"
               listLabel={t("fontSizeLabel")}
@@ -661,23 +586,22 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
               value={String(fontSize)}
               onChange={(v) => setFontSize(Number.parseInt(v, 10))}
               disabled={!canEdit}
-              className="w-full max-w-md"
+              className="w-full max-w-xs"
               searchable
             />
           </SettingRow>
         </SectionShell>
 
         <SectionShell title={t("layoutHeading")}>
-          <SettingRow label={t("sidebarLayoutLabel")} hint={t("sidebarLayoutHint")}>
-            <div className="grid gap-3 sm:grid-cols-3">
+          <SettingRow label={t("sidebarLayoutLabel")}>
+            <div className="grid max-w-xl gap-2 sm:grid-cols-3">
               {SIDEBAR_LAYOUT_ORDER.map((layout: DashboardSidebarLayout) => (
                 <LayoutCard
                   key={layout}
                   active={sidebarLayout === layout}
                   disabled={!canEdit}
                   onClick={() => setSidebarLayout(layout)}
-                  title={t(`layouts.${layout}.title`)}
-                  subtitle={t(`layouts.${layout}.subtitle`)}
+                  title={t(`layouts.${layout}.title`)}
                   icon={layoutIcons[layout]}
                 />
               ))}
@@ -686,7 +610,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
         </SectionShell>
 
         <SectionShell title={t("formLayoutHeading")}>
-          <SettingRow label={t("labelPlacementLabel")} hint={t("labelPlacementHint")}>
+          <SettingRow label={t("labelPlacementLabel")}>
             <div className="flex flex-wrap gap-2">
               {FORM_LABEL_PLACEMENT_ORDER.map((placement: FormLabelPlacement) => (
                 <ChoiceChip
@@ -701,7 +625,44 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
             </div>
           </SettingRow>
 
-          <SettingRow label={t("requiredIndicatorLabel")} hint={t("requiredIndicatorHint")}>
+          <SettingRow label={t("labelAlignLabel")}>
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap gap-2">
+                {FORM_LABEL_ALIGN_ORDER.map((align: FormLabelAlign) => {
+                  const Icon = align === "left" ? AlignLeft : AlignRight;
+                  return (
+                    <ChoiceChip
+                      key={align}
+                      active={formLabelAlign === align}
+                      disabled={!canEdit || formLabelPlacement === "top"}
+                      onClick={() => setFormLabelAlign(align)}
+                      className="h-auto min-w-[8.5rem] flex-col items-stretch gap-1.5 py-2.5"
+                    >
+                      <span className="inline-flex items-center justify-center gap-1.5">
+                        <Icon className="size-4" aria-hidden />
+                        {t(`labelAligns.${align}`)}
+                      </span>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "flex flex-col gap-1 rounded border border-dashed border-current/30 px-2 py-1.5 text-[10px] leading-none font-normal opacity-80",
+                          align === "left" ? "items-start" : "items-end",
+                        )}
+                      >
+                        <span>{t("labelAlignSampleShort")}</span>
+                        <span>{t("labelAlignSampleLong")}</span>
+                      </span>
+                    </ChoiceChip>
+                  );
+                })}
+              </div>
+              {formLabelPlacement === "top" ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">{t("labelAlignTopHint")}</p>
+              ) : null}
+            </div>
+          </SettingRow>
+
+          <SettingRow label={t("requiredIndicatorLabel")}>
             <div className="flex flex-wrap gap-2">
               {REQUIRED_INDICATOR_ORDER.map((indicator: RequiredFieldIndicator) => (
                 <ChoiceChip
@@ -716,7 +677,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
             </div>
           </SettingRow>
 
-          <SettingRow label={t("detailRowLineWidthLabel")} hint={t("detailRowLineWidthHint")}>
+          <SettingRow label={t("detailRowLineWidthLabel")}>
             <div className="flex flex-wrap gap-2">
               {DETAIL_ROW_LINE_WIDTH_ORDER.map((width: DetailRowLineWidth) => (
                 <ChoiceChip
@@ -743,7 +704,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
             </div>
           </SettingRow>
 
-          <SettingRow label={t("detailRowLineStyleLabel")} hint={t("detailRowLineStyleHint")}>
+          <SettingRow label={t("detailRowLineStyleLabel")}>
             <div className="flex flex-wrap gap-2">
               {DETAIL_ROW_LINE_STYLE_ORDER.map((style: DetailRowLineStyle) => (
                 <ChoiceChip
@@ -765,9 +726,7 @@ export const AppearancePanel = React.forwardRef<AppearancePanelHandle, Appearanc
                 </ChoiceChip>
               ))}
             </div>
-          </SettingRow>
-
-          <FormLayoutPreview placement={formLabelPlacement} requiredIndicator={requiredIndicator} />
+          </SettingRow>
         </SectionShell>
       </div>
     );

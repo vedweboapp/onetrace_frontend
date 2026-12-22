@@ -389,9 +389,9 @@ export function CheckmarkSelect({
                     optionTextSize,
                     isSelected
                       ? showCheckmarks
-                        ? "border-l-2 border-l-[color:var(--dash-accent,#111111)] bg-slate-50 font-semibold text-[color:var(--dash-accent,#111111)] dark:bg-slate-800/80"
-                        : "bg-slate-50 font-semibold text-[color:var(--dash-accent,#111111)] dark:bg-slate-800/80"
-                      : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800",
+                        ? "border-l-2 border-l-[color:var(--dash-accent,#111111)] bg-[color:var(--dash-accent,#111111)]/10 font-medium text-[color:var(--dash-accent,#111111)] dark:bg-[color:var(--dash-accent,#111111)]/20"
+                        : "bg-[color:var(--dash-accent,#111111)]/10 font-medium text-[color:var(--dash-accent,#111111)] dark:bg-[color:var(--dash-accent,#111111)]/20"
+                      : "text-slate-700 hover:bg-[color:var(--dash-accent,#111111)]/[0.06] dark:text-slate-200 dark:hover:bg-[color:var(--dash-accent,#111111)]/15",
                     optionsLocked && "pointer-events-none opacity-50",
                   )}
                 >
@@ -442,43 +442,45 @@ export function CheckmarkSelect({
   }
 
   const triggerClass = cn(
-    "field-control flex w-full items-center justify-between gap-1.5 border text-left font-medium outline-none transition",
+    "field-control flex w-full items-center justify-between gap-1.5 border text-left font-normal outline-none transition",
     size === "sm"
-      ? "h-8 min-h-8 rounded-md px-2 text-[length:var(--dash-text-xs,0.75rem)] shadow-sm"
-      : "h-[var(--form-control-height,2.5rem)] min-h-[var(--form-control-height,2.5rem)] gap-2 rounded-xl px-3.5 text-[length:var(--dash-body-size,0.875rem)] shadow-sm",
+      ? "h-8 min-h-8 rounded-md px-2 text-[length:var(--dash-text-xs,0.75rem)] shadow-none"
+      : "h-[var(--form-control-height,2.5rem)] min-h-[var(--form-control-height,2.5rem)] gap-2 rounded-md px-3 text-[length:var(--dash-body-size,0.875rem)] shadow-none",
     !canOpen
       ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-600"
       : cn(
           "cursor-pointer border-slate-200 bg-white text-slate-900",
-          "hover:border-[color:var(--dash-accent,#111111)] hover:bg-slate-50",
-          "focus-visible:border-[color:var(--dash-accent,#111111)] focus-visible:ring-2 focus-visible:ring-[color:var(--dash-accent,#111111)]/25",
-          "dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-500 dark:hover:bg-slate-800/90",
+          "hover:border-slate-300",
+          "focus-visible:border-[color:var(--dash-accent,#111111)] focus-visible:ring-2 focus-visible:ring-[color:var(--dash-accent,#111111)]/20",
+          open && "border-[color:var(--dash-accent,#111111)] ring-2 ring-[color:var(--dash-accent,#111111)]/20",
+          "dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:border-slate-600",
           invalid &&
             "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/25 dark:border-red-500",
         ),
   );
 
   const splitFrameClass = cn(
-    "field-control flex w-full min-w-0 items-stretch overflow-hidden border text-left font-medium shadow-sm outline-none transition",
+    "field-control flex w-full min-w-0 items-stretch overflow-hidden border text-left font-normal shadow-none outline-none transition",
     size === "sm"
       ? "h-8 min-h-8 rounded-md text-[length:var(--dash-text-xs,0.75rem)]"
-      : "h-[var(--form-control-height,2.5rem)] min-h-[var(--form-control-height,2.5rem)] rounded-xl text-[length:var(--dash-body-size,0.875rem)]",
+      : "h-[var(--form-control-height,2.5rem)] min-h-[var(--form-control-height,2.5rem)] rounded-md text-[length:var(--dash-body-size,0.875rem)]",
     !canOpen
       ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-600"
       : cn(
           "border-slate-200 bg-white text-slate-900",
-          "hover:border-[color:var(--dash-accent,#111111)]",
-          "focus-within:border-[color:var(--dash-accent,#111111)] focus-within:ring-2 focus-within:ring-[color:var(--dash-accent,#111111)]/25",
-          "dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-500 dark:focus-within:border-slate-500",
+          "hover:border-slate-300",
+          "focus-within:border-[color:var(--dash-accent,#111111)] focus-within:ring-2 focus-within:ring-[color:var(--dash-accent,#111111)]/20",
+          open && "border-[color:var(--dash-accent,#111111)] ring-2 ring-[color:var(--dash-accent,#111111)]/20",
+          "dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:border-slate-600",
           invalid && "border-red-500 focus-within:border-red-500 focus-within:ring-red-500/25 dark:border-red-500",
         ),
   );
 
   const openSplitButtonClass = cn(
-    "flex min-w-0 flex-1 items-center justify-between gap-1.5 border-0 bg-transparent text-left font-medium outline-none transition",
+    "flex min-w-0 flex-1 items-center justify-between gap-1.5 border-0 bg-transparent text-left font-normal outline-none transition",
     size === "sm"
       ? "px-2 text-[length:var(--dash-text-xs,0.75rem)]"
-      : "gap-2 px-3.5 text-[length:var(--dash-body-size,0.875rem)]",
+      : "gap-2 px-3 text-[length:var(--dash-body-size,0.875rem)]",
     !canOpen
       ? "cursor-not-allowed"
       : cn(

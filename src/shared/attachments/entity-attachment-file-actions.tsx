@@ -43,7 +43,7 @@ export function EntityAttachmentFileActions({
   }, [menuOpen]);
 
   const desktopIcons = (
-    <div className="hidden items-center gap-0.5 sm:flex">
+    <div className="hidden items-center gap-0.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 sm:flex [@media(hover:hover)]:opacity-0">
       {onDownload ? (
         <button
           type="button"

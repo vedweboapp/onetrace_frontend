@@ -126,26 +126,39 @@ export function RolesPanel() {
         ),
       ),
       col.text("description", t("fields.description"), (row) => row.description?.trim() || "—"),
-      col.actions("actions", "", (row) => (
-        <DataTableRowActionsMenu
-          menuAriaLabel={t("fields.roleName")}
-          items={[
-            {
-              id: "edit",
-              label: t("edit"),
-              icon: Pencil,
-              onSelect: () => handleEdit(row.id),
-            },
-            {
-              id: "delete",
-              label: "Delete",
-              tone: "danger",
-              icon: Trash2,
-              onSelect: () => setDeletingId(row.id),
-            },
-          ]}
-        />
-      )),
+      col.custom(
+        "actions",
+        "",
+        (row) => (
+          <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+            <button
+              type="button"
+              title={t("edit")}
+              aria-label={t("edit")}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleEdit(row.id);
+              }}
+              className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            >
+              <Pencil className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Delete"
+              aria-label="Delete"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeletingId(row.id);
+              }}
+              className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          </div>
+        ),
+        { headerClassName: "w-24 text-right", cellClassName: "w-24 text-right" },
+      ),
     ];
   }, [handleEdit, parentMap, t]);
 

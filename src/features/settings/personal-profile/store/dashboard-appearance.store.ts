@@ -68,6 +68,9 @@ export const FONT_SIZE_ORDER: DashboardFontSize[] = FONT_SIZE_PX_OPTIONS;
 
 export type FormLabelPlacement = "top" | "left" | "right";
 
+/** Text alignment of side labels inside their fixed label column. */
+export type FormLabelAlign = "left" | "right";
+
 export type RequiredFieldIndicator = "asterisk" | "redLine";
 
 /** Detail-page row divider thickness (CSS px). */
@@ -106,6 +109,8 @@ export const SIDEBAR_LAYOUT_ORDER: DashboardSidebarLayout[] = [
 ];
 
 export const FORM_LABEL_PLACEMENT_ORDER: FormLabelPlacement[] = ["left", "top", "right"];
+
+export const FORM_LABEL_ALIGN_ORDER: FormLabelAlign[] = ["left", "right"];
 
 export const REQUIRED_INDICATOR_ORDER: RequiredFieldIndicator[] = ["asterisk", "redLine"];
 
@@ -160,6 +165,35 @@ const userScopedStorage: StateStorage = {
   },
 };
 
+export type DashboardAppearanceValues = {
+  accentKind: DashboardAccentKind;
+  accent: DashboardAccentId;
+  customAccentHex: string;
+  fontFamily: DashboardFontFamily;
+  fontSize: DashboardFontSize;
+  sidebarLayout: DashboardSidebarLayout;
+  formLabelPlacement: FormLabelPlacement;
+  formLabelAlign: FormLabelAlign;
+  requiredIndicator: RequiredFieldIndicator;
+  detailRowLineWidth: DetailRowLineWidth;
+  detailRowLineStyle: DetailRowLineStyle;
+};
+
+/** Recommended look for new accounts and Appearance → "Restore recommended defaults". */
+export const RECOMMENDED_DASHBOARD_APPEARANCE: DashboardAppearanceValues = {
+  accentKind: "preset",
+  accent: "sky",
+  customAccentHex: DEFAULT_HEX,
+  fontFamily: "inter",
+  fontSize: DEFAULT_FONT_SIZE_PX,
+  sidebarLayout: "lithium",
+  formLabelPlacement: "left",
+  formLabelAlign: "right",
+  requiredIndicator: "asterisk",
+  detailRowLineWidth: "0.5",
+  detailRowLineStyle: "solid",
+};
+
 type State = {
   accentKind: DashboardAccentKind;
   accent: DashboardAccentId;
@@ -168,6 +202,7 @@ type State = {
   fontSize: DashboardFontSize;
   sidebarLayout: DashboardSidebarLayout;
   formLabelPlacement: FormLabelPlacement;
+  formLabelAlign: FormLabelAlign;
   requiredIndicator: RequiredFieldIndicator;
   detailRowLineWidth: DetailRowLineWidth;
   detailRowLineStyle: DetailRowLineStyle;
@@ -177,9 +212,11 @@ type State = {
   setFontSize: (fontSize: DashboardFontSize) => void;
   setSidebarLayout: (sidebarLayout: DashboardSidebarLayout) => void;
   setFormLabelPlacement: (formLabelPlacement: FormLabelPlacement) => void;
+  setFormLabelAlign: (formLabelAlign: FormLabelAlign) => void;
   setRequiredIndicator: (requiredIndicator: RequiredFieldIndicator) => void;
   setDetailRowLineWidth: (detailRowLineWidth: DetailRowLineWidth) => void;
   setDetailRowLineStyle: (detailRowLineStyle: DetailRowLineStyle) => void;
+  resetToRecommended: () => void;
 };
 
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -191,16 +228,8 @@ function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallb
 export const useDashboardAppearanceStore = create<State>()(
   persist(
     (set) => ({
-      accentKind: "preset",
-      accent: "black",
-      customAccentHex: DEFAULT_HEX,
-      fontFamily: "inter",
-      fontSize: DEFAULT_FONT_SIZE_PX,
-      sidebarLayout: "lithium",
-      formLabelPlacement: "left",
-      requiredIndicator: "asterisk",
-      detailRowLineWidth: "1",
-      detailRowLineStyle: "solid",
+      ...RECOMMENDED_DASHBOARD_APPEARANCE,
+      resetToRecommended: () => set({ ...RECOMMENDED_DASHBOARD_APPEARANCE }),
       setAccentPreset: (accent) => set({ accentKind: "preset", accent }),
       setAccentCustom: (hex) =>
         set({
@@ -211,6 +240,7 @@ export const useDashboardAppearanceStore = create<State>()(
       setFontSize: (fontSize) => set({ fontSize: clampFontSizePx(fontSize) }),
       setSidebarLayout: (sidebarLayout) => set({ sidebarLayout }),
       setFormLabelPlacement: (formLabelPlacement) => set({ formLabelPlacement }),
+      setFormLabelAlign: (formLabelAlign) => set({ formLabelAlign }),
       setRequiredIndicator: (requiredIndicator) => set({ requiredIndicator }),
       setDetailRowLineWidth: (detailRowLineWidth) => set({ detailRowLineWidth }),
       setDetailRowLineStyle: (detailRowLineStyle) => set({ detailRowLineStyle }),
@@ -235,8 +265,9 @@ export const useDashboardAppearanceStore = create<State>()(
           formLabelPlacement: pickEnum(
             p?.formLabelPlacement,
             FORM_LABEL_PLACEMENT_ORDER,
-            "left",
+            current.formLabelPlacement,
           ),
+          formLabelAlign: pickEnum(p?.formLabelAlign, FORM_LABEL_ALIGN_ORDER, current.formLabelAlign),
           requiredIndicator: pickEnum(
             p?.requiredIndicator,
             REQUIRED_INDICATOR_ORDER,

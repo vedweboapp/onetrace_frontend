@@ -170,7 +170,7 @@ export function ProjectQuotationsTab({ projectId }: Props) {
         const [clientsRes, sitesRes, tagsRes] = await Promise.all([
           fetchClientsPage(1, 20, { is_active: true, dropdown: true }),
           fetchSitesPage(1, 20, { dropdown: true }),
-          fetchTagsPage(1, 20, { is_active: true, dropdown: true }),
+          fetchTagsPage(1, 20, { is_active: true, dropdown: true, customer_tags: true }),
         ]);
         if (!cancelled) {
           setClientOptions(clientsRes.items.map((c) => ({ value: String(c.id), label: c.name })));

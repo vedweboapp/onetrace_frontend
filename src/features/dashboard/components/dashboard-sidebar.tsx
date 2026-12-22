@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
-import { BookUser, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Database, PackageCheck, Plug, Settings, FileText, FolderKanban, Home, Layers, LayoutTemplate, ListTodo, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
+import { BookUser, Boxes, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Database, PackageCheck, Plug, Settings, FileText, FolderKanban, Home, Layers, LayoutTemplate, ListTodo, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
 import { isCustomizationSettingsPath } from "@/shared/config/customization-settings-nav";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -48,54 +48,140 @@ export function DashboardSidebar() {
   const isBoron = sidebarLayout === "boron";
   const isHydrogen = sidebarLayout === "hydrogen";
 
+  const [sidebarWidth, setSidebarWidth] = React.useState<number>(240);
+  const [resizing, setResizing] = React.useState(false);
+
+  React.useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("onetrace.sidebarWidth"));
+      if (Number.isFinite(saved) && saved >= 180 && saved <= 320) {
+        setSidebarWidth(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleResizeStart = React.useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!sidebarExpanded) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startWidth = sidebarWidth;
+      setResizing(true);
+
+      const onMove = (moveEvent: MouseEvent) => {
+        const delta = isBoron ? startX - moveEvent.clientX : moveEvent.clientX - startX;
+        const next = Math.min(320, Math.max(180, Math.round(startWidth + delta)));
+        setSidebarWidth(next);
+      };
+
+      const onUp = () => {
+        setResizing(false);
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        setSidebarWidth((current) => {
+          try {
+            window.localStorage.setItem("onetrace.sidebarWidth", String(current));
+          } catch {
+            // ignore
+          }
+          return current;
+        });
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    },
+    [isBoron, sidebarExpanded, sidebarWidth],
+  );
+
   const shell = cn(
     // self-stretch + max-h-full: do not use h-full % height — it can inflate the
     // flex row past the viewport when width animates (extra page scroll + gap).
-    "hidden max-h-full min-h-0 shrink-0 flex-col self-stretch overflow-hidden bg-slate-50/80 dark:bg-slate-950",
+    "group/sidebar relative hidden max-h-full min-h-0 shrink-0 flex-col self-stretch overflow-hidden bg-white dark:bg-slate-950",
     isBoron
-      ? "border-l border-slate-200/90 dark:border-slate-800"
-      : "border-r border-slate-200/90 dark:border-slate-800",
+      ? "border-l border-slate-200 dark:border-slate-800"
+      : "border-r border-slate-200 dark:border-slate-800",
     // Hydrogen = top nav: keep sidebar for mobile only
     isHydrogen ? "md:hidden" : "md:flex",
-    "transition-[width] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]",
-    sidebarExpanded ? "md:w-56 md:min-w-56" : "md:w-14 md:min-w-14",
+    !resizing && "transition-[width] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]",
+    sidebarExpanded ? "" : "md:w-14 md:min-w-14",
   );
+
+  const asideStyle: React.CSSProperties | undefined = sidebarExpanded
+    ? { width: sidebarWidth, minWidth: sidebarWidth }
+    : undefined;
+
+  const resizeHandle = sidebarExpanded ? (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize sidebar"
+      title="Drag to resize sidebar (double-click to reset)"
+      onMouseDown={handleResizeStart}
+      onDoubleClick={() => {
+        setSidebarWidth(240);
+        try {
+          window.localStorage.setItem("onetrace.sidebarWidth", "240");
+        } catch {
+          // ignore
+        }
+      }}
+      className={cn(
+        "group/handle absolute inset-y-0 z-30 w-1.5 cursor-col-resize select-none",
+        isBoron ? "-left-px" : "-right-px",
+      )}
+    >
+      <span
+        className={cn(
+          "pointer-events-none absolute inset-y-0 w-0.5 transition-colors",
+          isBoron ? "left-px" : "right-px",
+          resizing
+            ? "bg-[color:var(--dash-accent)]"
+            : "bg-transparent group-hover/handle:bg-[color:var(--dash-accent)]/70",
+        )}
+      />
+    </div>
+  ) : null;
 
   if (isSettingsArea(pathname)) {
     return (
-      <aside id="dashboard-sidebar" className={shell}>
+      <aside id="dashboard-sidebar" className={shell} style={asideStyle}>
         <DashboardSettingsSidebar resolved={resolved} expanded={sidebarExpanded} />
+        {resizeHandle}
       </aside>
     );
   }
 
   return (
-    <aside id="dashboard-sidebar" className={shell}>
+    <aside id="dashboard-sidebar" className={shell} style={asideStyle}>
       <DashboardMainSidebar resolved={resolved} expanded={sidebarExpanded} />
+      {resizeHandle}
     </aside>
   );
 }
 
 function navInactive() {
   return cn(
-    "text-slate-700 hover:bg-slate-200/80 hover:text-slate-950",
-    "dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
+    "text-slate-600 hover:bg-slate-100 hover:text-slate-950",
+    "dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white",
   );
 }
 
 /** Soft section/parent active — used when a nested child is selected (no solid filled block). */
 function navParentActive() {
   return cn(
-    "bg-[color:var(--dash-accent,#0f766e)]/[0.08] text-[color:var(--dash-accent,#0f766e)]",
-    "dark:bg-[color:var(--dash-accent,#2dd4bf)]/12 dark:text-[color:var(--dash-accent,#5eead4)]",
+    "bg-slate-100 text-slate-900",
+    "dark:bg-slate-800/80 dark:text-slate-50",
   );
 }
 
 /** Leaf / submenu item active — quiet accent tint (not a solid color block). */
 function navLeafActive() {
   return cn(
-    "bg-[color:var(--dash-accent,#0f766e)]/[0.14] text-[color:var(--dash-accent,#0f766e)]",
-    "dark:bg-[color:var(--dash-accent,#2dd4bf)]/20 dark:text-[color:var(--dash-accent,#5eead4)]",
+    "bg-[color:var(--dash-accent,#111111)]/[0.1] font-semibold text-[color:var(--dash-accent,#111111)]",
+    "dark:bg-[color:var(--dash-accent,#ffffff)]/15 dark:text-[color:var(--dash-accent,#ffffff)]",
   );
 }
 
@@ -161,7 +247,7 @@ function SidebarNavLink({
       href={href}
       data-nav={dataNav}
       className={cn(
-        "group dash-sidebar-nav-item flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+        "group dash-sidebar-nav-item flex items-center gap-3 rounded-md px-2.5 py-2 text-[13px] font-medium",
         navItemMotion(),
         active ? navLeafActive() : navInactive(),
       )}
@@ -220,7 +306,7 @@ function SidebarNestedNav({
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "group dash-sidebar-nav-item flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium",
+          "group dash-sidebar-nav-item flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-[13px] font-medium",
           navItemMotion(),
           active ? navParentActive() : navInactive(),
         )}
@@ -231,7 +317,7 @@ function SidebarNestedNav({
           className={cn(
             "size-3.5 shrink-0 text-slate-400 transition-transform duration-200 ease-out",
             open && "rotate-90",
-            active && "text-[color:var(--dash-accent,#0f766e)]/70",
+            active && "text-slate-500",
           )}
           strokeWidth={2}
           aria-hidden
@@ -248,18 +334,18 @@ function SidebarNestedNav({
           <div
             role="group"
             aria-label={label}
-            className="mb-1 ml-3 mt-0.5 flex flex-col gap-0.5 border-l border-slate-200/90 pl-2.5 dark:border-slate-700"
+            className="mb-1 ml-3.5 mt-0.5 flex flex-col gap-0.5 border-l border-slate-200 pl-2 dark:border-slate-700"
           >
             {items.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "dash-sidebar-nav-item rounded-md px-2.5 py-1.5 text-[13px] font-medium tracking-tight",
+                  "dash-sidebar-nav-item rounded-md px-2.5 py-1.5 text-[12.5px] font-medium tracking-tight",
                   navItemMotion(),
                   item.active
                     ? navLeafActive()
-                    : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white",
+                    : "text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white",
                 )}
               >
                 <span className="block truncate">{item.label}</span>
@@ -499,7 +585,7 @@ function DashboardMainSidebar({
     <>
       <div
         className={cn(
-          "sticky top-0 z-10 flex h-14 min-w-0 shrink-0 items-center overflow-hidden border-b border-slate-200/90 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950",
+          "sticky top-0 z-10 flex h-14 min-w-0 shrink-0 items-center overflow-hidden border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950",
           expanded ? "px-4" : "justify-center px-0",
         )}
       >
@@ -509,7 +595,7 @@ function DashboardMainSidebar({
         className={cn(
           "flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain",
           expanded
-            ? "gap-0.5 p-2.5 pb-8"
+            ? "gap-0.5 px-2.5 py-3 pb-8"
             : "items-stretch gap-0.5 px-0 py-3 pb-8 scrollbar-hide",
         )}
       >
@@ -736,6 +822,7 @@ function DashboardSettingsSidebar({
   const profilesHref = routes.dashboard.settingsProfiles;
   const personalProfileHref = routes.dashboard.settingsPersonalProfile;
   const companySettingsHref = routes.dashboard.settingsCompanySettings;
+  const inventoryHref = routes.dashboard.settingsInventory;
   const modulesHref = routes.dashboard.settingsModules;
   const kioskMachinesHref = routes.dashboard.settingsKioskMachines;
   const kiosksHref = routes.dashboard.settingsKiosks;
@@ -761,6 +848,7 @@ function DashboardSettingsSidebar({
     pathname === personalProfileHref || pathname.startsWith(`${personalProfileHref}/`);
   const companySettingsActive =
     pathname === companySettingsHref || pathname.startsWith(`${companySettingsHref}/`);
+  const inventoryActive = pathname === inventoryHref || pathname.startsWith(`${inventoryHref}/`);
   const modulesActive = pathname === modulesHref || pathname.startsWith(`${modulesHref}/`);
   const kioskMachinesActive =
     pathname === kioskMachinesHref || pathname.startsWith(`${kioskMachinesHref}/`);
@@ -779,7 +867,7 @@ function DashboardSettingsSidebar({
     <>
       <div
         className={cn(
-          "sticky top-0 z-10 flex h-14 min-w-0 shrink-0 items-center overflow-hidden border-b border-slate-200/90 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950",
+          "sticky top-0 z-10 flex h-14 min-w-0 shrink-0 items-center overflow-hidden border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950",
           expanded ? "px-4" : "justify-center px-0",
         )}
       >
@@ -789,7 +877,7 @@ function DashboardSettingsSidebar({
         className={cn(
           "flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain",
           expanded
-            ? "gap-0.5 p-2.5 pb-8"
+            ? "gap-0.5 px-2.5 py-3 pb-8"
             : "items-stretch gap-0.5 px-0 py-3 pb-8 scrollbar-hide",
         )}
       >
@@ -806,6 +894,14 @@ function DashboardSettingsSidebar({
           active={companySettingsActive}
           label={t("companySettings")}
           icon={Building2}
+          expanded={expanded}
+          resolved={resolved}
+        />
+        <SidebarNavLink
+          href={inventoryHref}
+          active={inventoryActive}
+          label={t("inventory")}
+          icon={Boxes}
           expanded={expanded}
           resolved={resolved}
         />

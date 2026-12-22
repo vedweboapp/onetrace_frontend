@@ -9,6 +9,7 @@ import type { Vendor } from "@/features/vendors/types/vendor.types";
 import { VendorTypeChip } from "@/features/vendor-types/components/vendor-type-chip";
 import { getVendorTypeIds, getVendorTypeRows, parseVendorCoord } from "@/features/vendors/utils/vendor-nested-fields.util";
 import { DetailSystemMetadataSection } from "@/shared/components/entity";
+import { DetailBusinessCard } from "@/shared/components/layout/detail-business-card";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import { DetailEntityAddressFields } from "@/shared/components/layout/detail-entity-address-fields";
 import {
@@ -16,10 +17,11 @@ import {
   detailMapFillClassName,
 } from "@/shared/components/layout/detail-page-map-layout";
 import {
+  DetailActiveStatusField,
   DetailMetricCard,
-  DetailMetricsGrid,
   DetailPagePadding,
   DetailPanelCard,
+  detailPageStackClassName,
 } from "@/shared/components/layout/detail-metric-card";
 import type { AddressMapPoint } from "@/shared/components/maps/google-address-multi-mini-map";
 import { entityAddressTypeOptions, sortEntityAddressesForDisplay } from "@/shared/form/entity-address-form.util";
@@ -141,81 +143,115 @@ export function VendorDetailBody({
   return (
     <DetailPagePadding>
       <DetailPageMapLayout map={mapNode} mapTitle={t("detail.sectionMap")} showMap mapFillHeight>
-        <DetailPanelCard title={t("detail.sectionOverview")}>
-          <DetailMetricsGrid from="xl" wide>
-            <DetailEditableField
-              label={t("fields.name")}
-              value={detail.name}
-              kind="text"
-              required
-              requiredMessage={t("validation.name")}
-              editAriaLabel={tActions("edit")}
-              onSave={(next) => patchField({ name: next })}
-            >
-              {detail.name}
-            </DetailEditableField>
-            {vendorTypeSelectOptions.length > 0 ? (
-              <DetailEditableField
-                label={t("fields.type")}
-                kind="multiselect"
-                values={typeIds.map(String)}
-                options={vendorTypeSelectOptions}
-                editAriaLabel={tActions("edit")}
-                span="full"
-                required
-                requiredMessage={t("validation.type")}
-                onSaveValues={(next) =>
-                  patchField({
-                    vendor_types: next.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0),
-                  })
-                }
-              >
-                {typeRows.length > 0 ? (
-                  <span className="flex flex-wrap gap-1.5">
-                    {typeRows.map((row) => (
-                      <VendorTypeChip key={row.id} row={row} />
-                    ))}
-                  </span>
-                ) : null}
-              </DetailEditableField>
-            ) : (
-              <DetailMetricCard label={t("fields.type")}>
-                {typeRows.length > 0 ? (
-                  <span className="flex flex-wrap gap-1.5">
-                    {typeRows.map((row) => (
-                      <VendorTypeChip key={row.id} row={row} />
-                    ))}
-                  </span>
-                ) : (
-                  "—"
-                )}
-              </DetailMetricCard>
-            )}
-            <DetailEditableField
-              label={t("fields.email")}
-              value={detail.email}
-              kind="email"
-              required
-              requiredMessage={t("validation.email")}
-              editAriaLabel={tActions("edit")}
-              onSave={(next) => patchField({ email: next })}
-            >
-              {detail.email}
-            </DetailEditableField>
-            <DetailEditableField
-              label={t("fields.phone")}
-              value={detail.phone ?? ""}
-              kind="tel"
-              required
-              requiredMessage={t("validation.phoneInvalid")}
-              editAriaLabel={tActions("edit")}
-              empty={t("detail.notProvided")}
-              onSave={(next) => patchField({ phone: next })}
-            >
-              {detail.phone?.trim() ? detail.phone : null}
-            </DetailEditableField>
-          </DetailMetricsGrid>
-        </DetailPanelCard>
+        <div className={detailPageStackClassName}>
+        <DetailBusinessCard
+          fields={[
+              {
+                key: "name",
+                node: (
+                  <DetailEditableField
+                    label={t("fields.name")}
+                    value={detail.name}
+                    kind="text"
+                    required
+                    requiredMessage={t("validation.name")}
+                    editAriaLabel={tActions("edit")}
+                    onSave={(next) => patchField({ name: next })}
+                  >
+                    {detail.name}
+                  </DetailEditableField>
+                ),
+              },
+              {
+                key: "type",
+                node:
+                  vendorTypeSelectOptions.length > 0 ? (
+                    <DetailEditableField
+                      label={t("fields.type")}
+                      kind="multiselect"
+                      values={typeIds.map(String)}
+                      options={vendorTypeSelectOptions}
+                      editAriaLabel={tActions("edit")}
+                      required
+                      requiredMessage={t("validation.type")}
+                      onSaveValues={(next) =>
+                        patchField({
+                          vendor_types: next
+                            .map((id) => Number(id))
+                            .filter((id) => Number.isFinite(id) && id > 0),
+                        })
+                      }
+                    >
+                      {typeRows.length > 0 ? (
+                        <span className="flex flex-wrap gap-1.5">
+                          {typeRows.map((row) => (
+                            <VendorTypeChip key={row.id} row={row} />
+                          ))}
+                        </span>
+                      ) : null}
+                    </DetailEditableField>
+                  ) : (
+                    <DetailMetricCard label={t("fields.type")}>
+                      {typeRows.length > 0 ? (
+                        <span className="flex flex-wrap gap-1.5">
+                          {typeRows.map((row) => (
+                            <VendorTypeChip key={row.id} row={row} />
+                          ))}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </DetailMetricCard>
+                  ),
+              },
+              {
+                key: "email",
+                node: (
+                  <DetailEditableField
+                    label={t("fields.email")}
+                    value={detail.email}
+                    kind="email"
+                    required
+                    requiredMessage={t("validation.email")}
+                    editAriaLabel={tActions("edit")}
+                    onSave={(next) => patchField({ email: next })}
+                  >
+                    {detail.email}
+                  </DetailEditableField>
+                ),
+              },
+              {
+                key: "phone",
+                node: (
+                  <DetailEditableField
+                    label={t("fields.phone")}
+                    value={detail.phone ?? ""}
+                    kind="tel"
+                    required
+                    requiredMessage={t("validation.phoneInvalid")}
+                    editAriaLabel={tActions("edit")}
+                    empty={t("detail.notProvided")}
+                    onSave={(next) => patchField({ phone: next })}
+                  >
+                    {detail.phone?.trim() ? detail.phone : null}
+                  </DetailEditableField>
+                ),
+              },
+              {
+                key: "status",
+                node: (
+                  <DetailActiveStatusField
+                    label={t("fields.status")}
+                    isActive={detail.is_active}
+                    activeLabel={t("status.active")}
+                    inactiveLabel={t("status.inactive")}
+                    editAriaLabel={tActions("edit")}
+                    onSave={(next) => patchField({ is_active: next })}
+                  />
+                ),
+              },
+            ]}
+        />
 
         <DetailPanelCard title={t("fields.addresses")}>
           {addresses.length === 0 ? (
@@ -257,6 +293,7 @@ export function VendorDetailBody({
             notModifiedYet: tMeta("notModifiedYet"),
           }}
         />
+        </div>
       </DetailPageMapLayout>
     </DetailPagePadding>
   );

@@ -88,6 +88,11 @@ export function parseListViewParam(param: string | null): ListPageViewMode {
 
 export type UseListUrlStateOptions = {
   defaultPageSize?: ListPageSizeChoice;
+  /**
+   * `local` keeps page/search/view in React state (e.g. Materials lists embedded in a quote tab)
+   * so the host route URL is not mutated.
+   */
+  mode?: "url" | "local";
 };
 
 export function useListUrlState(options: UseListUrlStateOptions = {}) {
@@ -95,28 +100,58 @@ export function useListUrlState(options: UseListUrlStateOptions = {}) {
   const pathname = usePathname();
   const router = useRouter();
   const defaultPageSize = options.defaultPageSize ?? DEFAULT_LIST_PAGE_SIZE;
+  const localMode = options.mode === "local";
+
+  const [localPage, setLocalPage] = React.useState(1);
+  const [localSearch, setLocalSearch] = React.useState("");
+  const [localPageSize, setLocalPageSize] = React.useState<ListPageSizeChoice>(defaultPageSize);
+  const [localViewMode, setLocalViewMode] = React.useState<ListPageViewMode>("table");
 
   const page = React.useMemo(() => {
+    if (localMode) return localPage;
     const raw = searchParams.get("page");
     const n = raw ? Number.parseInt(raw, 10) : 1;
     return Number.isFinite(n) && n >= 1 ? n : 1;
-  }, [searchParams]);
+  }, [localMode, localPage, searchParams]);
 
-  const search = searchParams.get("search") ?? "";
-  const isActiveParam = searchParams.get("is_active");
-  const groupParam = searchParams.get("group");
-  const pageSize = React.useMemo(
-    () => parsePageSizeParam(searchParams.get("page_size"), defaultPageSize),
-    [defaultPageSize, searchParams],
-  );
+  const search = localMode ? localSearch : (searchParams.get("search") ?? "");
+  const isActiveParam = localMode ? null : searchParams.get("is_active");
+  const groupParam = localMode ? null : searchParams.get("group");
+  const pageSize = React.useMemo(() => {
+    if (localMode) return localPageSize;
+    return parsePageSizeParam(searchParams.get("page_size"), defaultPageSize);
+  }, [defaultPageSize, localMode, localPageSize, searchParams]);
 
-  const listViewMode = React.useMemo(
-    () => parseListViewParam(searchParams.get("view")),
-    [searchParams],
-  );
+  const listViewMode = React.useMemo(() => {
+    if (localMode) return localViewMode;
+    return parseListViewParam(searchParams.get("view"));
+  }, [localMode, localViewMode, searchParams]);
 
   const setUrl = React.useCallback(
     (updates: ListUrlUpdates, opts?: SetListUrlOptions) => {
+      if (localMode) {
+        if ("page" in updates) {
+          const raw = updates.page;
+          if (raw == null || raw === "") setLocalPage(1);
+          else {
+            const n = Number.parseInt(String(raw), 10);
+            setLocalPage(Number.isFinite(n) && n >= 1 ? n : 1);
+          }
+        }
+        if ("search" in updates) {
+          setLocalSearch(updates.search ?? "");
+        }
+        if ("page_size" in updates) {
+          const raw = updates.page_size;
+          if (raw == null || raw === "") setLocalPageSize(defaultPageSize);
+          else setLocalPageSize(normalizeListPageSize(Number(raw), defaultPageSize));
+        }
+        if ("view" in updates) {
+          setLocalViewMode(parseListViewParam(updates.view ?? null));
+        }
+        return;
+      }
+
       const p = new URLSearchParams(searchParams.toString());
       for (const [key, value] of Object.entries(updates)) {
         if (value === null || value === undefined || value === "") {
@@ -143,20 +178,29 @@ export function useListUrlState(options: UseListUrlStateOptions = {}) {
         router.push(href);
       }
     },
-    [defaultPageSize, pathname, router, searchParams],
+    [defaultPageSize, localMode, pathname, router, searchParams],
   );
 
   const setPage = React.useCallback(
     (next: number) => {
       const safe = Number.isFinite(next) && next >= 1 ? next : 1;
+      if (localMode) {
+        setLocalPage(safe);
+        return;
+      }
       setUrl({ page: safe <= 1 ? null : String(safe) });
     },
-    [setUrl],
+    [localMode, setUrl],
   );
 
   const setPageSize = React.useCallback(
     (next: number) => {
       const size = normalizeListPageSize(next, defaultPageSize);
+      if (localMode) {
+        setLocalPageSize(size);
+        setLocalPage(1);
+        return;
+      }
       setUrl(
         {
           page_size: size === defaultPageSize ? null : String(size),
@@ -165,17 +209,22 @@ export function useListUrlState(options: UseListUrlStateOptions = {}) {
         { replace: true },
       );
     },
-    [defaultPageSize, setUrl],
+    [defaultPageSize, localMode, setUrl],
   );
 
   const setListViewMode = React.useCallback(
     (mode: ListPageViewMode) => {
+      if (localMode) {
+        setLocalViewMode(mode);
+        setLocalPage(1);
+        return;
+      }
       setUrl(
         { view: mode === "table" ? null : mode, page: null },
         { replace: true },
       );
     },
-    [setUrl],
+    [localMode, setUrl],
   );
 
   return {

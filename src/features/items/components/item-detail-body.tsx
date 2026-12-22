@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { fetchGroup } from "@/features/groups/api/group.api";
-import { DetailEntityLink, DetailSystemMetadataSection } from "@/shared/components/entity";
+import { DetailEntityLink, DetailRelatedSection, DetailSystemMetadataSection } from "@/shared/components/entity";
 import { InstallationTypeChip } from "@/features/installation-types/components/installation-type-chip";
 import type { Item } from "@/features/items/types/item.types";
 import { fetchItemsPage, updateItem } from "@/features/items/api/item.api";
@@ -40,7 +40,12 @@ import { parseOrgMoneyInput, parseOrgMoneyOrNull } from "@/shared/money/format-m
 import { getOrgCurrencySettings } from "@/shared/money/org-currency.store";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useOrgNumber } from "@/shared/number/use-org-number";
+import { Boxes, Paperclip, Truck } from "lucide-react";
 import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
+import type { Vendor } from "@/features/vendors/types/vendor.types";
+import { getVendorTypeRows } from "@/features/vendors/utils/vendor-nested-fields.util";
+import { VendorTypeChipGroup } from "@/features/vendor-types/components/vendor-type-chip";
+import { LineItemsCell, LineItemsRow, LineItemsTable } from "@/shared/ui";
 import { getItemDimensionUnit } from "@/features/items/utils/item-dimensions-input.util";
 import { getItemVendorIds, itemVendorRows, vendorIdsPayload } from "@/features/items/utils/item-vendors.util";
 import { DimensionsLwhInput, InputWithEndSelect } from "@/shared/ui";
@@ -128,6 +133,7 @@ export function ItemDetailBody({
   const [installationTypeOptions, setInstallationTypeOptions] = React.useState<{ value: string; label: string }[]>([]);
   const [vendorOptions, setVendorOptions] = React.useState<{ value: string; label: string }[]>([]);
   const [vendorLabelById, setVendorLabelById] = React.useState<Record<number, string>>({});
+  const [vendorById, setVendorById] = React.useState<Record<number, Vendor>>({});
 
   const itemType = resolveItemType(detail.item_type);
   const isService = itemType === "service";
@@ -151,7 +157,6 @@ export function ItemDetailBody({
     detail.installation_hours != null && String(detail.installation_hours).trim() !== ""
       ? String(detail.installation_hours).trim()
       : null;
-  const hasInstallationHours = Boolean(!isService && detail.is_composite && installationHoursRaw);
   const patchField = useDetailPatch(
     (body: Parameters<typeof updateItem>[1]) => updateItem(detail.id, body),
     { success: t("modal.updatedToast"), error: t("loadError") },
@@ -223,19 +228,23 @@ export function ItemDetailBody({
     let cancelled = false;
     (async () => {
       try {
-        const { items } = await fetchVendorsPage(1, 20, { is_active: true, dropdown: true });
+        const { items } = await fetchVendorsPage(1, 100, { is_active: true });
         if (cancelled) return;
         const labels: Record<number, string> = {};
+        const byId: Record<number, Vendor> = {};
         const options: { value: string; label: string }[] = [];
         for (const row of items) {
           labels[row.id] = row.name;
+          byId[row.id] = row;
           options.push({ value: String(row.id), label: row.name });
         }
         setVendorLabelById(labels);
+        setVendorById(byId);
         setVendorOptions(options);
       } catch {
         if (!cancelled) {
           setVendorLabelById({});
+          setVendorById({});
           setVendorOptions([]);
         }
       }
@@ -436,69 +445,15 @@ export function ItemDetailBody({
                     <InstallationTypeChip row={installationTypeChip} />
                   </DetailMetricCard>
                 ) : null}
-                {detail.is_composite ? (
-                  <DetailEditableField
-                    label={t("detail.installationCost")}
-                    value={packFieldParts(
-                      detail.installation_cost != null ? String(detail.installation_cost) : "",
-                      detail.installation_cost_type === "rate_per_hr" ? "rate_per_hr" : "fixed_amount",
-                    )}
-                    kind="text"
-                    empty="—"
-                    editAriaLabel={tActions("edit")}
-                    renderEditor={({ draft, setDraft, saving }) => {
-                      const [costRaw = "", typeRaw = "fixed_amount"] = unpackFieldParts(draft, 2);
-                      const costType: InstallationCostType =
-                        typeRaw === "rate_per_hr" ? "rate_per_hr" : "fixed_amount";
-                      return (
-                        <InputWithEndSelect
-                          inputId="item-detail-installation-cost"
-                          orgMoney
-                          showCurrencyAffix
-                          inputMode="decimal"
-                          inputValue={costRaw}
-                          onInputChange={(v) => setDraft(packFieldParts(v, costType))}
-                          disabled={saving}
-                          selectValue={costType}
-                          onSelectChange={(v) =>
-                            setDraft(packFieldParts(costRaw, v === "rate_per_hr" ? "rate_per_hr" : "fixed_amount"))
-                          }
-                          selectOptions={[
-                            { value: "fixed_amount", label: t("detail.installationCostFixed") },
-                            { value: "rate_per_hr", label: t("detail.installationCostRate") },
-                          ]}
-                          selectAriaLabel={t("detail.installationCost")}
-                        />
-                      );
-                    }}
-                    onSave={(next) => {
-                      const [costRaw = "", typeRaw = "fixed_amount"] = unpackFieldParts(next, 2);
-                      return patchField({
-                        installation_cost: parseOrgMoneyOrNull(costRaw) ?? undefined,
-                        installation_cost_type: typeRaw === "rate_per_hr" ? "rate_per_hr" : "fixed_amount",
-                      });
-                    }}
-                  >
-                    {hasInstallationCost ? (
-                      <span className="tabular-nums">
-                        {installationCostValue !== "—"
-                          ? `${installationCostValue} (${installationCostTypeLabel(detail.installation_cost_type, (key) => t(`detail.${key}`))})`
-                          : installationCostTypeLabel(detail.installation_cost_type, (key) => t(`detail.${key}`))}
-                      </span>
-                    ) : null}
-                  </DetailEditableField>
-                ) : null}
-                {hasInstallationHours ? (
-                  <DetailEditableField
-                    label={t("detail.installationHours")}
-                    value={installationHoursRaw ?? ""}
-                    kind="text"
-                    editAriaLabel={tActions("edit")}
-                    onSave={(next) => patchField({ installation_hours: parseRequiredNumber(next) })}
-                  >
-                    <span className="tabular-nums">{installationHoursRaw}</span>
-                  </DetailEditableField>
-                ) : null}
+                <DetailEditableField
+                  label={t("detail.installationHours")}
+                  value={installationHoursRaw ?? ""}
+                  kind="text"
+                  editAriaLabel={tActions("edit")}
+                  onSave={(next) => patchField({ installation_hours: parseRequiredNumber(next) })}
+                >
+                  <span className="tabular-nums">{installationHoursRaw ?? "—"}</span>
+                </DetailEditableField>
                 <DetailEditableField
                   label={t("detail.dimensions")}
                   value={packFieldParts(
@@ -622,51 +577,107 @@ export function ItemDetailBody({
           </DetailMetricsGrid>
           </DetailPanelCard>
 
+        {!isService && !detail.is_composite && vendorRows.length > 0 ? (
+          <DetailRelatedSection id="suppliers" title={t("detail.vendors")} icon={Truck} count={vendorRows.length}>
+            <div className="overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800">
+              <LineItemsTable
+                columns={[
+                  { id: "supplier", header: t("modal.vendorColumn"), width: "w-[32%]" },
+                  { id: "type", header: t("modal.vendorTypeColumn"), width: "w-[22%]" },
+                  { id: "email", header: t("modal.vendorEmailColumn"), width: "w-[26%]" },
+                  { id: "phone", header: t("modal.vendorPhoneColumn"), width: "w-[20%]" },
+                ]}
+                minWidth="min-w-[540px]"
+              >
+                {vendorRows.map((row) => {
+                  const full = vendorById[row.id];
+                  const typeRows = full ? getVendorTypeRows(full) : [];
+                  return (
+                    <LineItemsRow key={row.id}>
+                      <LineItemsCell>
+                        <DetailEntityLink
+                          href={`${routes.dashboard.vendors}/${row.id}`}
+                          className="font-medium text-[color:var(--dash-accent,#2563eb)] hover:underline"
+                        >
+                          {row.label}
+                        </DetailEntityLink>
+                      </LineItemsCell>
+                      <LineItemsCell>
+                        {typeRows.length > 0 ? (
+                          <VendorTypeChipGroup rows={typeRows} maxVisible={2} />
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </LineItemsCell>
+                      <LineItemsCell className="truncate text-slate-600 dark:text-slate-400">
+                        {full?.email?.trim() || "—"}
+                      </LineItemsCell>
+                      <LineItemsCell className="truncate tabular-nums text-slate-600 dark:text-slate-400">
+                        {full?.phone?.trim() || "—"}
+                      </LineItemsCell>
+                    </LineItemsRow>
+                  );
+                })}
+              </LineItemsTable>
+            </div>
+          </DetailRelatedSection>
+        ) : null}
+
         {!isService && detail.is_composite ? (
           <DetailPanelCard title={t("detail.sectionAttachments")}>
             {attachments.length > 0 ? (
-              <ul className="space-y-2">
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200/80 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-950">
                 {attachments.map((row, index) => {
                   const href = resolveItemAttachmentUrl(row);
                   const label = resolveItemAttachmentLabel(row);
                   return (
                     <li
                       key={row.id ?? `${label}-${index}`}
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700"
+                      className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm"
                     >
+                      <Paperclip className="size-4 shrink-0 text-slate-400" aria-hidden />
                       {href ? (
                         <a
                           href={href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="block truncate text-blue-600 underline-offset-2 hover:underline"
+                          className="min-w-0 flex-1 truncate font-medium text-[color:var(--dash-accent,#2563eb)] underline-offset-2 hover:underline"
                         >
                           {label}
                         </a>
                       ) : (
-                        <span className="block truncate text-slate-800 dark:text-slate-100">{label}</span>
+                        <span className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-100">{label}</span>
                       )}
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p className="text-sm font-normal text-slate-500 dark:text-slate-400">{t("detail.noAttachments")}</p>
+              <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-slate-200/90 bg-slate-50/40 px-3.5 py-3 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
+                <Paperclip className="size-4 shrink-0 text-slate-400" aria-hidden />
+                <span>{t("detail.noAttachments")}</span>
+              </div>
             )}
           </DetailPanelCard>
         ) : null}
 
         {!isService && detail.is_composite ? (
-          <DetailPanelCard title={t("detail.sectionComponents")}>
+          <DetailRelatedSection
+            id="components"
+            title={t("detail.sectionComponents")}
+            icon={Boxes}
+            count={components.length}
+          >
             {components.length > 0 ? (
               <DetailLinkedTable
                 rowNumberHeader={t("detail.colNo")}
                 columns={[
-                  { id: "item", header: t("detail.componentItem"), widthClass: "w-[34%]" },
-                  { id: "sku", header: t("detail.sku"), narrow: true, widthClass: "w-[16%]" },
-                  { id: "qty", header: t("detail.componentQty"), narrow: true, align: "right", widthClass: "w-[12%]" },
-                  { id: "cost", header: t("detail.cost"), narrow: true, align: "right", widthClass: "w-[19%]" },
-                  { id: "sell", header: t("detail.sell"), narrow: true, align: "right", widthClass: "w-[19%]" },
+                  { id: "item", header: t("detail.componentItem"), widthClass: "w-[30%]" },
+                  { id: "cost", header: t("detail.cost"), narrow: true, align: "right", widthClass: "w-[15%]" },
+                  { id: "sell", header: t("detail.sell"), narrow: true, align: "right", widthClass: "w-[15%]" },
+                  { id: "markup", header: t("detail.componentMarkup"), narrow: true, align: "right", widthClass: "w-[12%]" },
+                  { id: "qty", header: t("detail.componentQty"), narrow: true, align: "right", widthClass: "w-[10%]" },
+                  { id: "hours", header: t("detail.componentInstallHours"), narrow: true, align: "right", widthClass: "w-[12%]" },
                 ]}
               >
                 {components.map((component, index) => {
@@ -687,9 +698,21 @@ export function ItemDetailBody({
                       </DetailLinkedTableTd>
                       <DetailLinkedTableTd
                         narrow
-                        className={detailLinkedTableCellClassName({ narrow: true, cellClassName: "font-mono text-xs" })}
+                        className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
                       >
-                        {child?.sku?.trim() ? child.sku : "—"}
+                        {moneyDisplay(child?.cost_price)}
+                      </DetailLinkedTableTd>
+                      <DetailLinkedTableTd
+                        narrow
+                        className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
+                      >
+                        {moneyDisplay(child?.selling_price)}
+                      </DetailLinkedTableTd>
+                      <DetailLinkedTableTd
+                        narrow
+                        className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
+                      >
+                        {child ? `${resolveItemDefaultMarkup(child)}%` : "—"}
                       </DetailLinkedTableTd>
                       <DetailLinkedTableTd
                         narrow
@@ -701,13 +724,9 @@ export function ItemDetailBody({
                         narrow
                         className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
                       >
-                        {moneyDisplay(child?.cost_price)}
-                      </DetailLinkedTableTd>
-                      <DetailLinkedTableTd
-                        narrow
-                        className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
-                      >
-                        {moneyDisplay(child?.selling_price)}
+                        {child && parseItemNumber(child.installation_hours) > 0
+                          ? parseItemNumber(child.installation_hours)
+                          : "—"}
                       </DetailLinkedTableTd>
                     </DetailLinkedTableRow>
                   );
@@ -716,7 +735,7 @@ export function ItemDetailBody({
             ) : (
               <p className="text-sm font-normal text-slate-500 dark:text-slate-400">{t("detail.noComponents")}</p>
             )}
-          </DetailPanelCard>
+          </DetailRelatedSection>
         ) : null}
 
         <DetailSystemMetadataSection

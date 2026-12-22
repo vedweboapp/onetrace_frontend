@@ -111,12 +111,15 @@ export function QuotationJobsTableTab({ quotationId, jobCategory }: Props) {
     const c = entityCol<Job>();
     return [
       c.custom("title", tJobs("table.title"), (row) => {
-        const serial = row.job_serial_number?.trim() || null;
-        const title = row.title?.trim() || serial || `Job #${row.id}`;
+        const rawTitle = row.title?.trim() || "";
+        const title =
+          rawTitle && rawTitle !== "-" && rawTitle !== "—" && rawTitle !== "–" ? rawTitle : "";
+        const serial = row.job_serial_number?.trim() || "";
+        const primary = title || serial || `Job #${row.id}`;
         return (
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className={`truncate font-semibold ${entityNameLinkClassName}`}>{title}</span>
-            {serial && title !== serial ? (
+            <span className={`truncate font-semibold ${entityNameLinkClassName}`}>{primary}</span>
+            {serial && primary !== serial ? (
               <span className="truncate text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
                 {serial}
               </span>
@@ -156,6 +159,7 @@ export function QuotationJobsTableTab({ quotationId, jobCategory }: Props) {
 
   return (
     <DetailTabListShell
+      framed
       loading={loading}
       loadError={loadError}
       isEmpty={!loading && !loadError && items.length === 0}
@@ -181,13 +185,13 @@ export function QuotationJobsTableTab({ quotationId, jobCategory }: Props) {
         />
       }
     >
-      <DetailTabTableBody>
+      <DetailTabTableBody scrollable>
         <EntityDataTable
           columns={columns}
           rows={items}
           rowHighlightId={(row) => row.id}
           onRowClick={(row) => openJobDetail(row.id)}
-          fillHeight={false}
+          fillHeight
         />
         <DataTablePaginationBar
           pagination={pagination}

@@ -175,16 +175,16 @@ export function EntityAddressesFields<T extends FieldValues>({
                 {labels.rowLabel(index + 1)}
               </span>
               {fields.length > 1 ? (
-                <AppButton
+                <button
                   type="button"
-                  variant="secondary"
-                  size="sm"
                   disabled={disabled}
                   onClick={() => remove(index)}
+                  aria-label={labels.remove}
+                  title={labels.remove}
+                  className="inline-flex size-8 items-center justify-center rounded-md text-red-500 transition hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                 >
                   <Trash2 className="size-4" aria-hidden />
-                  {labels.remove}
-                </AppButton>
+                </button>
               ) : null}
             </div>
 

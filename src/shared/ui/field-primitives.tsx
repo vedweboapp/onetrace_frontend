@@ -14,8 +14,8 @@ export const fieldLabelClassName = cn(
 );
 
 export const surfaceInputClassName = cn(
-  "field-control min-h-[var(--form-control-height,2.5rem)] w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 text-slate-900 outline-none transition",
-  "text-[length:var(--dash-body-size,0.875rem)]",
+  "field-control min-h-[var(--form-control-height,2.5rem)] w-full min-w-0 rounded-md border border-slate-200 bg-white px-3 text-slate-900 outline-none transition",
+  "text-[length:var(--dash-body-size,0.875rem)] shadow-none",
   "placeholder:text-slate-400 focus-visible:border-[color:var(--dash-accent,#111111)] focus-visible:ring-2 focus-visible:ring-[color:var(--dash-accent,#111111)]/20",
   "dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500",
 );
@@ -34,7 +34,7 @@ export const surfaceTextareaClassName = cn(
 
 export const surfaceSelectClassName = cn(
   surfaceInputClassName,
-  "cursor-pointer appearance-none bg-slate-50/90 py-0 leading-normal dark:bg-slate-900/70",
+  "cursor-pointer appearance-none py-0 leading-normal",
 );
 
 export function RequiredMark({ alwaysVisible }: { alwaysVisible?: boolean } = {}) {

@@ -7,13 +7,26 @@ import { DISPATCH_RETURN_REQUEST_PATHS } from "@/features/dispatches/api/dispatc
 import { toastSuccess, toastError, getApiErrorDisplayMessage } from "@/shared/feedback/app-toast";
 import { ReturnToStockDetailBody } from "@/features/dispatches/components/return-to-stock-detail-body";
 import type { DispatchReturnRequest } from "@/features/dispatches/types/dispatch.types";
+import { dispatchWorkerLabel } from "@/features/dispatches/utils/dispatch-display.util";
 import { ReturnRequestAttachmentsTab } from "./return-request-attachments-tab";
 import { EntityNotesTab } from "@/shared/notes/entity-notes-tab";
-import { EntityDetailScreen } from "@/shared/components/entity";
+import {
+  EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  useRelatedListDetailTabs,
+  type RelatedListNavItem,
+} from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import { detailCardText } from "@/shared/components/layout/detail-business-card-fields.util";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { AppButton, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { AppButton, type AppTabItem } from "@/shared/ui";
+import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 
 type Props = {
   requestId: number;
@@ -23,9 +36,7 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
   const t = useTranslations("Dashboard.dispatches");
   const tNav = useTranslations("Dashboard.sidebar");
   const tCommon = useTranslations("Dashboard.common");
-  const tAudit = useTranslations("Dashboard.auditTrails");
   const tabsStorageKey = useTabOrderStorageKey("returnToStockDetail");
-  const [activeTab, setActiveTab] = React.useState("details");
   const dueFmt = React.useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
@@ -37,13 +48,23 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
   );
 
   const detailTabs = React.useMemo<AppTabItem[]>(
+    () => [{ id: "details", label: tCommon("relatedList.overview") }],
+    [tCommon],
+  );
+
+  const related = React.useMemo<RelatedListNavItem[]>(
     () => [
-      { id: "details", label: tAudit("tabDetails") },
       { id: "attachments", label: tCommon("attachmentsTab.title") },
       { id: "notes", label: tCommon("notesTab.title") },
     ],
-    [tAudit, tCommon],
+    [tCommon],
   );
+
+  const { activeTab, changeTab } = useRelatedListDetailTabs({
+    tabIds: detailTabs.map((x) => x.id),
+    relatedIds: related.map((x) => x.id),
+    defaultTab: "details",
+  });
 
   return (
     <EntityDetailScreen<DispatchReturnRequest>
@@ -66,15 +87,62 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
         />
       )}
       subtitle={(detail) => dispatchReturnWorkerSubtitle(detail)}
+      showSummary={activeTab === "details"}
+      summary={(detail) => {
+        const statusLabel =
+          detail.status === "pending"
+            ? t("return.statusReturnRequest")
+            : detail.status === "completed"
+              ? t("return.statusReturnedToStock")
+              : detail.status === "rejected"
+                ? t("return.statusRejected")
+                : detailCardText(detail.status);
+        const lines = detail.lines ?? [];
+        const qty = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
+        return (
+          <DetailBusinessCard
+            avatar={<DetailBusinessCardAvatar label={detail.request_number || "Return"} />}
+            title={detail.request_number}
+            fields={[
+              {
+                key: "number",
+                label: t("return.detail.requestNumber"),
+                value: detailCardText(detail.request_number),
+              },
+              {
+                key: "worker",
+                label: t("table.workerName"),
+                value: dispatchWorkerLabel(detail.worker_name ?? detail.worker),
+              },
+              {
+                key: "status",
+                label: t("table.status"),
+                value: statusLabel,
+              },
+              {
+                key: "requestedAt",
+                label: t("return.detail.requestedAt"),
+                value: formatFlexibleApiDate(detail.requested_at, dueFmt) || "—",
+              },
+              {
+                key: "items",
+                label: t("return.list.items"),
+                value: t("return.card.items", { count: lines.length, qty }),
+              },
+            ]}
+          />
+        );
+      }}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
-          onValueChange={setActiveTab}
+          onValueChange={changeTab}
+          overviewTabId="details"
           storageKey={tabsStorageKey}
           ariaLabel={t("return.detail.backAria")}
           panelIdPrefix="return-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
       }
       actions={({ detail, retry }) =>
@@ -86,15 +154,21 @@ export function ReturnToStockDetailScreen({ requestId }: Props) {
         ) : null
       }
     >
-      {({ detail, retry }) =>
-        activeTab === "attachments" ? (
-          <ReturnRequestAttachmentsTab detail={detail} onSaved={retry} />
-        ) : activeTab === "notes" ? (
-          <EntityNotesTab detailPath={DISPATCH_RETURN_REQUEST_PATHS.detail(detail.id)} />
-        ) : (
-          <ReturnToStockDetailBody detail={detail} dueFmt={dueFmt} />
-        )
-      }
+      {({ detail, retry }) => (
+        <EntityRelatedListLayout
+          scope="returnToStock"
+          overview={<ReturnToStockDetailBody detail={detail} dueFmt={dueFmt} />}
+          sections={related.map((s) => ({
+            ...s,
+            render: () =>
+              s.id === "attachments" ? (
+                <ReturnRequestAttachmentsTab detail={detail} onSaved={retry} />
+              ) : (
+                <EntityNotesTab detailPath={DISPATCH_RETURN_REQUEST_PATHS.detail(detail.id)} />
+              ),
+          }))}
+        />
+      )}
     </EntityDetailScreen>
   );
 }

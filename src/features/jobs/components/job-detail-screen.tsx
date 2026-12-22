@@ -30,16 +30,27 @@ import {
   EntityDetailErrorState,
   EntityDetailLoadingSkeleton,
   EntityDetailScreen,
+  EntityRelatedListLayout,
+  RelatedListTabsHeader,
+  requestRelatedListSection,
+  type RelatedListNavItem,
 } from "@/shared/components/entity";
+import {
+  DetailBusinessCard,
+  DetailBusinessCardAvatar,
+} from "@/shared/components/layout/detail-business-card";
+import {
+  detailCardRefName,
+  detailCardText,
+} from "@/shared/components/layout/detail-business-card-fields.util";
 import { entityDetailTabPanelClassName } from "@/shared/components/layout/detail-tab-layout";
 import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { routes } from "@/shared/config/routes";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { AppButton, CustomizableAppTabs, type AppTabItem } from "@/shared/ui";
+import { AppButton, type AppTabItem } from "@/shared/ui";
 import { EditButton } from "@/shared/ui/dashboard-action-buttons";
 import { buildCurrentPageBackHref, buildPathWithStoredBack } from "@/shared/utils/detail-from-list.util";
-import { cn } from "@/core/utils/http.util";
 
 type Props = {
   jobId: number;
@@ -96,25 +107,42 @@ export function JobDetailScreen({ jobId }: Props) {
       ? tabFromUrl
       : "overview";
 
-  const detailTabs = React.useMemo<AppTabItem[]>(() => {
-    const tabs: AppTabItem[] = [
+  // Scheduling calendar stays a full tab; materials/dispatch/returns/forms/etc. are related lists.
+  const detailTabs = React.useMemo<AppTabItem[]>(
+    () => [
       { id: "overview", label: t("detail.tabs.overview") },
       { id: "scheduling", label: t("detail.tabs.scheduling") },
+      { id: "timeline", label: tAudit("tabTimeline") },
+    ],
+    [t, tAudit],
+  );
+
+  const related = React.useMemo<RelatedListNavItem[]>(() => {
+    const items: RelatedListNavItem[] = [
       { id: "materials", label: t("detail.tabs.materials") },
       { id: "dispatch", label: t("detail.tabs.dispatch") },
       { id: "returns", label: t("detail.tabs.returns") },
     ];
-    if (showFormsTab) {
-      tabs.push({ id: "forms", label: t("detail.tabs.forms") });
-    }
-    tabs.push({ id: "attachments", label: t("detail.tabs.attachments") });
-    tabs.push({ id: "notes", label: tCommon("notesTab.title") });
-    tabs.push({ id: "timeline", label: tAudit("tabTimeline") });
-    return tabs;
-  }, [showFormsTab, t, tAudit, tCommon]);
+    if (showFormsTab) items.push({ id: "forms", label: t("detail.tabs.forms") });
+    items.push({ id: "attachments", label: t("detail.tabs.attachments") });
+    items.push({ id: "notes", label: tCommon("notesTab.title") });
+    return items;
+  }, [showFormsTab, t, tCommon]);
 
   const allowedTabIds = React.useMemo(() => new Set(detailTabs.map((tab) => tab.id)), [detailTabs]);
   const activeTab: JobDetailTabId = allowedTabIds.has(requestedTab) ? requestedTab : "overview";
+
+  /** Legacy `?tab=materials|forms|…` → Overview + scroll to that related section. */
+  const handledRelatedTab = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!related.some((r) => r.id === requestedTab)) {
+      handledRelatedTab.current = null;
+      return;
+    }
+    if (handledRelatedTab.current === requestedTab) return;
+    handledRelatedTab.current = requestedTab;
+    requestRelatedListSection(requestedTab);
+  }, [related, requestedTab]);
 
   function handleTabChange(tab: string) {
     if (!isJobDetailTabId(tab)) return;
@@ -192,15 +220,50 @@ export function JobDetailScreen({ jobId }: Props) {
         backAria: t("detail.backAria"),
         retry: t("detail.retry"),
       }}
+      showSummary={activeTab === "overview"}
+      summary={(detail) => (
+        <DetailBusinessCard
+          avatar={<DetailBusinessCardAvatar label={detail.title || detail.job_serial_number || "Job"} />}
+          title={detail.title || detail.job_serial_number || `#${detail.id}`}
+          fields={[
+            {
+              key: "serial",
+              label: t("fields.title"),
+              value: detailCardText(detail.job_serial_number || detail.title),
+            },
+            {
+              key: "status",
+              label: t("fields.jobStatus"),
+              value: detailCardRefName(detail.job_status, ["name", "label", "title"]),
+            },
+            {
+              key: "client",
+              label: t("fields.client"),
+              value: detailCardRefName(detail.client),
+            },
+            {
+              key: "project",
+              label: t("fields.project"),
+              value: detailCardRefName(detail.project),
+            },
+            {
+              key: "site",
+              label: t("fields.site"),
+              value: detailCardRefName(detail.site, ["site_name", "name"]),
+            },
+          ]}
+        />
+      )}
       headerExtension={
-        <CustomizableAppTabs
+        <RelatedListTabsHeader
+          sections={related}
           tabs={detailTabs}
           value={activeTab}
           onValueChange={handleTabChange}
+          overviewTabId="overview"
           storageKey={tabsStorageKey}
           ariaLabel={t("detail.tabsAria")}
           panelIdPrefix="job-detail-tab"
-          className="-mx-1 px-1 sm:-mx-0 sm:px-0"
         />
       }
       actions={({ detail, listBack, retry }) => (
@@ -222,6 +285,7 @@ export function JobDetailScreen({ jobId }: Props) {
       renderSurface={({ detail, loading, error, retry, reloadQuiet, dateFmt }) => (
         <JobDetailTabPanel
           activeTab={activeTab}
+          related={related}
           detail={detail}
           loading={loading}
           error={error}
@@ -239,6 +303,7 @@ export function JobDetailScreen({ jobId }: Props) {
 
 function JobDetailTabPanel({
   activeTab,
+  related,
   detail,
   loading,
   error,
@@ -250,6 +315,7 @@ function JobDetailTabPanel({
   t,
 }: {
   activeTab: JobDetailTabId;
+  related: RelatedListNavItem[];
   detail: Job | null;
   loading: boolean;
   error: string | null;
@@ -269,27 +335,49 @@ function JobDetailTabPanel({
           role="tabpanel"
           id={`job-detail-tab-${activeTab}`}
           aria-labelledby={`job-detail-tab-trigger-${activeTab}`}
-          className={cn(
-            activeTab === "scheduling" ||
-              activeTab === "materials" ||
-              activeTab === "dispatch" ||
-              activeTab === "returns" ||
-              activeTab === "forms"
+          className={
+            activeTab === "scheduling"
               ? "flex min-h-0 flex-1 flex-col overflow-hidden"
-              : entityDetailTabPanelClassName,
-          )}
+              : entityDetailTabPanelClassName
+          }
         >
           {loading ? (
             <EntityDetailLoadingSkeleton />
           ) : error ? (
             <EntityDetailErrorState message={error} retryLabel={t("detail.retry")} onRetry={retry} />
           ) : detail && activeTab === "overview" ? (
-            <JobDetailBody
-              detail={detail}
-              dateFmt={dateFmt}
-              onChecklistsUpdated={retry}
-              onSaved={retry}
-              onOpenScheduling={onOpenScheduling}
+            <EntityRelatedListLayout
+              scope="job"
+              overview={
+                <JobDetailBody
+                  detail={detail}
+                  dateFmt={dateFmt}
+                  onChecklistsUpdated={retry}
+                  onSaved={retry}
+                  onOpenScheduling={onOpenScheduling}
+                />
+              }
+              sections={related.map((s) => ({
+                ...s,
+                render: () => {
+                  switch (s.id) {
+                    case "materials":
+                      return <JobMaterialsTab detail={detail} />;
+                    case "dispatch":
+                      return <JobDispatchTab detail={detail} />;
+                    case "returns":
+                      return <JobReturnsTab detail={detail} />;
+                    case "forms":
+                      return <JobFormsTab detail={detail} />;
+                    case "attachments":
+                      return <JobAttachmentsTab detail={detail} onSaved={retry} />;
+                    case "notes":
+                      return <EntityNotesTab detailPath={JOB_PATHS.detail(detail.id)} />;
+                    default:
+                      return null;
+                  }
+                },
+              }))}
             />
           ) : detail && activeTab === "scheduling" ? (
             <Suspense
@@ -302,18 +390,6 @@ function JobDetailTabPanel({
             >
               <JobSchedulingTab detail={detail} onJobSchedulesChanged={() => void reloadQuiet()} />
             </Suspense>
-          ) : detail && activeTab === "materials" ? (
-            <JobMaterialsTab detail={detail} />
-          ) : detail && activeTab === "dispatch" ? (
-            <JobDispatchTab detail={detail} />
-          ) : detail && activeTab === "returns" ? (
-            <JobReturnsTab detail={detail} />
-          ) : detail && activeTab === "forms" ? (
-            <JobFormsTab detail={detail} />
-          ) : detail && activeTab === "attachments" ? (
-            <JobAttachmentsTab detail={detail} onSaved={retry} />
-          ) : detail && activeTab === "notes" ? (
-            <EntityNotesTab detailPath={JOB_PATHS.detail(detail.id)} />
           ) : detail && activeTab === "timeline" ? (
             <EntityAuditTimeline
               module={AUDIT_TRAIL_MODULES.job}

@@ -7,7 +7,7 @@ type PageProps = {
   params: Promise<{ locale: string; id: string; compositeId: string }>;
 };
 
-export const metadata: Metadata = { title: "Composite scope" };
+export const metadata: Metadata = { title: "Prebuild scope" };
 
 export default async function QuotationEditCompositeScopePage({ params }: PageProps) {
   const { id, compositeId } = await params;

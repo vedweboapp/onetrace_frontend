@@ -8,8 +8,6 @@ import { fetchSitesPage } from "@/features/sites/api/site.api";
 import type { Site } from "@/features/sites/types/site.types";
 import { EntityDataTable, EntityDetailTabLoadingState, entityCol } from "@/shared/components/entity";
 import { DetailTabListShell, DetailTabTableBody } from "@/shared/components/layout/detail-tab-list-shell";
-import { detailTabToolbarClassName } from "@/shared/components/layout/detail-tab-layout";
-import { cn } from "@/core/utils/http.util";
 import { routes } from "@/shared/config/routes";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
 import { useQuickCreateReturn } from "@/shared/hooks/use-quick-create-return";
@@ -125,14 +123,11 @@ export function ClientSitesTab({ clientId }: Props) {
 
   return (
     <DetailTabListShell
+      framed
       loading={loading}
       loadError={loadError}
       isEmpty={items.length === 0}
-      toolbar={
-        !loading && !loadError && items.length > 0 ? (
-          <div className={cn(detailTabToolbarClassName, "justify-end")}>{addSiteButton}</div>
-        ) : null
-      }
+      actions={addSiteButton}
       loadingFallback={<EntityDetailTabLoadingState />}
       emptyFallback={
         <ListPageEmptyStates
@@ -148,12 +143,12 @@ export function ClientSitesTab({ clientId }: Props) {
         />
       }
     >
-      <DetailTabTableBody>
+      <DetailTabTableBody scrollable>
         <EntityDataTable
           columns={columns}
           rows={items}
           onRowClick={(row) => openSiteDetail(row.id)}
-          fillHeight={false}
+          fillHeight
         />
         <DataTablePaginationBar
           pagination={pagination}

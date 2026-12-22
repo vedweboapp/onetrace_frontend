@@ -40,6 +40,20 @@ export function createUserFormSchema(messages: UserFormMessages) {
     phone_record_id: z.number().int().positive().optional(),
     base_pay: z.string().trim(),
     base_pay_type: z.enum(["fixed_amount", "rate_per_hr"]),
+    bank_account_name: z.string().trim(),
+    bank_sort_code: z.string().trim(),
+    bank_account_number: z.string().trim(),
+    emergency_contacts: z.array(
+      z.object({
+        id: z.number().int().positive().optional(),
+        emergency_contact_name: z.string().trim(),
+        emergency_contact_relationship: z.string().trim(),
+        emergency_contact_work_phone: z.string().trim(),
+        emergency_contact_mobile_phone: z.string().trim(),
+        emergency_contact_alt_phone: z.string().trim(),
+        emergency_contact_address: z.string().trim(),
+      }),
+    ),
     available_days: z.array(
       z.object({
         day: z.enum(USER_AVAILABILITY_DAYS),

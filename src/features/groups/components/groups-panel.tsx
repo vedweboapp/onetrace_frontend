@@ -1,17 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { deleteGroup, fetchAllGroupIds, fetchGroupsPage } from "@/features/groups/api/group.api";
 import type { Group } from "@/features/groups/types/group.types";
-import {
-  groupLinkedItemsNamesSummary,
-  groupLinkedItemsSummaryText,
-} from "@/features/groups/utils/group-linked-item-display.util";
-import { EntityDataTable, entityCol } from "@/shared/components/entity";
+import { DetailEntityLink, EntityDataTable, entityCol } from "@/shared/components/entity";
+import { settingsDetailUserLabel } from "@/shared/components/settings/settings-detail-view";
 import { toastSuccess, getApiErrorDisplayMessage } from "@/shared/feedback/app-toast";
 import { ListPageActionGroup, ModuleImportControl } from "@/shared/import";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
@@ -27,6 +24,7 @@ import {
   ListPageEmptyStates,
   listPageSurfaceShellClassName,
   listPageRootClassName,
+  listPageEmbeddedToolbarClassName,
   DataTableRowActionsMenu,
   ListPageCard,
   ListPageCardGrid,
@@ -35,7 +33,6 @@ import {
   ListPageSearchField,
   SurfaceShell,
 } from "@/shared/ui";
-import { cn } from "@/core/utils/http.util";
 import { buildDetailHrefWithListReturn, buildPathWithStoredBack } from "@/shared/utils/detail-from-list.util";
 import { getListPageRange } from "@/shared/utils/list-pagination-range.util";
 import { listPageSizeSelectOptions } from "@/shared/utils/list-page-size.util";
@@ -46,10 +43,24 @@ import {
   useEntityListMassActions,
 } from "@/shared/mass-actions";
 import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
+import { startGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
+import { routes } from "@/shared/config/routes";
 
-const EMPTY_COMPOSITE_BY_ID = new Map<number, never>();
+export type GroupsPanelProps = {
+  /** Embed inside another screen (e.g. quote Parts & Labour) — same UI, local list state. */
+  embedded?: boolean;
+  basePath?: string;
+  returnHref?: string;
+  /** When set (embedded), open detail in-host instead of navigating away. */
+  onOpenDetail?: (group: Group) => void;
+};
 
-export function GroupsPanel() {
+export function GroupsPanel({
+  embedded = false,
+  basePath = routes.dashboard.groups,
+  returnHref,
+  onOpenDetail,
+}: GroupsPanelProps = {}) {
   const t = useTranslations("Dashboard.groups");
   const tList = useTranslations("Dashboard.list");
   const dateFmt = useDashboardDateFormat();
@@ -57,23 +68,18 @@ export function GroupsPanel() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { highlightClassName } = useListRowHighlight();
+  const resourcePath = embedded ? basePath : pathname;
 
   const listHref = React.useMemo(() => {
+    if (returnHref) return returnHref;
     const p = new URLSearchParams(searchParams.toString());
     p.delete("highlight");
     const qs = p.toString();
     return `${pathname}${qs ? `?${qs}` : ""}`;
-  }, [pathname, searchParams]);
-
-  const openGroupDetail = React.useCallback(
-    (id: number) => {
-      router.push(buildDetailHrefWithListReturn(`${pathname}/${id}`, listHref, id));
-    },
-    [listHref, pathname, router],
-  );
+  }, [pathname, returnHref, searchParams]);
 
   const { page, pageSize, listViewMode, search, setUrl, setPage, setPageSize, setListViewMode } =
-    useListUrlState();
+    useListUrlState({ mode: embedded ? "local" : "url" });
 
   const [items, setItems] = React.useState<Group[]>([]);
   const [pagination, setPagination] = React.useState({
@@ -165,12 +171,26 @@ export function GroupsPanel() {
   });
   const pageRange = getListPageRange(pagination);
 
+  const openGroupDetail = React.useCallback(
+    (id: number, name?: string) => {
+      const group = items.find((row) => row.id === id);
+      if (onOpenDetail) {
+        startGroupNavTrail({ id, name: name?.trim() || group?.name?.trim() || `#${id}` });
+        onOpenDetail(group ?? ({ id, name: name?.trim() || `#${id}` } as Group));
+        return;
+      }
+      startGroupNavTrail({ id, name: name?.trim() || `#${id}` });
+      router.push(buildDetailHrefWithListReturn(`${resourcePath}/${id}`, listHref, id));
+    },
+    [items, listHref, onOpenDetail, resourcePath, router],
+  );
+
   function openCreate() {
-    router.push(buildPathWithStoredBack(`${pathname}/new`, listHref));
+    router.push(buildPathWithStoredBack(`${resourcePath}/new`, listHref));
   }
 
   function openEdit(row: Group) {
-    router.push(buildPathWithStoredBack(`${pathname}/${row.id}/edit`, listHref));
+    router.push(buildPathWithStoredBack(`${resourcePath}/${row.id}/edit`, listHref));
   }
 
   function handleSaved() {
@@ -197,60 +217,40 @@ export function GroupsPanel() {
     const c = entityCol<Group>();
     return [
       massSel.tableColumn,
-      c.primary("name", t("table.name"), (r) => r.name),
-      c.tabular("itemCount", t("table.itemCount"), (r) => r.items?.length ?? 0, {
-        cellClassName: "text-slate-600 dark:text-slate-400",
-      }),
-      c.truncate(
-        "composite",
-        t("table.compositeItems"),
-        (r) => groupLinkedItemsNamesSummary(r.items ?? [], EMPTY_COMPOSITE_BY_ID),
-        {
-          maxWidth: "lg",
-          title: (r) =>
-            r.items?.length ? groupLinkedItemsSummaryText(r.items, EMPTY_COMPOSITE_BY_ID) : undefined,
-        },
+      c.custom(
+        "name",
+        t("table.name"),
+        (r) => (
+          <DetailEntityLink
+            href={buildDetailHrefWithListReturn(`${resourcePath}/${r.id}`, listHref, r.id)}
+            className="font-semibold"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (onOpenDetail) {
+                event.preventDefault();
+                openGroupDetail(r.id, r.name);
+              } else {
+                startGroupNavTrail({ id: r.id, name: r.name });
+              }
+            }}
+          >
+            {r.name}
+          </DetailEntityLink>
+        ),
       ),
       c.date("created", t("table.created"), (r) => r.created_at, dateFmt, {
-        responsive: "lg",
         cellClassName: "text-slate-600 dark:text-slate-400",
       }),
-    
-      // c.actions(
-      //   "actions",
-      //   t("table.actions"),
-      //   (row) => (
-      //     <DataTableRowActionsMenu
-      //       menuAriaLabel={tList("openRowActions")}
-      //       items={[
-      //         {
-      //           id: "edit",
-      //           label: t("edit"),
-      //           icon: Pencil,
-      //           onSelect: () => void openEdit(row),
-      //         },
-      //         {
-      //           id: "delete",
-      //           label: t("delete"),
-      //           icon: Trash2,
-      //           tone: "danger",
-      //           onSelect: () => {
-      //             setDeletingGroup(row);
-      //             setDeleteOpen(true);
-      //           },
-      //         },
-      //       ]}
-      //     />
-      //   ),
-      //   { headerSrOnly: false },
-      // ),
+      c.text("createdBy", t("table.createdBy"), (r) => settingsDetailUserLabel(r.created_by), {
+        cellClassName: "text-slate-600 dark:text-slate-400",
+      }),
     ];
-  }, [t, tList, dateFmt, massSel.tableColumn]);
+  }, [t, dateFmt, massSel.tableColumn, resourcePath, listHref, onOpenDetail, openGroupDetail]);
 
   return (
-    <div className={listPageRootClassName()}>
-      <MaterialsCatalogueTabs />
-      {!hideListChrome ? (
+    <div className={listPageRootClassName({ embedded })}>
+      {embedded ? null : <MaterialsCatalogueTabs />}
+      {embedded ? null : !hideListChrome ? (
         <ListPageHeader
           filtersActive={filtersActive}
           viewMode={listViewMode}
@@ -279,7 +279,7 @@ export function GroupsPanel() {
         />
       ) : null}
 
-      {mass.selectedCount > 0 && !listLoading && !loadError ? (
+      {!embedded && mass.selectedCount > 0 && !listLoading && !loadError ? (
         <MassActionBar
           selectedIds={mass.selectedIds}
           config={mass.config}
@@ -288,7 +288,17 @@ export function GroupsPanel() {
         />
       ) : null}
 
-      <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome)}>
+      <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome, { embedded })}>
+        {embedded ? (
+          <div className={listPageEmbeddedToolbarClassName()}>
+            <ListPageSearchField
+              value={search}
+              onCommit={commitSearch}
+              density="compact"
+              className="min-w-0 flex-1 sm:max-w-xs"
+            />
+          </div>
+        ) : null}
         {loadError ? (
           <DashboardLoadErrorState
             message={loadError}
@@ -296,7 +306,6 @@ export function GroupsPanel() {
           />
         ) : listLoading ? (
           listViewMode === "list" ? (
-            
             <div className="p-4 sm:p-6">
               <ListPageCardGrid>
                 {Array.from({ length: 6 }, (_, i) => (
@@ -331,16 +340,7 @@ export function GroupsPanel() {
                   className={highlightClassName(row.id)}
                   leading={massSel.cardLeading(row)}
                   title={row.name}
-                  subtitle={
-                    row.items && row.items.length > 0
-                      ? t("compositeCount", { count: row.items.length })
-                      : t("noCompositeLinked")
-                  }
-                  description={
-                    row.items && row.items.length > 0
-                      ? groupLinkedItemsSummaryText(row.items, EMPTY_COMPOSITE_BY_ID, 2)
-                      : undefined
-                  }
+                  subtitle={settingsDetailUserLabel(row.created_by)}
                   footer={
                     <div className="flex w-full flex-wrap items-center justify-between gap-3">
                       <ActiveStatusBadge
@@ -352,7 +352,7 @@ export function GroupsPanel() {
                       </span>
                     </div>
                   }
-                  onCardClick={() => openGroupDetail(row.id)}
+                  onCardClick={() => openGroupDetail(row.id, row.name)}
                   menu={
                     <DataTableRowActionsMenu
                       menuAriaLabel={tList("openRowActions")}
@@ -384,7 +384,8 @@ export function GroupsPanel() {
           <EntityDataTable
             columns={tableColumns}
             rows={items}
-            onRowClick={(row) => openGroupDetail(row.id)}
+            fillHeight={!embedded}
+            onRowClick={(row) => openGroupDetail(row.id, row.name)}
             getRowClassName={(row) => highlightClassName(row.id)}
           />
         )}

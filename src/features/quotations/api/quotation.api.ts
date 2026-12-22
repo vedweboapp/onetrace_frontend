@@ -53,6 +53,8 @@ export type QuotationListFilters = {
   customer?: number;
   site?: number;
   project?: number;
+  /** Filter quotes linked to a supplier / vendor submission. */
+  vendor?: number;
   status?: string;
   /** `servicequote` | `projectquote` — omit for all categories. */
   quote_category?: string;
@@ -73,6 +75,7 @@ export async function fetchQuotationsPage(
   if (typeof filters?.customer === "number" && filters.customer > 0) params.customer = filters.customer;
   if (typeof filters?.site === "number" && filters.site > 0) params.site = filters.site;
   if (typeof filters?.project === "number" && filters.project > 0) params.project = filters.project;
+  if (typeof filters?.vendor === "number" && filters.vendor > 0) params.vendor = filters.vendor;
   if (filters?.status?.trim()) params.status = filters.status.trim();
   if (filters?.quote_category?.trim()) params.quote_category = filters.quote_category.trim();
 

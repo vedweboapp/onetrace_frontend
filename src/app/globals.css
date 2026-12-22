@@ -64,6 +64,12 @@ input[type="number"]::-webkit-outer-spin-button {
   padding-bottom: 0;
 }
 
+/* List pages: table runs edge-to-edge between sidebar and header (one continuous surface). */
+.dashboard-page-scroll-pane:has(.dashboard-list-surface) {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 .dashboard-page-scroll-pane:has(.dashboard-full-bleed-page),
 .dashboard-page-scroll-pane:has([data-full-bleed-page]) {
   overflow: hidden;
@@ -79,7 +85,7 @@ input[type="number"]::-webkit-outer-spin-button {
   min-width: 0;
   min-height: var(--form-control-height, 2.5rem);
   height: var(--form-control-height, 2.5rem);
-  border-radius: 0.75rem;
+  border-radius: 0.375rem;
   border: 1px solid rgb(226 232 240);
   background: rgb(255 255 255);
   padding: 0 0.625rem;
@@ -134,8 +140,8 @@ input[type="number"]::-webkit-outer-spin-button {
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
-    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: var(--dash-font-family, "Inter"), ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   /* Tie Tailwind text-* utilities to Appearance font size (Small/Medium/Large). */
   --text-xs: var(--dash-text-xs);
   --text-sm: var(--dash-text-sm);
@@ -156,10 +162,11 @@ html {
   --dash-font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
   --dash-font-size: 16px;
   --dash-type-scale: 1;
-  --dash-label-size: 15px;
-  --dash-body-size: 16px;
-  --dash-text-xs: 14px;
-  --dash-text-sm: 15px;
+  --dash-label-size: 14px;
+  --dash-body-size: 14px;
+  --dash-text-2xs: 11px;
+  --dash-text-xs: 12px;
+  --dash-text-sm: 14px;
   --dash-text-base: 16px;
   --dash-text-lg: 18px;
   --dash-text-xl: 20px;
@@ -178,7 +185,10 @@ html.dark {
 
 body {
   font-family: var(--dash-font-family, var(--font-sans));
-  font-size: var(--dash-font-size, 16px);
+  font-size: var(--dash-body-size, 14px);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";
 }
 
 /*
@@ -216,17 +226,29 @@ html[data-font-size] :is(.text-2xl) {
  */
 html[data-font-size] :is(.text-\[10px\], .text-\[11px\]),
 .dash-appearance-scope :is(.text-\[10px\], .text-\[11px\]) {
-  font-size: var(--dash-text-xs) !important;
+  font-size: var(--dash-text-2xs) !important;
 }
 
 html[data-font-size] .text-\[12px\],
 .dash-appearance-scope .text-\[12px\] {
+  font-size: var(--dash-text-xs) !important;
+}
+
+html[data-font-size] :is(.text-\[13px\], .text-\[15px\]),
+.dash-appearance-scope :is(.text-\[13px\], .text-\[15px\]) {
   font-size: var(--dash-text-sm) !important;
+}
+
+/* Uppercase column headers: one step below row text. */
+html[data-font-size] thead.data-table-head,
+.dash-appearance-scope thead.data-table-head,
+.dash-appearance-scope table > thead {
+  font-size: var(--dash-text-2xs) !important;
 }
 
 .dash-appearance-scope {
   font-family: var(--dash-font-family);
-  font-size: var(--dash-font-size);
+  font-size: var(--dash-body-size);
 }
 
 /* Form controls + table cells inherit appearance family/size when not explicitly set. */
@@ -248,14 +270,47 @@ html[data-font-size] .text-\[12px\],
  * Labels pin to the control top so FieldErrorText never shifts the input upward.
  */
 .dash-appearance-scope {
-  --form-label-col: calc(9.5rem * var(--dash-type-scale, 1));
-  --detail-label-col: calc(9.5rem * var(--dash-type-scale, 1));
-  --form-label-gap: 0.75rem;
-  --detail-label-gap: 0.75rem;
+  --form-label-col: calc(10rem * var(--dash-type-scale, 1));
+  --detail-label-col: calc(10rem * var(--dash-type-scale, 1));
+  --form-label-gap: 1rem;
+  --detail-label-gap: 1rem;
   /* Grows with Appearance font size so single-line inputs never clip text. */
   --form-control-height: calc(var(--dash-body-size, 1rem) + 1.35rem);
   --detail-value-height: 1.875rem;
-  --form-field-row-gap-y: 1.625rem;
+  --form-field-row-gap-y: 1.25rem;
+}
+
+/* Create / edit screens: one rhythm for every form, sections split by a hairline. */
+.dashboard-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  width: 100%;
+  min-width: 0;
+  padding: 1.25rem 0 1.5rem;
+}
+
+.dashboard-form-body > section + section,
+.dashboard-form-body > .form-subsection + .form-subsection {
+  border-top: 1px solid rgb(241 245 249);
+  padding-top: 1.75rem;
+}
+
+:is(.dark) .dashboard-form-body > section + section,
+:is(.dark) .dashboard-form-body > .form-subsection + .form-subsection {
+  border-top-color: rgb(30 41 59 / 0.9);
+}
+
+.dashboard-form-section-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  letter-spacing: -0.005em;
+  color: rgb(15 23 42);
+}
+
+:is(.dark) .dashboard-form-section-title {
+  color: rgb(241 245 249);
 }
 
 /* Uniform control height; multi-value controls opt into --grow and expand. */
@@ -488,31 +543,75 @@ html[data-font-size] .text-\[12px\],
 }
 
 /*
- * App modals: label left of control on one row, left-aligned text
- * (override Zoho end-aligned labels — those look “stuck on the right” in narrow dialogs).
+ * App modals follow Appearance → form label placement (html[data-form-label]).
+ * Portaled dialogs sit outside `.dash-appearance-scope`, so use the html attribute.
+ * Left/default: side-by-side with a content-sized label column (no huge gap for “Name”).
+ * Top: stack label above control.
  */
-.app-modal .field-group:not(.detail-field) {
+html:not([data-form-label="top"]):not([data-form-label="right"]) .app-modal .field-group:not(.detail-field),
+html[data-form-label="left"] .app-modal .field-group:not(.detail-field) {
   display: grid !important;
-  grid-template-columns: minmax(6.5rem, 9.5rem) minmax(0, 1fr) !important;
+  grid-template-columns: max-content minmax(0, 1fr) !important;
   align-items: center;
   column-gap: var(--form-label-gap, 0.75rem);
   row-gap: 0.25rem;
-  /* Avoid per-field container stacking that parks labels above and right-aligned. */
   container-type: normal;
 }
 
-.app-modal .field-group:not(.detail-field) > .field-label {
+html:not([data-form-label="top"]):not([data-form-label="right"]) .app-modal .field-group:not(.detail-field) > .field-label,
+html[data-form-label="left"] .app-modal .field-group:not(.detail-field) > .field-label {
   text-align: left !important;
   order: 0 !important;
   grid-column: auto !important;
   margin-bottom: 0;
   padding-top: 0;
-  white-space: normal;
-  overflow-wrap: break-word;
-  hyphens: auto;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  hyphens: none;
   line-height: 1.35;
   align-self: center;
+  justify-self: start;
+}
+
+html[data-form-label="top"] .app-modal .field-group:not(.detail-field) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0.375rem !important;
+  grid-template-columns: none !important;
+  container-type: normal;
+}
+
+html[data-form-label="top"] .app-modal .field-group:not(.detail-field) > .field-label {
+  text-align: left !important;
+  order: 0 !important;
+  margin-bottom: 0;
+  padding-top: 0 !important;
+  white-space: normal;
+  align-self: stretch;
   justify-self: stretch;
+}
+
+html[data-form-label="right"] .app-modal .field-group:not(.detail-field) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) max-content !important;
+  align-items: center;
+  column-gap: var(--form-label-gap, 0.75rem);
+  row-gap: 0.25rem;
+  container-type: normal;
+}
+
+html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .field-label {
+  text-align: left !important;
+  order: 2 !important;
+  margin-bottom: 0;
+  padding-top: 0;
+  white-space: nowrap;
+  align-self: center;
+}
+
+html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .field-control-wrap {
+  order: 1 !important;
 }
 
 /** Keep modal labels vertically centered with single-line controls (errors below). */
@@ -528,7 +627,6 @@ html[data-font-size] .text-\[12px\],
 }
 
 .app-modal .field-group:not(.detail-field) > .field-control-wrap {
-  order: 0 !important;
   grid-column: auto !important;
   min-width: 0;
 }
@@ -546,37 +644,41 @@ html[data-font-size] .text-\[12px\],
 }
 
 @container app-modal (max-width: 32rem) {
-  .field-group:not(.detail-field) {
+  /* Match or beat html[…] .app-modal .field-group specificity so sm/md dialogs stack. */
+  html .app-modal .field-group:not(.detail-field) {
     display: flex !important;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.375rem;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.375rem !important;
     grid-template-columns: none !important;
   }
 
-  .field-group:not(.detail-field) > .field-label {
+  html .app-modal .field-group:not(.detail-field) > .field-label {
     padding-top: 0 !important;
     text-align: left !important;
     order: 0 !important;
+    white-space: normal;
+    align-self: stretch;
   }
 
-  .field-group:not(.detail-field) > .field-control-wrap {
-    order: 0 !important;
+  html .app-modal .field-group:not(.detail-field) > .field-control-wrap {
+    order: 1 !important;
   }
 }
 
 @media (max-width: 639px) {
   .app-modal .field-group:not(.detail-field) {
     display: flex !important;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.375rem;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.375rem !important;
     grid-template-columns: none !important;
   }
 
   .app-modal .field-group:not(.detail-field) > .field-label {
     padding-top: 0 !important;
     text-align: left !important;
+    order: 0 !important;
   }
 }
 
@@ -738,11 +840,23 @@ html[data-font-size] .text-\[12px\],
   order: 1 !important;
 }
 
-/* Flush single-line value text under the label (forms have no inset mismatch).
- * Bordered description textareas keep their own padding via .detail-textarea-box. */
-.dash-appearance-scope[data-form-label="top"] .detail-field .detail-value-surface:not(textarea):not(.detail-textarea-box) {
-  padding-left: 0;
-  padding-right: 0;
+/* Keep a small inset on display values (esp. hover-to-edit) so text is not flush
+ * against the hover/input edge. Inline editors keep their own padding below. */
+.dash-appearance-scope[data-form-label="top"] .detail-field .detail-value-surface:not(textarea):not(.detail-textarea-box):not(.detail-inline-editor) {
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+  margin-left: -0.625rem;
+  width: calc(100% + 0.625rem);
+}
+
+/* Read-only detail values: required marks only matter while editing. */
+.dash-appearance-scope .detail-field:not(:has(.detail-inline-editor, textarea:not([readonly]))) .field-required-asterisk {
+  display: none;
+}
+
+/* Inline edit inputs always keep breathing room inside the border. */
+.dash-appearance-scope .detail-field .detail-inline-editor {
+  padding: 0.5rem 0.75rem !important;
 }
 
 /* Description / notes boxes always keep inner padding (view + edit). */
@@ -973,6 +1087,225 @@ html[data-font-size] .text-\[12px\],
     order: 1 !important;
     width: 100% !important;
   }
+}
+
+/*
+ * Appearance → Label alignment (side labels only; top/stacked labels stay left).
+ * Left: first letters line up. Right: last letters line up against the field.
+ */
+@media (min-width: 481px) {
+  .dash-appearance-scope[data-form-label-align="left"]:not([data-form-label="top"]) .field-group .field-label {
+    text-align: left !important;
+  }
+
+  .dash-appearance-scope[data-form-label-align="right"]:not([data-form-label="top"]) .field-group .field-label {
+    text-align: right !important;
+  }
+}
+
+/* Related-list cards: list tabs render flush inside the card (no nested frame). */
+.related-section-body:has([data-tab-shell]) {
+  padding: 0 !important;
+}
+.related-section-body [data-tab-shell] {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 0 0.5rem 0.5rem !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+  max-height: min(28rem, 60vh);
+  overflow: hidden;
+}
+.related-section-body .detail-tab-frame {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 0 0.5rem 0.5rem !important;
+  max-height: min(28rem, 60vh);
+}
+.related-section-body .detail-tab-toolbar {
+  padding: 0.5rem 1rem !important;
+  border-bottom: 1px solid rgb(241 245 249);
+}
+.dark .related-section-body .detail-tab-toolbar {
+  border-bottom-color: rgb(30 41 59);
+}
+.related-section-body [data-tab-shell] th:first-child,
+.related-section-body [data-tab-shell] td:first-child {
+  padding-left: 1rem;
+}
+
+/* Related-list empty states: one compact row instead of a large hero. */
+.related-section-body [data-empty-state] {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0.75rem;
+  height: auto !important;
+  min-height: 0 !important;
+  flex: none !important;
+  padding: 0.625rem 1rem !important;
+  text-align: left !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+.related-section-body:not(:has([data-tab-shell])) [data-empty-state] {
+  padding: 0.125rem 0 !important;
+}
+.related-section-body [data-empty-icon],
+.related-section-body [data-empty-desc] {
+  display: none !important;
+}
+/* Doubled attribute beats the appearance `.text-lg` font-size override. */
+.related-section .related-section-body [data-empty-title][data-empty-title],
+.related-section .related-section-body [data-related-empty][data-related-empty] {
+  margin: 0 !important;
+  max-width: none;
+  font-size: 0.8125rem !important;
+  line-height: 1.25rem !important;
+  font-weight: 400 !important;
+  font-style: italic;
+  letter-spacing: 0 !important;
+  color: rgb(148 163 184) !important;
+}
+.dark .related-section .related-section-body [data-empty-title][data-empty-title],
+.dark .related-section .related-section-body [data-related-empty][data-related-empty] {
+  color: rgb(100 116 139) !important;
+}
+.related-section-body [data-empty-actions] {
+  margin: 0 !important;
+  flex-wrap: nowrap !important;
+  gap: 0.5rem !important;
+}
+.related-section-body [data-empty-actions] :is(button, a) {
+  height: 1.75rem !important;
+  min-height: 0 !important;
+  padding-inline: 0.625rem !important;
+  font-size: 0.75rem !important;
+}
+
+/* Related-list tables: one row height, header style and viewport-aware height everywhere. */
+.related-section-body:has([data-related-table]) {
+  padding: 0 !important;
+}
+.related-section-body thead th {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+.related-section-body tbody > tr > td:not([colspan]) {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+.related-section-body th:first-child,
+.related-section-body td:first-child:not([colspan]) {
+  padding-left: 1rem;
+}
+.related-section-body [data-related-scroll],
+.related-section-body [data-attachments-library],
+.related-section-body [data-attachments-table]:not([data-attachments-library] *) {
+  max-height: min(28rem, 60vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Header actions replace in-body toolbars / empty-state buttons. */
+.related-section:has([data-header-actions] > *) .related-section-body [data-empty-actions] {
+  display: none !important;
+}
+.related-section-actions :is(button, a) {
+  height: 1.75rem;
+  min-height: 0;
+  font-size: 0.75rem;
+}
+.related-section-body .detail-tab-toolbar:not(:has(button, input, a, select)) {
+  display: none !important;
+}
+.related-section-body:has(.detail-tab-toolbar, [data-attachments-library], [data-attachments-table]) {
+  padding: 0 !important;
+}
+.related-section-body .min-h-\[360px\] {
+  min-height: 0 !important;
+}
+.related-section-body:has(.detail-tab-toolbar) > div:first-child {
+  padding: 0 !important;
+}
+.related-section-body [data-attachments-table] {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.related-section-body [data-attachments-heading] {
+  display: none !important;
+}
+.related-section-body [data-empty-inline-action] {
+  margin-top: 0 !important;
+  font-size: 0.75rem !important;
+}
+.related-section-body:has(.detail-tab-toolbar, [data-attachments-library]) [data-empty-state] {
+  padding: 0.75rem 1rem !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.related-section-body [data-history-filters] {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid rgb(241 245 249);
+}
+.dark .related-section-body [data-history-filters] {
+  border-bottom-color: rgb(30 41 59);
+}
+.related-section-body [data-history-filters] button {
+  height: 1.5rem;
+  padding-inline: 0.625rem;
+  font-size: 0.6875rem;
+}
+.related-section-body:has([data-history-filters]) {
+  padding: 0 !important;
+}
+
+/* Overview / business card read as separate cards next to the related list. */
+.related-overview:not(:has([data-detail-section])):not(:empty),
+.related-summary > :first-child {
+  overflow: visible;
+  border: 1px solid rgb(226 232 240) !important;
+  border-radius: 0.5rem !important;
+  background-color: #fff !important;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important;
+}
+.dark .related-overview:not(:has([data-detail-section])):not(:empty),
+.dark .related-summary > :first-child {
+  border-color: rgb(30 41 59) !important;
+  background-color: rgb(2 6 23) !important;
+}
+
+/* Related-list layout: every overview section reads as its own card. */
+.related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) {
+  overflow: visible !important;
+  border: 1px solid rgb(226 232 240) !important;
+  border-radius: 0.5rem !important;
+  background-color: #fff !important;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important;
+}
+.dark .related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) {
+  border-color: rgb(30 41 59) !important;
+  background-color: rgb(2 6 23) !important;
+}
+.related-cards .divide-y:has(> [data-detail-section]) {
+  gap: 0.75rem;
+}
+.related-cards .divide-y:has(> [data-detail-section]) > * {
+  border-top-width: 0 !important;
+}
+.related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) > div:first-child {
+  padding-bottom: 0.75rem;
+}
+.related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) > div:first-child:not(:last-child) {
+  border-bottom: 1px solid rgb(241 245 249);
+}
+.dark .related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) > div:first-child:not(:last-child) {
+  border-bottom-color: rgb(30 41 59);
+}
+.related-cards [data-detail-section]:not([data-detail-section] [data-detail-section]) > div:first-child + div {
+  padding-top: 0.75rem;
 }
 
 /* Required: asterisk (default) vs red line on the control */

@@ -56,6 +56,7 @@ import {
   SurfaceDateInput,
   SurfaceShell,
   surfaceTextareaClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 type Props = {
@@ -325,7 +326,7 @@ export function MaterialRequestFormScreen({ mode, materialRequestId }: Props) {
         onConfirm={handleJobsModalConfirm}
       />
 
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -336,12 +337,12 @@ export function MaterialRequestFormScreen({ mode, materialRequestId }: Props) {
         ) : (
           <form
             id="material-request-upsert-screen-form"
-            className="space-y-8 p-4 sm:p-6"
+            className="dashboard-form-body"
             noValidate
             onSubmit={handleSubmit(submit)}
           >
             <section className="space-y-6">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <h2 className="dashboard-form-section-title">
                 {t("sections.general")}
               </h2>
               <div className="grid gap-4 sm:grid-cols-3">

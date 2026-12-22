@@ -9,11 +9,13 @@ import { createGroup, fetchGroup, fetchGroupsPage, updateGroup } from "@/feature
 import {
   validateGroupCompositeRows,
   normalizeGroupAbbreviation,
+  fillGroupRowWithItem,
   GROUP_ABBREVIATION_MAX_LENGTH,
   type GroupCompositeRowError,
 } from "@/features/groups/utils/group-composite-rows.util";
-import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
-import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
+import { fetchItemsPage } from "@/features/items/api/item.api";
+import { ItemSourceSearch } from "@/features/items/components/item-source-search";
+import type { Item } from "@/features/items/types/item.types";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
 import {
   DuplicateEntryFieldError,
@@ -45,10 +47,17 @@ import {
   type CheckmarkSelectOption,
   FieldGroup,
   FormFieldRow,
-  RequiredMark,
   fieldErrorTextClassName,
+  LineItemsAddBar,
+  LineItemsAddButton,
+  LineItemsCard,
+  LineItemsCell,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
   SurfaceShell,
   surfaceInputClassName,
+  dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 
 type Props = {
@@ -60,32 +69,6 @@ type CompositeRow = { id: string; item: string; abbreviation: string };
 
 function nextRowId(): string {
   return `group-comp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-const COMPOSITE_ITEMS_GRID =
-  "grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:gap-x-3";
-
-const compositeHeaderCellClassName =
-  "hidden border-b border-slate-100 bg-slate-50/95 px-3 py-2 text-sm font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-300 sm:block";
-
-function compositeItemCellClassName(rowIndex: number) {
-  return cn(
-    "min-w-0 px-3 py-2",
-    rowIndex > 0 && "border-t border-slate-100 dark:border-slate-800",
-  );
-}
-
-function compositeAbbreviationCellClassName(rowIndex: number) {
-  return cn("px-3 py-2", rowIndex > 0 && "sm:border-t sm:border-slate-100 dark:sm:border-slate-800");
-}
-
-function compositeActionsCellClassName(rowIndex: number) {
-  return cn(
-    // Start-align so Remove sits next to Abbreviation; column width follows the
-    // widest row (Remove + Add row) and justify-end would leave a large gap.
-    "flex flex-wrap items-center gap-2 px-3 py-2",
-    rowIndex > 0 && "sm:border-t sm:border-slate-100 dark:sm:border-slate-800",
-  );
 }
 
 export function GroupFormScreen({ mode, groupId }: Props) {
@@ -102,13 +85,12 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   const [name, setName] = React.useState("");
   const [parent, setParent] = React.useState("");
   const [rows, setRows] = React.useState<CompositeRow[]>([{ id: nextRowId(), item: "", abbreviation: "" }]);
-  const [compositeOptions, setCompositeOptions] = React.useState<CompositeItem[]>([]);
+  const [compositeOptions, setCompositeOptions] = React.useState<Item[]>([]);
   const [groupOptions, setGroupOptions] = React.useState<CheckmarkSelectOption[]>([]);
   const [compositeLoadError, setCompositeLoadError] = React.useState<string | null>(null);
   const [parentLoadError, setParentLoadError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [nameTouched, setNameTouched] = React.useState(false);
-  const [itemsTouched, setItemsTouched] = React.useState(false);
   const [rowErrors, setRowErrors] = React.useState<Record<string, GroupCompositeRowError>>({});
   const [loadingExisting, setLoadingExisting] = React.useState(isEdit);
   const [screenError, setScreenError] = React.useState<string | null>(null);
@@ -117,8 +99,6 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   const nameInvalid = (nameTouched && name.trim().length === 0) || Boolean(serverErrors.name);
   const nameError =
     nameTouched && name.trim().length === 0 ? tModal("nameError") : serverErrors.name;
-  const hasAtLeastOneItem = rows.some((r) => r.item.trim().length > 0);
-  const itemsInvalid = itemsTouched && !hasAtLeastOneItem;
   const compositeSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
     () => compositeOptions.map((opt) => ({ value: String(opt.id), label: opt.name })),
     [compositeOptions],
@@ -148,7 +128,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   const reloadComposites = React.useCallback(async () => {
     setCompositeLoadError(null);
     try {
-      const { items } = await fetchCompositeItemsPage(1, 20, { dropdown: true });
+      const { items } = await fetchItemsPage(1, 20, { isActive: true, dropdown: true });
       setCompositeOptions(items);
     } catch {
       setCompositeLoadError(tModal("compositeLoadError"));
@@ -196,13 +176,13 @@ export function GroupFormScreen({ mode, groupId }: Props) {
     (async () => {
       setCompositeLoadError(null);
       setParentLoadError(null);
-      const [compositesResult, groupsResult] = await Promise.allSettled([
-        fetchCompositeItemsPage(1, 20, { dropdown: true }),
+      const [itemsResult, groupsResult] = await Promise.allSettled([
+        fetchItemsPage(1, 20, { isActive: true, dropdown: true }),
         fetchGroupsPage(1, 20, { dropdown: true }),
       ]);
       if (cancelled) return;
-      if (compositesResult.status === "fulfilled") {
-        setCompositeOptions(compositesResult.value.items);
+      if (itemsResult.status === "fulfilled") {
+        setCompositeOptions(itemsResult.value.items);
       } else {
         setCompositeLoadError(tModal("compositeLoadError"));
       }
@@ -242,7 +222,6 @@ export function GroupFormScreen({ mode, groupId }: Props) {
               : [{ id: nextRowId(), item: "", abbreviation: "" }];
           setRows(nextRows);
           setNameTouched(false);
-          setItemsTouched(false);
         }
       } catch {
         if (!cancelled) setScreenError(t("detailLoadError"));
@@ -254,6 +233,11 @@ export function GroupFormScreen({ mode, groupId }: Props) {
       cancelled = true;
     };
   }, [groupId, isEdit, t]);
+
+  const pickedItemIds = React.useMemo(
+    () => new Set(rows.map((r) => Number(r.item)).filter((n) => Number.isFinite(n) && n > 0)),
+    [rows],
+  );
 
   function normalizeRows(next: CompositeRow[]): CompositeRow[] {
     return next.length > 0 ? next : [{ id: nextRowId(), item: "", abbreviation: "" }];
@@ -279,13 +263,8 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setNameTouched(true);
-    setItemsTouched(true);
     setServerErrors({});
     if (!name.trim()) return;
-    if (!hasAtLeastOneItem) {
-      setRowErrors({});
-      return;
-    }
 
     const { items: compositeItems, errors } = validateGroupCompositeRows(rows, {
       compositeItemRequired: tModal("compositeItemRequired"),
@@ -353,7 +332,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
           </div>
         }
       />
-      <SurfaceShell className="rounded-none border-0 shadow-none ring-0">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
         {loadingExisting ? (
           <div className="space-y-3 p-4 sm:p-6">
             <div className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
@@ -365,7 +344,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
             <p className="text-sm text-red-600 dark:text-red-400">{screenError}</p>
           </div>
         ) : (
-          <form id="group-form-screen" className="space-y-5 p-4 sm:p-6" onSubmit={(e) => void submit(e)}>
+          <form id="group-form-screen" className="dashboard-form-body" onSubmit={(e) => void submit(e)}>
             <FormFieldRow cols="2" from="md">
               <FieldGroup label={tModal("name")} htmlFor={nameId} required>
                 <input
@@ -418,30 +397,52 @@ export function GroupFormScreen({ mode, groupId }: Props) {
               {compositeLoadError ? (
                 <p className="text-sm text-amber-700 dark:text-amber-300">{compositeLoadError}</p>
               ) : null}
-              <div
-                className={cn(
-                  "overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950",
-                  compositeLoadError ? "mt-2" : undefined,
-                )}
+              <LineItemsCard
+                className={compositeLoadError ? "mt-2" : undefined}
+                title="Parts"
+                count={tModal("itemCount", { count: rows.filter((r) => r.item).length })}
+                headerRight={
+                  <ItemSourceSearch
+                    sources={["prebuild", "item"]}
+                    disabled={submitting}
+                    excludeIds={pickedItemIds}
+                    className="w-60 sm:w-72"
+                    onPick={(pick) => {
+                      if (pick.item) {
+                        const picked = pick.item;
+                        setCompositeOptions((prev) =>
+                          prev.some((o) => o.id === picked.id) ? prev : [...prev, picked],
+                        );
+                      }
+                      setRows((prev) => fillGroupRowWithItem(prev, String(pick.itemId), nextRowId));
+                    }}
+                  />
+                }
               >
-                <div className={COMPOSITE_ITEMS_GRID}>
-                  <span className={compositeHeaderCellClassName}>
-                    {tModal("compositeItem")}
-                    <RequiredMark alwaysVisible />
-                  </span>
-                  <span className={compositeHeaderCellClassName}>
-                    {tModal("abbreviation")}
-                    <RequiredMark alwaysVisible />
-                  </span>
-                  <span className={compositeHeaderCellClassName} aria-hidden />
-                  {rows.map((row, idx) => {
+                <LineItemsTable
+                  minWidth="min-w-[44rem]"
+                  columns={[
+                    { id: "item", header: "Name" },
+                    { id: "cost", header: "Cost price", width: "w-[7.5rem]", align: "center" },
+                    { id: "sell", header: "Sell price", width: "w-[7.5rem]", align: "center" },
+                    { id: "markup", header: "Markup", width: "w-[6rem]", align: "center" },
+                    { id: "abbr", header: tModal("abbreviation"), width: "w-[11rem]" },
+                  ]}
+                >
+                  {rows.map((row) => {
                     const errors = rowErrors[row.id];
+                    const pickedItem = compositeOptions.find((o) => String(o.id) === row.item);
+                    const costNum = Number(pickedItem?.cost_price);
+                    const sellNum = Number(pickedItem?.selling_price);
+                    const hasCost = pickedItem?.cost_price != null && pickedItem.cost_price !== "" && Number.isFinite(costNum);
+                    const hasSell = pickedItem?.selling_price != null && pickedItem.selling_price !== "" && Number.isFinite(sellNum);
+                    const markupPct = hasCost && hasSell && costNum > 0 ? Math.round(((sellNum - costNum) / costNum) * 100) : null;
                     return (
-                    <React.Fragment key={row.id}>
-                      <div className={compositeItemCellClassName(idx)}>
+                    <LineItemsRow key={row.id}>
+                      <LineItemsCell className="align-top">
                         <CheckmarkSelect
-                          listLabel={tModal("compositeItem")}
-                          buttonAriaLabel={tModal("compositeItem")}
+                          listLabel="Name"
+                          buttonAriaLabel="Name"
                           value={row.item}
                           onChange={(value) => {
                             clearRowError(row.id, "item");
@@ -453,6 +454,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                           invalid={Boolean(errors?.item)}
                           portaled
                           searchable
+                          size="sm"
                           className="w-full"
                           onAdd={
                             compositeQuickCreate.onAdd
@@ -466,8 +468,17 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                           addLabel={compositeQuickCreate.addLabel}
                         />
                         {errors?.item ? <p className={fieldErrorTextClassName}>{errors.item}</p> : null}
-                      </div>
-                      <div className={compositeAbbreviationCellClassName(idx)}>
+                      </LineItemsCell>
+                      <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                        {hasCost ? costNum.toFixed(2) : "—"}
+                      </LineItemsCell>
+                      <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                        {hasSell ? sellNum.toFixed(2) : "—"}
+                      </LineItemsCell>
+                      <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                        {markupPct != null ? `${markupPct}%` : "—"}
+                      </LineItemsCell>
+                      <LineItemsCell className="align-top">
                         <input
                           type="text"
                           autoComplete="off"
@@ -482,48 +493,40 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                           placeholder={tModal("abbreviationPlaceholder")}
                           className={cn(
                             surfaceInputClassName,
-                            "w-full",
+                            "h-8 w-full text-sm",
                             errors?.abbreviation && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
                           )}
                         />
                         {errors?.abbreviation ? (
                           <p className={fieldErrorTextClassName}>{errors.abbreviation}</p>
                         ) : null}
-                      </div>
-                      <div className={compositeActionsCellClassName(idx)}>
-                        <AppButton
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          disabled={submitting || rows.length <= 1}
-                          onClick={() => {
-                            setRowErrors((prev) => {
-                              const { [row.id]: _, ...rest } = prev;
-                              return rest;
-                            });
-                            setRows((prev) => normalizeRows(prev.filter((x) => x.id !== row.id)));
-                          }}
-                        >
-                          {tModal("removeCompositeItem")}
-                        </AppButton>
-                        {idx === rows.length - 1 ? (
-                          <AppButton
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            disabled={submitting}
-                            onClick={() => setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "" }])}
-                          >
-                            {tModal("addCompositeItem")}
-                          </AppButton>
-                        ) : null}
-                      </div>
-                    </React.Fragment>
+                      </LineItemsCell>
+                      <LineItemsRemoveCell
+                        label={tModal("removeCompositeItem")}
+                        disabled={submitting || (rows.length <= 1 && !row.item && !row.abbreviation)}
+                        onRemove={() => {
+                          setRowErrors((prev) => {
+                            const { [row.id]: _, ...rest } = prev;
+                            return rest;
+                          });
+                          setRows((prev) => normalizeRows(prev.filter((x) => x.id !== row.id)));
+                        }}
+                      />
+                    </LineItemsRow>
                     );
                   })}
-                </div>
-              </div>
-              {itemsInvalid ? <p className={fieldErrorTextClassName}>{tModal("atLeastOneCompositeItemError")}</p> : null}
+                </LineItemsTable>
+                <LineItemsAddBar>
+                  <LineItemsAddButton
+                    disabled={submitting}
+                    onClick={() =>
+                      setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "" }])
+                    }
+                  >
+                    Add part
+                  </LineItemsAddButton>
+                </LineItemsAddBar>
+              </LineItemsCard>
             </div>
           </form>
         )}

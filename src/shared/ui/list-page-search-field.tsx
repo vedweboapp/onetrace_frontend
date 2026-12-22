@@ -14,6 +14,8 @@ type Props = {
   className?: string;
   inputId?: string;
   debounceMs?: number;
+  /** Compact toolbar control (Zoho/WMS list toolbars). */
+  density?: "default" | "compact";
 };
 
 export function ListPageSearchField({
@@ -24,6 +26,7 @@ export function ListPageSearchField({
   className,
   inputId,
   debounceMs = 400,
+  density = "default",
 }: Props) {
   const tList = useTranslations("Dashboard.list");
   const resolvedPlaceholder = placeholder ?? tList("searchPlaceholder");
@@ -50,10 +53,15 @@ export function ListPageSearchField({
     return () => window.clearTimeout(t);
   }, [debounceMs, local, value]);
 
+  const compact = density === "compact";
+
   return (
     <div className={cn("relative min-w-0 flex-1 sm:max-w-sm", className)}>
       <Search
-        className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+        className={cn(
+          "pointer-events-none absolute top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500",
+          compact ? "left-2.5 size-3.5" : "left-3.5 size-4",
+        )}
         strokeWidth={2}
         aria-hidden
       />
@@ -65,7 +73,12 @@ export function ListPageSearchField({
         placeholder={resolvedPlaceholder}
         aria-label={resolvedAriaLabel}
         autoComplete="off"
-        className={cn(surfaceInputClassName, "pl-10")}
+        className={cn(
+          surfaceInputClassName,
+          compact
+            ? "h-9 min-h-9 rounded-md border-slate-200/90 px-3 pl-8 text-[13px] shadow-none"
+            : "pl-10",
+        )}
       />
     </div>
   );

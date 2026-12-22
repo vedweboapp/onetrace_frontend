@@ -87,7 +87,11 @@ const Input = ({
       }}
       placeholder={
         rest.placeholder ||
-        (typeof cleanLabel === "string" && cleanLabel ? `Enter ${cleanLabel} here` : rest.placeholder)
+        (typeof cleanLabel === "string" && cleanLabel
+          ? rest.type === "email"
+            ? "name@company.com"
+            : `Enter ${cleanLabel.toLowerCase()}`
+          : rest.placeholder)
       }
       aria-invalid={errors ? true : undefined}
       className={cn(

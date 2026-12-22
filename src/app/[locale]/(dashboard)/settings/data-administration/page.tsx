@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function DataAdministrationSettingsPage() {
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-auto p-4 sm:p-6">
+    <div className="dashboard-list-page flex h-full min-h-0 flex-1 flex-col overflow-auto">
       <Suspense
         fallback={
           <div className="space-y-2">

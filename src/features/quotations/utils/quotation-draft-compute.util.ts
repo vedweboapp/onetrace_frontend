@@ -38,6 +38,74 @@ export function draftSectionTotal(section: {
   return roundQuoteMoney(services + direct + plots);
 }
 
+/** Matches the VAT rate used on the quote PDF. */
+export const QUOTE_VAT_RATE = 0.2;
+
+type SummaryPin = { quantity: number; selling_price: number; cost_price?: number | null };
+type SummaryService = { selling_price: number; cost_price?: number | null; time_hours?: number };
+
+export type DraftSectionPricingSummary = {
+  materialCost: number;
+  materialSell: number;
+  materialMarkup: number;
+  labourCost: number;
+  labourSell: number;
+  labourMarkup: number;
+  labourHours: number;
+  subTotal: number;
+  vat: number;
+  total: number;
+  grossProfit: number;
+  /** Percentage of sub-total. */
+  grossMargin: number;
+};
+
+function finite(n: unknown): number {
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Cost / markup / VAT breakdown for one section (parts incl. plot pins, plus labour). */
+export function draftSectionPricingSummary(section: {
+  services?: SummaryService[];
+  section_pins?: SummaryPin[];
+  plots?: Array<{ pins: SummaryPin[] }>;
+}): DraftSectionPricingSummary {
+  const pins = [...(section.section_pins ?? []), ...(section.plots ?? []).flatMap((p) => p.pins)];
+  let materialCost = 0;
+  let materialSell = 0;
+  for (const pin of pins) {
+    const qty = finite(pin.quantity);
+    materialCost += finite(pin.cost_price) * qty;
+    materialSell += draftPinTotal(pin);
+  }
+  let labourCost = 0;
+  let labourSell = 0;
+  let labourHours = 0;
+  for (const svc of section.services ?? []) {
+    const hours = Number.isFinite(svc.time_hours) && (svc.time_hours as number) >= 0 ? (svc.time_hours as number) : 1;
+    labourHours += hours;
+    labourCost += finite(svc.cost_price) * hours;
+    labourSell += draftServiceLineTotal(svc);
+  }
+  const subTotal = roundQuoteMoney(materialSell + labourSell);
+  const vat = roundQuoteMoney(subTotal * QUOTE_VAT_RATE);
+  const grossProfit = roundQuoteMoney(subTotal - materialCost - labourCost);
+  return {
+    materialCost: roundQuoteMoney(materialCost),
+    materialSell: roundQuoteMoney(materialSell),
+    materialMarkup: roundQuoteMoney(materialSell - materialCost),
+    labourCost: roundQuoteMoney(labourCost),
+    labourSell: roundQuoteMoney(labourSell),
+    labourMarkup: roundQuoteMoney(labourSell - labourCost),
+    labourHours: Math.round(labourHours * 100) / 100,
+    subTotal,
+    vat,
+    total: roundQuoteMoney(subTotal + vat),
+    grossProfit,
+    grossMargin: subTotal > 0 ? Math.round((grossProfit / subTotal) * 10000) / 100 : 0,
+  };
+}
+
 /** Quote total: included primary/project sections only — optional sections are excluded. */
 export function draftGrandTotal(draft: QuotationDraft): number {
   return roundQuoteMoney(

@@ -10,6 +10,7 @@ import { ActiveStatusBadge } from "@/shared/ui";
 import { formatSettingsDetailDate } from "@/shared/components/settings/settings-detail-view";
 import { cn } from "@/core/utils/http.util";
 import { entityNameLinkClassName } from "@/shared/components/entity/detail-entity-link";
+import { RelatedListFooterPortal } from "@/shared/components/entity/related-list-slots";
 
 const linkClassName = cn("break-all font-normal", entityNameLinkClassName);
 
@@ -209,6 +210,7 @@ export function DetailSystemMetadataSection({
   const hasModifiedAt = formattedModifiedAt !== "—";
 
   return (
+    <RelatedListFooterPortal>
     <DetailPanelCard title={labels.sectionTitle} defaultOpen={defaultOpen} variant={variant}>
       <DetailMetricsGrid>
         {status ? (
@@ -242,6 +244,7 @@ export function DetailSystemMetadataSection({
         </DetailMetadataField>
       </DetailMetricsGrid>
     </DetailPanelCard>
+    </RelatedListFooterPortal>
   );
 }
 

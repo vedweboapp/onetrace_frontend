@@ -47,29 +47,25 @@ export function DetailCollapsibleSection({
   return (
     <section
       id={id}
+      data-detail-section=""
       className={cn(
         "overflow-hidden rounded-md border border-slate-200/95 bg-white shadow-sm",
         "dark:border-slate-800 dark:bg-slate-900",
         className,
       )}
     >
-      <div
-        className={cn(
-          "flex flex-nowrap items-center gap-2 px-4 py-2.5 sm:px-5 sm:py-3",
-          isOpen && "border-b border-slate-200/80 dark:border-slate-800",
-        )}
-      >
+      <div className="flex flex-nowrap items-center gap-2 px-4 pt-4 pb-1 sm:px-5">
         <button
           type="button"
-          className="-m-1 inline-flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-0.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
+          className="group/toggle inline-flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-slate-300"
           aria-expanded={isOpen}
           aria-label={toggleAriaLabel}
           onClick={toggle}
         >
           <ChevronDown
             className={cn(
-              "size-4 shrink-0 text-slate-400 transition-transform duration-200",
-              isOpen && "rotate-180",
+              "size-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover/toggle:text-slate-700 dark:group-hover/toggle:text-slate-200",
+              !isOpen && "-rotate-90",
             )}
             aria-hidden
           />
@@ -93,7 +89,7 @@ export function DetailCollapsibleSection({
       </div>
 
       {isOpen ? (
-        <div className={cn("px-4 pb-5 sm:px-6 sm:pb-6", bodyClassName)}>{children}</div>
+        <div className={cn("px-4 pb-4 sm:px-5", bodyClassName)}>{children}</div>
       ) : null}
     </section>
   );

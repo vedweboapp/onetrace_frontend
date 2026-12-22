@@ -1,4 +1,7 @@
-/** Merge a saved tab id order with the current default list (drop unknown ids, append new ones). */
+/**
+ * Merge a saved tab id order with the current default list (drop unknown ids).
+ * Missing defaults are inserted beside their neighbors, not always appended.
+ */
 export function applyTabOrder(defaultIds: readonly string[], savedIds: readonly string[] | null | undefined): string[] {
   if (!savedIds?.length) return [...defaultIds];
   const allowed = new Set(defaultIds);
@@ -9,13 +12,23 @@ export function applyTabOrder(defaultIds: readonly string[], savedIds: readonly 
     seen.add(id);
     ordered.push(id);
   }
-  for (const id of defaultIds) {
+  for (let i = 0; i < defaultIds.length; i++) {
+    const id = defaultIds[i]!;
     if (seen.has(id)) continue;
-    ordered.push(id);
+    let insertAt = ordered.length;
+    for (let j = i - 1; j >= 0; j--) {
+      const prevIdx = ordered.indexOf(defaultIds[j]!);
+      if (prevIdx !== -1) {
+        insertAt = prevIdx + 1;
+        break;
+      }
+    }
+    ordered.splice(insertAt, 0, id);
+    seen.add(id);
   }
   return ordered;
 }
-//see this is stripe 
+
 export function readStoredTabOrder(storageKey: string): string[] | null {
   if (typeof window === "undefined") return null;
   try {
