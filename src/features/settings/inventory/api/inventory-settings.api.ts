@@ -76,7 +76,7 @@ export function normalizeInventorySettings(input: InventorySettings): InventoryS
   return { ...input, unique_fields: unique };
 }
 
-/** Builds the write payload for `PUT inventorysettings/itemmanage/`. */
+/** Builds the write payload for `PUT inventorysettings/itemmanage/{id}/`. */
 export function toInventorySettingsWritePayload(settings: InventorySettings): InventorySettingsWritePayload {
   const normalized = normalizeInventorySettings(settings);
   return {
@@ -85,7 +85,7 @@ export function toInventorySettingsWritePayload(settings: InventorySettings): In
     notify_reorder_level: normalized.enable_stock_tracking ? normalized.notify_reorder_level : false,
     enable_barcode: normalized.enable_barcode,
     barcode_field: normalized.enable_barcode ? normalized.barcode_field : null,
-    barcode_format: normalized.barcode_format,
+    barcode_format: "code128",
     default_dimension_unit: normalized.default_dimension_unit,
     default_weight_unit: normalized.default_weight_unit,
     default_labour_rate: normalized.default_labour_rate ?? null,
@@ -155,11 +155,15 @@ export async function fetchInventorySettings(): Promise<InventorySettings> {
   return record ? mapSettingsFromApi(record) : { ...DEFAULT_INVENTORY_SETTINGS, id: null };
 }
 
-/** `PUT inventorysettings/itemmanage/` — updates the organization's inventory settings. */
+/** `PUT inventorysettings/itemmanage/{id}/` — updates the organization's inventory settings. */
 export async function saveInventorySettings(settings: InventorySettings): Promise<InventorySettings> {
   const payload = toInventorySettingsWritePayload(settings);
+  const url =
+    settings.id != null
+      ? INVENTORY_SETTINGS_PATHS.itemManageById(settings.id)
+      : INVENTORY_SETTINGS_PATHS.itemManage;
   const { data } = await api.put<ApiEnvelope<Record<string, unknown>>>(
-    INVENTORY_SETTINGS_PATHS.itemManage,
+    url,
     payload,
     { skipErrorToast: true },
   );
