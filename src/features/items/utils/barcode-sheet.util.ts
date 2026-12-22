@@ -73,5 +73,13 @@ export async function downloadBarcodeSheetPdf(barcodes: BarcodeEntry[]): Promise
     doc.text(valueLine, x, y);
   });
 
-  doc.save(sheetFilename(barcodes));
+  const blob = doc.output("blob");
+  const blobUrl = URL.createObjectURL(blob);
+  const opened = typeof window !== "undefined" ? window.open(blobUrl, "_blank") : null;
+  if (opened) {
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
+  } else {
+    URL.revokeObjectURL(blobUrl);
+    doc.save(sheetFilename(barcodes));
+  }
 }

@@ -6046,8 +6046,8 @@
     },
     "items": {
       "barcode": {
-        "generate": "Generar códigos de barras",
-        "generateSingle": "Generar código de barras",
+        "generate": "Imprimir códigos de barras",
+        "generateSingle": "Imprimir código de barras",
         "generatingTitle": "Generando códigos de barras",
         "progressCount": "{processed} / {total}",
         "startedToast": "Generación iniciada. Puedes seguir trabajando mientras termina.",
