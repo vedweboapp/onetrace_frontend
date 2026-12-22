@@ -24,20 +24,23 @@ type Args<T extends { id: number }> = {
   /** When filters change, selection is cleared. Page changes are not included — selections persist across pages. */
   resetDeps: React.DependencyList;
   isRowSelectable?: (item: T) => boolean;
-  /** @deprecated Select all applies to the current page only. */
+  /** Total matching records across all pages (used to determine all-pages selected state). */
   totalRecords?: number;
-  /** @deprecated Select all applies to the current page only. */
+  /** Fetches all matching IDs across every page when Select All is toggled on. */
   fetchAllIds?: () => Promise<number[]>;
-  /** @deprecated Select all applies to the current page only. */
-  onSelectAllError?: () => void;
+  onSelectAllError?: (error: unknown) => void;
 };
 
 export function useListMassSelection<T extends { id: number }>({
   pageItems,
   isRowSelectable,
   resetDeps,
+  totalRecords,
+  fetchAllIds,
+  onSelectAllError,
 }: Args<T>) {
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(() => new Set());
+  const [selectingAll, setSelectingAll] = React.useState(false);
   const selectAllRef = React.useRef<HTMLInputElement>(null);
 
   const pageSelectableIds = React.useMemo(
@@ -46,8 +49,12 @@ export function useListMassSelection<T extends { id: number }>({
   );
 
   const selectedCount = selectedIds.size;
-  const allMatchingSelected =
+  const allPageSelected =
     pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.has(id));
+  const allMatchingSelected =
+    fetchAllIds && typeof totalRecords === "number" && totalRecords > 0
+      ? selectedCount >= totalRecords && allPageSelected
+      : allPageSelected;
   const somePageSelected = pageSelectableIds.some((id) => selectedIds.has(id));
 
   React.useEffect(() => {
@@ -57,23 +64,40 @@ export function useListMassSelection<T extends { id: number }>({
 
   React.useEffect(() => {
     if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = somePageSelected && !allMatchingSelected;
+      selectAllRef.current.indeterminate = (selectedCount > 0 || somePageSelected) && !allMatchingSelected;
     }
-  }, [somePageSelected, allMatchingSelected]);
+  }, [selectedCount, somePageSelected, allMatchingSelected]);
 
   const toggleSelectAll = React.useCallback(async () => {
+    if (fetchAllIds) {
+      if (allMatchingSelected) {
+        setSelectedIds(new Set());
+        return;
+      }
+      setSelectingAll(true);
+      try {
+        const allIds = await fetchAllIds();
+        setSelectedIds(new Set(allIds));
+      } catch (err) {
+        onSelectAllError?.(err);
+      } finally {
+        setSelectingAll(false);
+      }
+      return;
+    }
+
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      const allPageSelected =
+      const isPageFull =
         pageSelectableIds.length > 0 && pageSelectableIds.every((id) => next.has(id));
-      if (allPageSelected) {
+      if (isPageFull) {
         for (const id of pageSelectableIds) next.delete(id);
       } else {
         for (const id of pageSelectableIds) next.add(id);
       }
       return next;
     });
-  }, [pageSelectableIds]);
+  }, [fetchAllIds, allMatchingSelected, onSelectAllError, pageSelectableIds]);
 
   const toggleRowSelected = React.useCallback((id: number) => {
     setSelectedIds((prev) => {
@@ -95,7 +119,7 @@ export function useListMassSelection<T extends { id: number }>({
     selectedCount,
     allMatchingSelected,
     somePageSelected,
-    selectingAll: false,
+    selectingAll,
     selectAllRef,
     toggleSelectAll,
     toggleRowSelected,

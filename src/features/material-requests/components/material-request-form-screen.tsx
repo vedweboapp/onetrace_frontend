@@ -53,6 +53,8 @@ import {
   CheckmarkSelect,
   FieldErrorText,
   FieldGroup,
+  FormFieldRow,
+  FormFieldSpanFull,
   SurfaceDateInput,
   SurfaceShell,
   surfaceTextareaClassName,
@@ -345,7 +347,7 @@ export function MaterialRequestFormScreen({ mode, materialRequestId }: Props) {
               <h2 className="dashboard-form-section-title">
                 {t("sections.general")}
               </h2>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <FormFieldRow cols="2">
                 <FieldGroup label={t("fields.workerName")} htmlFor="mr-worker" required>
                   <Controller
                     control={control}
@@ -409,7 +411,7 @@ export function MaterialRequestFormScreen({ mode, materialRequestId }: Props) {
                   />
                   <FieldErrorText>{errors.status?.message}</FieldErrorText>
                 </FieldGroup>
-              </div>
+              </FormFieldRow>
             </section>
 
             <DetailCollapsibleSection
@@ -480,18 +482,20 @@ export function MaterialRequestFormScreen({ mode, materialRequestId }: Props) {
               <FieldErrorText>{errors.jobs?.message}</FieldErrorText>
             </DetailCollapsibleSection>
 
-          
-
-            <FieldGroup label={t("fields.notes")} htmlFor="mr-notes">
-              <textarea
-                id="mr-notes"
-                rows={4}
-                className={surfaceTextareaClassName}
-                disabled={saving}
-                maxLength={FIELD_MAX_LENGTH.DESCRIPTION}
-                {...register("notes", rhfRegisterOptions("description"))}
-              />
-            </FieldGroup>
+            <FormFieldRow cols="2">
+              <FormFieldSpanFull>
+                <FieldGroup label={t("fields.notes")} htmlFor="mr-notes">
+                  <textarea
+                    id="mr-notes"
+                    rows={4}
+                    className={surfaceTextareaClassName}
+                    disabled={saving}
+                    maxLength={FIELD_MAX_LENGTH.DESCRIPTION}
+                    {...register("notes", rhfRegisterOptions("description"))}
+                  />
+                </FieldGroup>
+              </FormFieldSpanFull>
+            </FormFieldRow>
           </form>
         )}
       </SurfaceShell>

@@ -26,13 +26,19 @@ export function EntityDetailLoadingSkeleton({ fill = false, className }: Skeleto
 /** Full-pane loading for detail list tabs and in-progress placeholders. */
 export function EntityDetailTabLoadingState({ className }: { className?: string } = {}) {
   return (
-    <div className={cn(detailTabFillStateClassName, className)} role="status" aria-live="polite">
+    <div
+      data-tab-loading=""
+      className={cn(detailTabFillStateClassName, className)}
+      role="status"
+      aria-live="polite"
+    >
       <Loader2
+        data-tab-loading-spinner=""
         className="size-9 animate-spin text-slate-300 dark:text-slate-600"
         strokeWidth={1.75}
         aria-hidden
       />
-      <div className="mt-8 w-full max-w-xs space-y-2.5" aria-hidden>
+      <div data-tab-loading-bars="" className="mt-8 w-full max-w-xs space-y-2.5" aria-hidden>
         <div className="mx-auto h-2.5 w-full max-w-[11rem] animate-pulse rounded-full bg-slate-100 dark:bg-slate-800" />
         <div className="mx-auto h-2.5 w-full max-w-[8.5rem] animate-pulse rounded-full bg-slate-100 dark:bg-slate-800" />
         <div className="mx-auto h-2.5 w-full max-w-[6.5rem] animate-pulse rounded-full bg-slate-100 dark:bg-slate-800" />

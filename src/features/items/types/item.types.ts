@@ -107,6 +107,44 @@ export type Item = {
   vendors?: Array<number | ItemVendorRef> | null;
   /** Current API read key for expanded vendors. */
   vendor_details?: ItemVendorRef[] | null;
+} & Partial<LabourItemFields<string | number | null>>;
+
+export type LabourChargeType = "percentage" | "fixed";
+
+export type ItemLabourRateRef = {
+  id: number;
+  name?: string | null;
+  rate?: string | number | null;
+  rate_unit?: string | null;
+};
+
+/** Labour (`item_type: "service"`) pricing fields — read as strings/numbers, written as numbers. */
+export type LabourItemFields<N> = {
+  labour_rate?: number | ItemLabourRateRef | null;
+  base_pay_per_hour: N;
+  benefit_cost_per_hour_type: LabourChargeType | string | null;
+  benefit_cost_per_hour: N;
+  other_charges_per_hour_type: LabourChargeType | string | null;
+  other_charges_per_hour: N;
+  margin_cost_per_hour_type: LabourChargeType | string | null;
+  margin_cost_per_hour: N;
+  client_charge_per_hour: N;
+};
+
+export type LabourItemWritePayload = {
+  name: string;
+  item_type: "service";
+  is_composite?: false;
+  labour_rate?: number | null;
+  installation_hours: number | null;
+  base_pay_per_hour: number | null;
+  benefit_cost_per_hour_type: LabourChargeType;
+  benefit_cost_per_hour: number | null;
+  other_charges_per_hour_type: LabourChargeType;
+  other_charges_per_hour: number | null;
+  margin_cost_per_hour_type: LabourChargeType;
+  margin_cost_per_hour: number | null;
+  client_charge_per_hour: number | null;
 };
 
 export type ItemVendorRef = {
@@ -150,7 +188,7 @@ export type ItemCreatePayload = {
   vendor_ids?: number[];
 };
 
-export type ItemUpdatePayload = Partial<ItemCreatePayload>;
+export type ItemUpdatePayload = Partial<ItemCreatePayload> | Partial<LabourItemWritePayload>;
 
 export type ItemListResponse = {
   success: boolean;

@@ -34,6 +34,7 @@ import { EntityDetailSummaryContext } from "@/shared/components/entity/entity-de
 import {
   RelatedListSlotsContext,
   RelatedSectionHeaderContext,
+  RelatedSummaryInlineContext,
   type RegisteredRelatedSection,
 } from "@/shared/components/entity/related-list-slots";
 import { CustomizableAppTabs } from "@/shared/ui/customizable-app-tabs";
@@ -302,6 +303,21 @@ function useInViewOnce<T extends Element>(ref: React.RefObject<T | null>, enable
   return seen;
 }
 
+/** Ellipsized cell text gets its full value as a native tooltip. */
+function showTruncatedTitle(e: React.MouseEvent<HTMLElement>) {
+  const target = e.target as HTMLElement | null;
+  const cell = target?.closest("td");
+  if (!cell) return;
+  for (const el of [target, cell.firstElementChild as HTMLElement | null, cell]) {
+    if (!el || el.hasAttribute("title")) continue;
+    if (el.scrollWidth > el.clientWidth + 1) {
+      const text = el.textContent?.trim();
+      if (text) el.setAttribute("title", text);
+      return;
+    }
+  }
+}
+
 function RelatedSectionCard({
   scope,
   section,
@@ -372,7 +388,7 @@ function RelatedSectionCard({
       </div>
       {open ? (
         <RelatedSectionHeaderContext.Provider value={headerActionsEl}>
-          <div className="related-section-body px-4 py-3">
+          <div className="related-section-body px-4 py-3" onMouseOver={showTruncatedTitle}>
             {mounted ? section.render() : <div className="h-12" aria-hidden />}
           </div>
         </RelatedSectionHeaderContext.Provider>
@@ -426,6 +442,15 @@ export function EntityRelatedListLayout({
     if (!summaryCtx) return;
     return summaryCtx.claimSummary();
   }, [summaryCtx]);
+  const [inlineSummaryClaims, setInlineSummaryClaims] = React.useState(0);
+  const claimInlineSummary = React.useCallback(() => {
+    setInlineSummaryClaims((c) => c + 1);
+    return () => setInlineSummaryClaims((c) => Math.max(0, c - 1));
+  }, []);
+  const inlineSummaryCtx = React.useMemo(
+    () => ({ summary: summaryCtx?.summary ?? null, claim: claimInlineSummary }),
+    [summaryCtx?.summary, claimInlineSummary],
+  );
   const setSectionOpen = useRelatedListStore((s) => s.setSectionOpen);
   const pendingSection = useRelatedListStore((s) => s.pendingSection);
   const clearPendingSection = useRelatedListStore((s) => s.clearPendingSection);
@@ -563,8 +588,12 @@ export function EntityRelatedListLayout({
         </aside>
       ) : null}
       <div className="related-cards min-w-0 flex-1 space-y-3">
-        {summaryCtx?.summary ? <div className="related-summary">{summaryCtx.summary}</div> : null}
-        <div className="related-overview min-w-0">{overview}</div>
+        {summaryCtx?.summary && inlineSummaryClaims === 0 ? (
+          <div className="related-summary">{summaryCtx.summary}</div>
+        ) : null}
+        <RelatedSummaryInlineContext.Provider value={inlineSummaryCtx}>
+          <div className="related-overview min-w-0">{overview}</div>
+        </RelatedSummaryInlineContext.Provider>
         {allSections.map((section) => {
           const open = isOpen(section);
           return (

@@ -9,6 +9,7 @@ import Select from "@/shared/form/components/select";
 import TextBox from "@/shared/form/components/text-box";
 import ProfilePictureUploader from "@/shared/components/profile-picture-uploader";
 import { updateOrganizationDetails } from "../api/company-settings.api";
+import { useOrgBrandStore } from "@/shared/brand/org-brand.store";
 import { OrganizationDetails } from "../types/types";
 import {
   buildDirtyOrganizationPatch,
@@ -147,6 +148,7 @@ const OrganizationalDetail = React.forwardRef<
       }
 
       const updated = await updateOrganizationDetails(1, patch);
+      useOrgBrandStore.getState().setBrand({ name: updated.name, logo: updated.logo });
       toastSuccess(t("organizationUpdatedToast"));
       onSaveSuccess?.(updated);
     } catch (error) {

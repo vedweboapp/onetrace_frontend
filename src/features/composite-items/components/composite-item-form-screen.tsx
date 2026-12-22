@@ -92,7 +92,7 @@ import {
   dashboardPageSurfaceClassName,
 } from "@/shared/ui";
 import {
-  CompositePartHoursCell,
+  CompositeLabourPriceCells,
   CompositePartPriceCells,
   compositePartColumns,
 } from "@/features/composite-items/components/composite-part-cells";
@@ -1285,14 +1285,18 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                       const idStr = String(pick.itemId);
                       const targetKind: "parts" | "labour" =
                         pick.item?.item_type === "service" || componentTab === "labour" ? "labour" : "parts";
+                      const defaultQty =
+                        targetKind === "labour" && pick.item?.installation_hours != null && Number(pick.item.installation_hours) > 0
+                          ? String(pick.item.installation_hours)
+                          : "1";
                       setRows((prev) => {
                         const emptyIdx = prev.findIndex((r) => !r.child_item && rowKind(r) === targetKind);
                         if (emptyIdx >= 0) {
                           return prev.map((r, i) =>
-                            i === emptyIdx ? { ...r, child_item: idStr, kind: targetKind } : r,
+                            i === emptyIdx ? { ...r, child_item: idStr, quantity: defaultQty, kind: targetKind } : r,
                           );
                         }
-                        return [...prev, { id: nextRowId(), child_item: idStr, quantity: "1", kind: targetKind }];
+                        return [...prev, { id: nextRowId(), child_item: idStr, quantity: defaultQty, kind: targetKind }];
                       });
                     }}
                   />
@@ -1356,20 +1360,36 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                           addLabel={itemQuickCreate.addLabel}
                         />
                       </LineItemsCell>
-                      <CompositePartPriceCells item={itemById.get(r.child_item)} />
                       {componentTab === "parts" ? (
-                        <LineItemsCell align="center">
-                          <QtyStepper
-                            value={Math.max(1, Number.parseInt(r.quantity, 10) || 1)}
-                            disabled={submitting}
-                            ariaLabel={tModal("componentQuantity")}
-                            onChange={(n) =>
-                              setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: String(n) } : x)))
-                            }
-                          />
-                        </LineItemsCell>
+                        <>
+                          <CompositePartPriceCells item={itemById.get(r.child_item)} />
+                          <LineItemsCell align="center">
+                            <QtyStepper
+                              value={Math.max(1, Number.parseInt(r.quantity, 10) || 1)}
+                              disabled={submitting}
+                              ariaLabel={tModal("componentQuantity")}
+                              onChange={(n) =>
+                                setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: String(n) } : x)))
+                              }
+                            />
+                          </LineItemsCell>
+                        </>
                       ) : (
-                        <CompositePartHoursCell item={itemById.get(r.child_item)} />
+                        <>
+                          <CompositeLabourPriceCells item={itemById.get(r.child_item)} />
+                          <LineItemsCell align="center">
+                            <NumericInput
+                              maxDecimals={2}
+                              value={r.quantity}
+                              disabled={submitting}
+                              aria-label={tModal("partInstallHours")}
+                              onChange={(next) =>
+                                setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, quantity: next } : x)))
+                              }
+                              className="h-8 w-20 text-center tabular-nums"
+                            />
+                          </LineItemsCell>
+                        </>
                       )}
                       <LineItemsRemoveCell
                         label={tModal("removeComponent")}

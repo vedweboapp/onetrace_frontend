@@ -466,6 +466,12 @@ html[data-font-size] thead.data-table-head,
   min-width: 0;
 }
 
+/* Wide screens: loose fields (description, notes, pickers) stop at the same readable width as
+   a two-column FormFieldRow instead of stretching across the monitor (Zoho-style). */
+:is(.dashboard-form-body, .settings-aligned-fields) .field-group:not(.detail-field) {
+  max-width: 64rem;
+}
+
 /* Default + left: fixed label col, Zoho right-aligned labels, control fills the rest. */
 .dash-appearance-scope:not([data-form-label]) .field-group:not(.detail-field),
 .dash-appearance-scope[data-form-label="left"] .field-group:not(.detail-field) {
@@ -1185,17 +1191,92 @@ html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .fiel
   font-size: 0.75rem !important;
 }
 
-/* Related-list tables: one row height, header style and viewport-aware height everywhere. */
+/* Related-list loading: compact single-row shimmer (no tall spinner + 3-bar jump). */
+.related-section-body [data-tab-loading] {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0.625rem;
+  height: auto !important;
+  min-height: 0 !important;
+  flex: none !important;
+  padding: 0.625rem 1rem !important;
+}
+.related-section-body:not(:has([data-tab-shell])) [data-tab-loading] {
+  padding: 0.125rem 0 !important;
+}
+.related-section-body [data-tab-loading-spinner] {
+  width: 0.875rem !important;
+  height: 0.875rem !important;
+  flex-shrink: 0;
+}
+.related-section-body [data-tab-loading-bars] {
+  margin-top: 0 !important;
+  max-width: 10rem !important;
+  display: flex;
+  align-items: center;
+}
+.related-section-body [data-tab-loading-bars] > div {
+  margin: 0 !important;
+  height: 0.5rem !important;
+}
+.related-section-body [data-tab-loading-bars] > div:not(:first-child) {
+  display: none !important;
+}
+
+/* Related-list tables: one row height, single-line cells with ellipsis, horizontal scroll. */
 .related-section-body:has([data-related-table]) {
   padding: 0 !important;
 }
 .related-section-body thead th {
   padding-top: 0.5rem;
   padding-bottom: 0.5rem;
+  white-space: nowrap;
 }
 .related-section-body tbody > tr > td:not([colspan]) {
   padding-top: 0.5rem;
   padding-bottom: 0.5rem;
+  white-space: nowrap;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.related-section-body tbody > tr > td:last-child:not([colspan]) {
+  max-width: none;
+  overflow: visible;
+}
+.related-section-body table:not(.table-fixed) > tbody > tr > td:not(:last-child):not([colspan]) > :is(span, div, a, p) {
+  display: block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.related-section-body table:not(.table-fixed) > tbody > tr > td:not(:last-child):not([colspan]) > :is(span, div, a, p):has(> svg, > button, > input) {
+  display: flex;
+}
+.related-section-body table.table-fixed > tbody > tr > td {
+  max-width: none;
+}
+/* Wide screens: columns hug their content and a trailing filler cell takes the spare width,
+   so hover actions and later columns stay next to the data instead of drifting right. */
+@media (min-width: 1024px) {
+  .related-section-body table:not(.table-fixed) > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+    width: 1%;
+  }
+  .related-section-body table:not(.table-fixed) > :is(thead, tbody) > tr:not(:has(> [colspan]))::after {
+    content: "";
+    display: table-cell;
+    width: 100%;
+  }
+  .related-section-body table:not(.table-fixed) > thead > tr::after {
+    background: rgb(248 250 252);
+    box-shadow: inset 0 -1px 0 rgb(226 232 240);
+  }
+  .dark .related-section-body table:not(.table-fixed) > thead > tr::after {
+    background: rgb(15 23 42);
+    box-shadow: inset 0 -1px 0 rgb(30 41 59);
+  }
 }
 .related-section-body th:first-child,
 .related-section-body td:first-child:not([colspan]) {

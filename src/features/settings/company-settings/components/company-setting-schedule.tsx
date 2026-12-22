@@ -14,6 +14,7 @@ import {
 import {
   AppButton,
   FieldGroup,
+  FormFieldRow,
   surfaceInputClassName,
   surfaceSelectClassName,
 } from "@/shared/ui";
@@ -165,7 +166,7 @@ const CompanySettingSchedule = ({
           </div>
         </FieldGroup>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <FormFieldRow cols="2">
           <FieldGroup label="Start Time" htmlFor="schedule-start" required>
             <input
               id="schedule-start"
@@ -200,7 +201,7 @@ const CompanySettingSchedule = ({
               ))}
             </select>
           </FieldGroup>
-        </div>
+        </FormFieldRow>
 
         {isDirty ? (
           <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">

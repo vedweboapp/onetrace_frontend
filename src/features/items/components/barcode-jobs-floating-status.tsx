@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, ScanBarcode, X } from "lucide-react";
+import { Loader2, Printer, ScanBarcode, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useBarcodeJobsStore } from "../store/barcode-jobs.store";
 
@@ -12,6 +12,7 @@ export function BarcodeJobsFloatingStatus() {
   const t = useTranslations("Dashboard.items.barcode");
   const jobs = useBarcodeJobsStore((s) => s.jobs);
   const dismissJob = useBarcodeJobsStore((s) => s.dismissJob);
+  const openCompletedSheet = useBarcodeJobsStore((s) => s.openCompletedSheet);
 
   const visible = jobs.filter((j) => !j.dismissed);
   if (visible.length === 0) return null;
@@ -49,29 +50,49 @@ export function BarcodeJobsFloatingStatus() {
                 <X className="size-3.5" aria-hidden />
               </button>
             </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1.5 capitalize">
-                <Loader2 className="size-3 animate-spin" aria-hidden />
-                {job.status}
-              </span>
-              <span className="tabular-nums">
-                {job.total > 0
-                  ? t("progressCount", { processed: job.processed, total: job.total })
-                  : pct != null
-                    ? `${pct}%`
-                    : ""}
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-              <div
-                className={
-                  pct != null
-                    ? "h-full rounded-full bg-[color:var(--dash-accent,#0284c7)] transition-all duration-300"
-                    : "h-full w-1/3 animate-pulse rounded-full bg-[color:var(--dash-accent,#0284c7)]"
-                }
-                style={pct != null ? { width: `${Math.max(6, pct)}%` } : undefined}
-              />
-            </div>
+            {job.completed && job.barcodes?.length ? (
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                  {t("readyToast")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openCompletedSheet(job.taskId)}
+                  className="inline-flex items-center gap-1 rounded-md bg-[color:var(--dash-accent,#0284c7)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90"
+                >
+                  <Printer className="size-3" aria-hidden />
+                  Print
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1.5 capitalize">
+                    <Loader2 className="size-3 animate-spin" aria-hidden />
+                    {job.status}
+                  </span>
+                  <span className="tabular-nums">
+                    {job.total > 0 && job.processed > 0
+                      ? t("progressCount", { processed: job.processed, total: job.total })
+                      : pct != null
+                        ? `${pct}%`
+                        : job.total > 0
+                          ? t("progressCount", { processed: 0, total: job.total })
+                          : ""}
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    className={
+                      pct != null
+                        ? "h-full rounded-full bg-[color:var(--dash-accent,#0284c7)] transition-all duration-300"
+                        : "h-full w-1/3 animate-pulse rounded-full bg-[color:var(--dash-accent,#0284c7)]"
+                    }
+                    style={pct != null ? { width: `${Math.max(6, pct)}%` } : undefined}
+                  />
+                </div>
+              </>
+            )}
           </div>
         );
       })}

@@ -18,7 +18,7 @@ import {
   useDuplicateEntryConflict,
 } from "@/shared/form";
 import { markApiErrorToasted } from "@/core/errors/api-error-toast.util";
-import type { ItemCreatePayload } from "@/features/items/types/item.types";
+import type { ItemCreatePayload, LabourItemWritePayload } from "@/features/items/types/item.types";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
 import { routes } from "@/shared/config/routes";
 import { useQuickCreate, useSettingsQuickAdd } from "@/shared/hooks/use-quick-create";
@@ -235,6 +235,21 @@ export function ItemFormScreen({ mode, itemId }: Props) {
               ? String(item.installation_hours)
               : "",
           );
+          if (resolveItemType(item.item_type) === "service") {
+            const str = (v: unknown) => (v != null && String(v).trim() !== "" ? String(v) : "");
+            const kind = (v: unknown): "percentage" | "fixed" => (v === "fixed" ? "fixed" : "percentage");
+            const lr = item.labour_rate;
+            const lrId = typeof lr === "object" && lr !== null ? lr.id : typeof lr === "number" ? lr : null;
+            setSelectedLabourRateId(lrId != null && Number.isFinite(lrId) && lrId > 0 ? String(lrId) : "");
+            setCost(str(item.base_pay_per_hour ?? item.cost_price));
+            setBenefitType(kind(item.benefit_cost_per_hour_type));
+            setBenefitCost(str(item.benefit_cost_per_hour));
+            setOtherChargesType(kind(item.other_charges_per_hour_type));
+            setOtherChargesCost(str(item.other_charges_per_hour));
+            setMarginType(kind(item.margin_cost_per_hour_type));
+            setMarginCost(str(item.margin_cost_per_hour));
+            setSell(str(item.client_charge_per_hour ?? item.selling_price));
+          }
           const unitId = getUnitTypeId(item.unit_type);
           setUnitType(unitId != null ? String(unitId) : "");
           setLength(item.length != null && String(item.length).trim() !== "" ? String(item.length) : "");
@@ -475,6 +490,48 @@ export function ItemFormScreen({ mode, itemId }: Props) {
 
     const nameTrim = name.trim();
     if (!nameTrim) return;
+
+    if (isService) {
+      const baseN = numOrNull(cost);
+      if (baseN == null || baseN < 0) return;
+      const labourRateId = selectedLabourRateId ? Number(selectedLabourRateId) : null;
+      const labourPayload: LabourItemWritePayload = {
+        name: nameTrim,
+        item_type: "service",
+        labour_rate: labourRateId != null && Number.isFinite(labourRateId) && labourRateId > 0 ? labourRateId : null,
+        base_pay_per_hour: baseN,
+        benefit_cost_per_hour_type: benefitType,
+        benefit_cost_per_hour: numOrNull(benefitCost),
+        other_charges_per_hour_type: otherChargesType,
+        other_charges_per_hour: numOrNull(otherChargesCost),
+        margin_cost_per_hour_type: marginType,
+        margin_cost_per_hour: numOrNull(marginCost),
+        client_charge_per_hour: numOrNull(sell),
+        installation_hours: installationHours.trim() ? numOrNull(installationHours) : null,
+      };
+      setSubmitting(true);
+      try {
+        const saved =
+          isEdit && itemId
+            ? await updateItem(itemId, labourPayload)
+            : await createItem({ ...labourPayload, is_composite: false });
+        toastSuccess(isEdit ? tModal("updatedToast") : tModal("createdToast"));
+        duplicate.clear();
+        navigateAfterSave(saved.id, !isEdit);
+      } catch (error) {
+        if (!isEdit) duplicate.capture(error);
+        const fieldErrors = getApiFieldErrorMap(error);
+        if (fieldErrors.name) {
+          setServerErrors({ name: fieldErrors.name });
+          markApiErrorToasted(error);
+        } else {
+          toastApiError(error, t("loadError"));
+        }
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     const skuTrim = isService ? sku.trim() || generateServiceItemSku(nameTrim) : sku.trim();
     if (!isService && !skuTrim) return;

@@ -28,6 +28,7 @@ import {
   AppButton,
   FieldErrorText,
   FieldGroup,
+  FormFieldRow,
   SurfaceShell,
   surfaceInputClassName,
   dashboardPageSurfaceClassName,
@@ -197,6 +198,7 @@ export function UserGroupFormScreen({ mode, groupId }: { mode: "create" | "edit"
           </div>
         ) : (
           <div className="dashboard-form-body">
+            <FormFieldRow cols="2">
             <FieldGroup
               label={
                 <span>
@@ -219,7 +221,9 @@ export function UserGroupFormScreen({ mode, groupId }: { mode: "create" | "edit"
               />
               <FieldErrorText>{errors.name}</FieldErrorText>
             </FieldGroup>
+            </FormFieldRow>
 
+            <div className="w-full min-w-0 max-w-5xl">
             <FieldGroup
               label={
                 <span>
@@ -247,6 +251,7 @@ export function UserGroupFormScreen({ mode, groupId }: { mode: "create" | "edit"
               )}
               <FieldErrorText>{errors.users}</FieldErrorText>
             </FieldGroup>
+            </div>
           </div>
         )}
       </SurfaceShell>
