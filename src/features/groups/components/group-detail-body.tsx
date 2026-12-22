@@ -15,6 +15,7 @@ import { CompositeLabourPriceCells } from "@/features/composite-items/components
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import { fetchItem, fetchItemsPage } from "@/features/items/api/item.api";
 import type { Item } from "@/features/items/types/item.types";
+import { parseItemNumber } from "@/features/items/utils/item-pricing.util";
 import { createGroup, updateGroup } from "@/features/groups/api/group.api";
 import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/quotation-draft-line-catalog.util";
 import { ItemSourceSearch, type ItemSourcePick } from "@/features/items/components/item-source-search";
@@ -662,6 +663,7 @@ export function GroupDetailBody({
                       { id: "margin", header: "Margin/hr", width: "w-[6.5rem]", align: "right" },
                       { id: "other", header: "Other/hr", width: "w-[6.5rem]", align: "right" },
                       { id: "clientCharge", header: "Client Charge/hr", width: "w-[8.5rem]", align: "right" },
+                      { id: "hours", header: "Install Hrs", width: "w-[6.5rem]", align: "center" },
                       { id: "abbr", header: "Abbreviation", width: "w-[9rem]" },
                     ]}
                   >
@@ -679,6 +681,11 @@ export function GroupDetailBody({
                             </DetailEntityLink>
                           </LineItemsCell>
                           <CompositeLabourPriceCells item={labourItem} />
+                          <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-400">
+                            {labourItem && parseItemNumber(labourItem.installation_hours) > 0
+                              ? parseItemNumber(labourItem.installation_hours)
+                              : "—"}
+                          </LineItemsCell>
                           <LineItemsCell>
                             <InlineEditCell
                               value={entry.abbreviation?.trim() ?? ""}
@@ -725,6 +732,9 @@ export function GroupDetailBody({
                           />
                         </LineItemsCell>
                         <CompositeLabourPriceCells item={null} />
+                        <LineItemsCell align="center" className="tabular-nums text-slate-400">
+                          —
+                        </LineItemsCell>
                         <LineItemsCell>
                           <input
                             type="text"

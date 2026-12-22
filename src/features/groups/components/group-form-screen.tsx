@@ -9,11 +9,12 @@ import { createGroup, fetchGroup, fetchGroupsPage, updateGroup } from "@/feature
 import {
   validateGroupCompositeRows,
   normalizeGroupAbbreviation,
-  fillGroupRowWithItem,
   GROUP_ABBREVIATION_MAX_LENGTH,
   type GroupCompositeRowError,
 } from "@/features/groups/utils/group-composite-rows.util";
-import { fetchItemsPage } from "@/features/items/api/item.api";
+import { fetchItem, fetchItemsPage } from "@/features/items/api/item.api";
+import { CompositeLabourPriceCells } from "@/features/composite-items/components/composite-part-cells";
+import { parseItemNumber } from "@/features/items/utils/item-pricing.util";
 import { ItemSourceSearch } from "@/features/items/components/item-source-search";
 import type { Item } from "@/features/items/types/item.types";
 import { toastSuccess, toastApiError } from "@/shared/feedback/app-toast";
@@ -65,7 +66,9 @@ type Props = {
   groupId?: number;
 };
 
-type CompositeRow = { id: string; item: string; abbreviation: string };
+type RowKind = "parts" | "labour";
+
+type CompositeRow = { id: string; item: string; abbreviation: string; kind?: RowKind };
 
 function nextRowId(): string {
   return `group-comp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -99,8 +102,31 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   const nameInvalid = (nameTouched && name.trim().length === 0) || Boolean(serverErrors.name);
   const nameError =
     nameTouched && name.trim().length === 0 ? tModal("nameError") : serverErrors.name;
-  const compositeSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
-    () => compositeOptions.map((opt) => ({ value: String(opt.id), label: opt.name })),
+  const [partTab, setPartTab] = React.useState<RowKind>("parts");
+  const optionById = React.useMemo(
+    () => new Map(compositeOptions.map((opt) => [String(opt.id), opt])),
+    [compositeOptions],
+  );
+  const rowKind = React.useCallback(
+    (row: CompositeRow): RowKind => {
+      const it = optionById.get(row.item);
+      if (it) return it.item_type === "service" ? "labour" : "parts";
+      return row.kind ?? "parts";
+    },
+    [optionById],
+  );
+  const partsSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
+    () =>
+      compositeOptions
+        .filter((opt) => opt.item_type !== "service")
+        .map((opt) => ({ value: String(opt.id), label: opt.name })),
+    [compositeOptions],
+  );
+  const labourSelectOptions = React.useMemo<CheckmarkSelectOption[]>(
+    () =>
+      compositeOptions
+        .filter((opt) => opt.item_type === "service")
+        .map((opt) => ({ value: String(opt.id), label: opt.name })),
     [compositeOptions],
   );
   const parentSelectOptions = React.useMemo(() => {
@@ -162,14 +188,45 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   });
 
   const compositeOptionsForRow = React.useCallback(
-    (rowId: string) =>
+    (rowId: string, kind: RowKind) =>
       checkmarkOptionsExcludingUsed(
-        compositeSelectOptions,
+        kind === "labour" ? labourSelectOptions : partsSelectOptions,
         rows.filter((r) => r.id !== rowId).map((r) => r.item),
         rows.find((r) => r.id === rowId)?.item ?? "",
       ),
-    [compositeSelectOptions, rows],
+    [partsSelectOptions, labourSelectOptions, rows],
   );
+
+  const partsRows = React.useMemo(() => rows.filter((r) => rowKind(r) === "parts"), [rows, rowKind]);
+  const labourRows = React.useMemo(() => rows.filter((r) => rowKind(r) === "labour"), [rows, rowKind]);
+  const activeRows = partTab === "labour" ? labourRows : partsRows;
+
+  React.useEffect(() => {
+    if (activeRows.length > 0) return;
+    setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "", kind: partTab }]);
+  }, [activeRows.length, partTab]);
+
+  const detailedItemIdsRef = React.useRef<Set<number>>(new Set());
+  React.useEffect(() => {
+    for (const r of rows) {
+      const id = Number(r.item);
+      if (!Number.isFinite(id) || id <= 0 || detailedItemIdsRef.current.has(id)) continue;
+      detailedItemIdsRef.current.add(id);
+      void fetchItem(id)
+        .then((full) => {
+          setCompositeOptions((prev) => {
+            const idx = prev.findIndex((o) => o.id === full.id);
+            if (idx < 0) return [...prev, full];
+            const next = [...prev];
+            next[idx] = { ...next[idx], ...full };
+            return next;
+          });
+        })
+        .catch(() => {
+          // Keep dropdown data when detail fetch fails.
+        });
+    }
+  }, [rows]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -240,7 +297,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   );
 
   function normalizeRows(next: CompositeRow[]): CompositeRow[] {
-    return next.length > 0 ? next : [{ id: nextRowId(), item: "", abbreviation: "" }];
+    return next.length > 0 ? next : [{ id: nextRowId(), item: "", abbreviation: "", kind: partTab }];
   }
 
   function clearRowError(rowId: string, field: keyof GroupCompositeRowError) {
@@ -399,11 +456,18 @@ export function GroupFormScreen({ mode, groupId }: Props) {
               ) : null}
               <LineItemsCard
                 className={compositeLoadError ? "mt-2" : undefined}
-                title="Parts"
-                count={tModal("itemCount", { count: rows.filter((r) => r.item).length })}
+                title={partTab === "labour" ? "Labour" : "Parts"}
+                count={
+                  partTab === "labour"
+                    ? `${labourRows.filter((r) => r.item).length} labour`
+                    : tModal("itemCount", { count: partsRows.filter((r) => r.item).length })
+                }
                 headerRight={
                   <ItemSourceSearch
-                    sources={["prebuild", "item"]}
+                    key={partTab}
+                    sources={partTab === "labour" ? ["item"] : ["prebuild", "item"]}
+                    itemType={partTab === "labour" ? "service" : "goods"}
+                    placeholder={partTab === "labour" ? "Search labour" : "Search item or prebuild"}
                     disabled={submitting}
                     excludeIds={pickedItemIds}
                     className="w-60 sm:w-72"
@@ -414,24 +478,75 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                           prev.some((o) => o.id === picked.id) ? prev : [...prev, picked],
                         );
                       }
-                      setRows((prev) => fillGroupRowWithItem(prev, String(pick.itemId), nextRowId));
+                      const itemId = String(pick.itemId);
+                      const targetKind: RowKind =
+                        pick.item?.item_type === "service" || partTab === "labour" ? "labour" : "parts";
+                      setRows((prev) => {
+                        if (prev.some((r) => r.item === itemId)) return prev;
+                        const emptyIdx = prev.findIndex((r) => !r.item && rowKind(r) === targetKind);
+                        if (emptyIdx >= 0) {
+                          return prev.map((r, i) => (i === emptyIdx ? { ...r, item: itemId, kind: targetKind } : r));
+                        }
+                        return [...prev, { id: nextRowId(), item: itemId, abbreviation: "", kind: targetKind }];
+                      });
                     }}
                   />
                 }
               >
+                <div className="flex items-center gap-1 border-b border-slate-200 bg-slate-50/60 px-4 pt-2 dark:border-slate-800 dark:bg-slate-900/40">
+                  {(
+                    [
+                      { id: "parts", label: "Parts", count: partsRows.filter((r) => r.item).length },
+                      { id: "labour", label: "Labour", count: labourRows.filter((r) => r.item).length },
+                    ] as const
+                  ).map((tab) => {
+                    const active = partTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setPartTab(tab.id)}
+                        className={
+                          active
+                            ? "relative -mb-px inline-flex items-center gap-1.5 border-b-2 border-[color:var(--dash-accent)] px-3 py-2 text-xs font-semibold text-[color:var(--dash-accent)]"
+                            : "relative -mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                        }
+                      >
+                        <span>{tab.label}</span>
+                        <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <LineItemsTable
-                  minWidth="min-w-[44rem]"
-                  columns={[
-                    { id: "item", header: "Name" },
-                    { id: "cost", header: "Cost price", width: "w-[7.5rem]", align: "center" },
-                    { id: "sell", header: "Sell price", width: "w-[7.5rem]", align: "center" },
-                    { id: "markup", header: "Markup", width: "w-[6rem]", align: "center" },
-                    { id: "abbr", header: tModal("abbreviation"), width: "w-[11rem]" },
-                  ]}
+                  minWidth={partTab === "labour" ? "min-w-[60rem]" : "min-w-[44rem]"}
+                  columns={
+                    partTab === "labour"
+                      ? [
+                          { id: "item", header: "Name" },
+                          { id: "basePay", header: "Base Pay/hr", width: "w-[7.5rem]", align: "right" },
+                          { id: "benefit", header: "Benefit/hr", width: "w-[6.5rem]", align: "right" },
+                          { id: "margin", header: "Margin/hr", width: "w-[6.5rem]", align: "right" },
+                          { id: "other", header: "Other/hr", width: "w-[6.5rem]", align: "right" },
+                          { id: "clientCharge", header: "Client Charge/hr", width: "w-[8.5rem]", align: "right" },
+                          { id: "hours", header: "Install Hrs", width: "w-[6.5rem]", align: "center" },
+                          { id: "abbr", header: tModal("abbreviation"), width: "w-[11rem]" },
+                        ]
+                      : [
+                          { id: "item", header: "Name" },
+                          { id: "cost", header: "Cost price", width: "w-[7.5rem]", align: "center" },
+                          { id: "sell", header: "Sell price", width: "w-[7.5rem]", align: "center" },
+                          { id: "markup", header: "Markup", width: "w-[6rem]", align: "center" },
+                          { id: "abbr", header: tModal("abbreviation"), width: "w-[11rem]" },
+                        ]
+                  }
                 >
-                  {rows.map((row) => {
+                  {activeRows.map((row) => {
                     const errors = rowErrors[row.id];
-                    const pickedItem = compositeOptions.find((o) => String(o.id) === row.item);
+                    const pickedItem = optionById.get(row.item);
+                    const labourHours = parseItemNumber(pickedItem?.installation_hours);
                     const costNum = Number(pickedItem?.cost_price);
                     const sellNum = Number(pickedItem?.selling_price);
                     const hasCost = pickedItem?.cost_price != null && pickedItem.cost_price !== "" && Number.isFinite(costNum);
@@ -448,8 +563,8 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                             clearRowError(row.id, "item");
                             setRows((prev) => prev.map((x) => (x.id === row.id ? { ...x, item: value } : x)));
                           }}
-                          options={compositeOptionsForRow(row.id)}
-                          emptyLabel={tModal("compositeItemPlaceholder")}
+                          options={compositeOptionsForRow(row.id, partTab)}
+                          emptyLabel={partTab === "labour" ? "Select labour" : tModal("compositeItemPlaceholder")}
                           disabled={submitting}
                           invalid={Boolean(errors?.item)}
                           portaled
@@ -457,7 +572,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                           size="sm"
                           className="w-full"
                           onAdd={
-                            compositeQuickCreate.onAdd
+                            compositeQuickCreate.onAdd && partTab === "parts"
                               ? () => {
                                   pendingCompositeRowRef.current = row.id;
                                   compositeQuickCreate.onAdd?.();
@@ -469,15 +584,26 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                         />
                         {errors?.item ? <p className={fieldErrorTextClassName}>{errors.item}</p> : null}
                       </LineItemsCell>
-                      <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
-                        {hasCost ? costNum.toFixed(2) : "—"}
-                      </LineItemsCell>
-                      <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
-                        {hasSell ? sellNum.toFixed(2) : "—"}
-                      </LineItemsCell>
-                      <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
-                        {markupPct != null ? `${markupPct}%` : "—"}
-                      </LineItemsCell>
+                      {partTab === "labour" ? (
+                        <>
+                          <CompositeLabourPriceCells item={pickedItem} />
+                          <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                            {pickedItem && labourHours > 0 ? labourHours : "—"}
+                          </LineItemsCell>
+                        </>
+                      ) : (
+                        <>
+                          <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                            {hasCost ? costNum.toFixed(2) : "—"}
+                          </LineItemsCell>
+                          <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                            {hasSell ? sellNum.toFixed(2) : "—"}
+                          </LineItemsCell>
+                          <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-300">
+                            {markupPct != null ? `${markupPct}%` : "—"}
+                          </LineItemsCell>
+                        </>
+                      )}
                       <LineItemsCell className="align-top">
                         <input
                           type="text"
@@ -503,7 +629,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                       </LineItemsCell>
                       <LineItemsRemoveCell
                         label={tModal("removeCompositeItem")}
-                        disabled={submitting || (rows.length <= 1 && !row.item && !row.abbreviation)}
+                        disabled={submitting || (activeRows.length <= 1 && !row.item && !row.abbreviation)}
                         onRemove={() => {
                           setRowErrors((prev) => {
                             const { [row.id]: _, ...rest } = prev;
@@ -520,10 +646,10 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                   <LineItemsAddButton
                     disabled={submitting}
                     onClick={() =>
-                      setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "" }])
+                      setRows((prev) => [...prev, { id: nextRowId(), item: "", abbreviation: "", kind: partTab }])
                     }
                   >
-                    Add part
+                    {partTab === "labour" ? "Add labour" : "Add part"}
                   </LineItemsAddButton>
                 </LineItemsAddBar>
               </LineItemsCard>
