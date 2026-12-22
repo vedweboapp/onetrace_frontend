@@ -277,7 +277,9 @@ export function EntityNotesTab({ detailPath }: { detailPath: string }) {
 
       {notes.length === 0 ? (
         composerOpen ? null : (
-          <p className="px-4 py-3 text-[13px] text-slate-500 dark:text-slate-400">{t("empty")}</p>
+          <p data-related-empty="" className="px-4 py-2.5 text-[13px] italic text-slate-400 dark:text-slate-500">
+            {t("empty")}
+          </p>
         )
       ) : (
         <DataTableScroll data-related-scroll="">

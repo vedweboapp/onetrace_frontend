@@ -330,9 +330,9 @@ function RelatedSectionCard({
     >
       <div
         className={cn(
-          "flex min-h-11 items-center gap-2 px-3 py-1.5 sm:px-4",
+          "flex min-h-10 items-center gap-2 px-4 py-1.5",
           open
-            ? "rounded-t-lg border-b border-slate-200/80 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/60"
+            ? "rounded-t-lg border-b border-slate-100 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900/50"
             : "rounded-lg",
         )}
       >
@@ -344,13 +344,13 @@ function RelatedSectionCard({
         >
           <ChevronDown
             className={cn(
-              "size-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover/toggle:text-slate-700 dark:group-hover/toggle:text-slate-200",
+              "size-3.5 shrink-0 text-slate-400 transition-transform duration-200 group-hover/toggle:text-slate-700 dark:group-hover/toggle:text-slate-200",
               !open && "-rotate-90",
             )}
             aria-hidden
           />
           {React.createElement(icon, {
-            className: "size-4 shrink-0 text-slate-500 dark:text-slate-400",
+            className: "size-3.5 shrink-0 text-slate-400 dark:text-slate-500",
             "aria-hidden": true,
           })}
           <span className="min-w-0 truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">
@@ -546,11 +546,11 @@ export function EntityRelatedListLayout({
 
   return (
     <RelatedListSlotsContext.Provider value={slotsCtx}>
-    <div ref={rootRef} className={cn("flex min-w-0 items-start gap-4 px-4 py-4 sm:px-5", className)}>
+    <div ref={rootRef} className={cn("flex min-w-0 items-start gap-4 pt-3", className)}>
       {showPanel ? (
         <aside
           aria-label={t("title")}
-          className="sticky top-4 hidden max-h-[calc(100dvh-10rem)] w-52 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:flex dark:border-slate-800 dark:bg-slate-950"
+          className="sticky top-3 hidden max-h-[calc(100dvh-10rem)] w-52 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:flex dark:border-slate-800 dark:bg-slate-950"
         >
           <div className="border-b border-slate-200/80 bg-slate-50/80 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
             <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
