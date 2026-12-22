@@ -17,7 +17,11 @@ type Props = {
   className?: string;
 };
 
-/** One History category (e.g. Jobs) as its own related-list section, with status filters. */
+const NO_STATUS_OPTIONS: EntityHistoryStatusOption[] = [];
+const ignoreStatusOptions = () => {};
+const ignoreStatusChange = () => {};
+
+/** One History category (e.g. Jobs) as a plain related-list table — no status filters. */
 export function EntityHistoryCategorySection({
   scope,
   category,
@@ -25,14 +29,12 @@ export function EntityHistoryCategorySection({
   scope: EntityHistoryScope;
   category: EntityHistoryCategory;
 }) {
-  const [status, setStatus] = React.useState("");
-  const [statusOptions, setStatusOptions] = React.useState<EntityHistoryStatusOption[]>([]);
   return renderEntityHistoryCategoryPanel(category, {
     scope,
-    status,
-    onStatusChange: setStatus,
-    statusOptions,
-    onStatusOptionsChange: setStatusOptions,
+    status: "",
+    onStatusChange: ignoreStatusChange,
+    statusOptions: NO_STATUS_OPTIONS,
+    onStatusOptionsChange: ignoreStatusOptions,
   });
 }
 
