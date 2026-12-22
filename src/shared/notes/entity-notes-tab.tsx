@@ -302,7 +302,7 @@ export function EntityNotesTab({ detailPath }: { detailPath: string }) {
                 if (editingThis) {
                   return (
                     <tr key={key} ref={inlineEditRef}>
-                      <td colSpan={NOTE_COLUMNS} className="p-3">
+                      <td colSpan={NOTE_COLUMNS + 1} className="p-3">
                         <NoteComposer
                           {...composerProps}
                           variant="edit"
@@ -389,7 +389,7 @@ export function EntityNotesTab({ detailPath }: { detailPath: string }) {
                     </DataTableRow>
                     {expanded ? (
                       <tr className="bg-slate-50/70 dark:bg-slate-900/60">
-                        <td colSpan={NOTE_COLUMNS} className="px-4 pb-3 pl-10 pt-0">
+                        <td colSpan={NOTE_COLUMNS + 1} className="px-4 pb-3 pl-10 pt-0">
                           {note.content && preview ? (
                             <div
                               className="prose prose-sm max-w-none text-[13px] text-slate-600 dark:prose-invert dark:text-slate-300 [&_p]:my-0 [&_p+p]:mt-1.5"

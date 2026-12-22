@@ -6,6 +6,7 @@ import { getSessionOrganizationId } from "@/features/auth/utils/get-session-orga
 import { getOrganizationDetails } from "@/features/settings/company-settings/api/company-settings.api";
 import { getOrgCurrencySettings, useOrgCurrencyStore } from "@/shared/money/org-currency.store";
 import { useOrgNumberStore } from "@/shared/number/org-number.store";
+import { useOrgBrandStore } from "@/shared/brand/org-brand.store";
 import { formatOrgMoney, formatOrgMoneyNumber, formatOrgMoneyValue } from "@/shared/money/format-money.util";
 import { orgCurrencyAffix } from "@/shared/money/org-currency.types";
 
@@ -35,6 +36,7 @@ export async function ensureOrgCurrencyLoaded(): Promise<void> {
         decimalPlaces: details.decimalPlaces,
       });
       useOrgNumberStore.getState().setNumberFormat(details.numberFormat || details.digitSeparator);
+      useOrgBrandStore.getState().setBrand({ name: details.name, logo: details.logo });
     } catch {
       useOrgCurrencyStore.getState().setSettings(getOrgCurrencySettings());
       useOrgNumberStore.getState().setNumberFormat(getOrgCurrencySettings().digitSeparator);

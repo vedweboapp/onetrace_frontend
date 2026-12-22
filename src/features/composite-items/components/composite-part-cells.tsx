@@ -6,7 +6,21 @@ import { parseItemNumber, resolveItemDefaultMarkup } from "@/features/items/util
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { LineItemsCell, type LineItemsColumn } from "@/shared/ui";
 
-type PartLike = Pick<Item, "cost_price" | "selling_price" | "default_markup" | "installation_hours"> & {
+type PartLike = Pick<
+  Item,
+  | "cost_price"
+  | "selling_price"
+  | "default_markup"
+  | "installation_hours"
+  | "base_pay_per_hour"
+  | "benefit_cost_per_hour_type"
+  | "benefit_cost_per_hour"
+  | "margin_cost_per_hour_type"
+  | "margin_cost_per_hour"
+  | "other_charges_per_hour_type"
+  | "other_charges_per_hour"
+  | "client_charge_per_hour"
+> & {
   markup?: string | number | null;
 };
 
@@ -19,12 +33,23 @@ export type CompositePartColumnLabels = {
   installHours: string;
 };
 
-/** Name | Cost | Sell | Markup | Qty / Install hrs — shared by prebuild create, edit and detail. */
+/** Name | Cost | Sell | Markup | Qty (parts) or Name | Base Pay | Benefit | Margin | Other | Client Charge | Install Hrs (labour). */
 export function compositePartColumns(
   labels: CompositePartColumnLabels,
   opts?: { nameRequired?: boolean; mode?: "all" | "parts" | "labour" },
 ): LineItemsColumn[] {
   const mode = opts?.mode ?? "all";
+  if (mode === "labour") {
+    return [
+      { id: "name", header: labels.name, required: opts?.nameRequired },
+      { id: "basePay", header: "Base Pay/hr", width: "w-[7.5rem]", align: "right" },
+      { id: "benefit", header: "Benefit/hr", width: "w-[6.5rem]", align: "right" },
+      { id: "margin", header: "Margin/hr", width: "w-[6.5rem]", align: "right" },
+      { id: "other", header: "Other/hr", width: "w-[6.5rem]", align: "right" },
+      { id: "clientCharge", header: "Client Charge/hr", width: "w-[8.5rem]", align: "right" },
+      { id: "hours", header: labels.installHours, width: "w-[7rem]", align: "center" },
+    ];
+  }
   const cols: LineItemsColumn[] = [
     { id: "name", header: labels.name, required: opts?.nameRequired },
     { id: "cost", header: labels.costPrice, width: "w-[7.5rem]", align: "right" },
@@ -34,13 +59,59 @@ export function compositePartColumns(
   if (mode === "all" || mode === "parts") {
     cols.push({ id: "qty", header: labels.quantity, width: "w-[8rem]", align: "center" });
   }
-  if (mode === "all" || mode === "labour") {
+  if (mode === "all") {
     cols.push({ id: "hours", header: labels.installHours, width: "w-[7rem]", align: "right" });
   }
   return cols;
 }
 
 const muted = "tabular-nums text-slate-600 dark:text-slate-400";
+
+function formatLabourPart(
+  type: unknown,
+  value: unknown,
+  money: (v: string | number | null | undefined) => string,
+): string {
+  if (value == null || String(value).trim() === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return type === "fixed" ? money(n) : `${n}%`;
+}
+
+/** Base pay, benefit, margin, other charges and client charge cells for a labour item. */
+export function CompositeLabourPriceCells({ item }: { item: PartLike | null | undefined }) {
+  const { formatMoneyValue } = useOrgCurrency();
+  if (!item) {
+    return (
+      <>
+        <LineItemsCell align="right" className={muted}>—</LineItemsCell>
+        <LineItemsCell align="right" className={muted}>—</LineItemsCell>
+        <LineItemsCell align="right" className={muted}>—</LineItemsCell>
+        <LineItemsCell align="right" className={muted}>—</LineItemsCell>
+        <LineItemsCell align="right" className={muted}>—</LineItemsCell>
+      </>
+    );
+  }
+  return (
+    <>
+      <LineItemsCell align="right" className={muted}>
+        {formatMoneyValue(item.base_pay_per_hour ?? item.cost_price)}
+      </LineItemsCell>
+      <LineItemsCell align="right" className={muted}>
+        {formatLabourPart(item.benefit_cost_per_hour_type, item.benefit_cost_per_hour, formatMoneyValue)}
+      </LineItemsCell>
+      <LineItemsCell align="right" className={muted}>
+        {formatLabourPart(item.margin_cost_per_hour_type, item.margin_cost_per_hour, formatMoneyValue)}
+      </LineItemsCell>
+      <LineItemsCell align="right" className={muted}>
+        {formatLabourPart(item.other_charges_per_hour_type, item.other_charges_per_hour, formatMoneyValue)}
+      </LineItemsCell>
+      <LineItemsCell align="right" className="tabular-nums font-medium text-slate-800 dark:text-slate-100">
+        {formatMoneyValue(item.client_charge_per_hour ?? item.selling_price)}
+      </LineItemsCell>
+    </>
+  );
+}
 
 /** Cost, sell and markup cells for one part (read from the selected item). */
 export function CompositePartPriceCells({ item }: { item: PartLike | null | undefined }) {

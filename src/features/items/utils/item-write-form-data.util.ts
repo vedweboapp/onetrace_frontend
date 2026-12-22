@@ -1,4 +1,8 @@
-import type { ItemCreatePayload, ItemUpdatePayload } from "@/features/items/types/item.types";
+import type {
+  ItemCreatePayload,
+  ItemUpdatePayload,
+  LabourItemWritePayload,
+} from "@/features/items/types/item.types";
 
 /** New upload, or an existing attachment marked for deletion. */
 export type ItemAttachmentWriteRef =
@@ -26,7 +30,7 @@ function appendScalar(fd: FormData, key: string, value: unknown) {
  * - Removals → repeated `deleted_attachment_ids` (id)
  */
 export function buildItemWriteBody(
-  body: ItemCreatePayload | ItemUpdatePayload,
+  body: ItemCreatePayload | ItemUpdatePayload | LabourItemWritePayload,
   attachmentRefs?: ItemAttachmentWriteRef[],
 ): FormData {
   const refs = attachmentRefs ?? [];

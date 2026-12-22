@@ -13,7 +13,13 @@ import {
 import type { EntityAttachmentWriteRef } from "@/shared/attachments/entity-attachment.types";
 import { updateEntityAttachments } from "@/shared/attachments/update-entity-attachments.util";
 import { ITEM_PATHS } from "@/features/items/api/item.paths";
-import type { Item, ItemCreatePayload, ItemListResponse, ItemUpdatePayload } from "@/features/items/types/item.types";
+import type {
+  Item,
+  ItemCreatePayload,
+  ItemListResponse,
+  ItemUpdatePayload,
+  LabourItemWritePayload,
+} from "@/features/items/types/item.types";
 import type { ItemAttachmentWriteRef } from "@/features/items/utils/item-write-form-data.util";
 import { buildItemWriteBody } from "@/features/items/utils/item-write-form-data.util";
 
@@ -81,7 +87,7 @@ export async function fetchItem(id: number): Promise<Item> {
 }
 
 export async function createItem(
-  body: ItemCreatePayload,
+  body: ItemCreatePayload | LabourItemWritePayload,
   options?: { attachmentRefs?: ItemAttachmentWriteRef[] },
 ): Promise<Item> {
   const payload = buildItemWriteBody(body, options?.attachmentRefs);

@@ -109,6 +109,7 @@ export function DetailMetricsGrid({
       <FormFieldRow
         cols={columns === 1 ? "1" : "2"}
         from={from}
+        fullWidth
         className={cn(
           "detail-metrics-grid",
           !wide && detailFieldsLayoutClassName,

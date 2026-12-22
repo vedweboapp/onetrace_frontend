@@ -4,7 +4,9 @@ import {
   fetchBarcodeTaskStatus,
   generateItemBarcodes,
   triggerBarcodePdfDownload,
+  type BarcodeEntry,
 } from "../api/item-barcode.api";
+import { openBarcodePrintSheet } from "../utils/barcode-sheet.util";
 
 export type BarcodeJob = {
   taskId: string;
@@ -13,6 +15,8 @@ export type BarcodeJob = {
   total: number;
   percent: number | null;
   dismissed: boolean;
+  completed?: boolean;
+  barcodes?: BarcodeEntry[];
 };
 
 type BarcodeToastLabels = {
@@ -25,6 +29,7 @@ type BarcodeJobsState = {
   jobs: BarcodeJob[];
   starting: boolean;
   startGeneration: (itemIds: number[], labels: BarcodeToastLabels) => Promise<void>;
+  openCompletedSheet: (taskId: string) => void;
   dismissJob: (taskId: string) => void;
 };
 
@@ -45,14 +50,47 @@ export const useBarcodeJobsStore = create<BarcodeJobsState>((set, get) => ({
 
   dismissJob: (taskId) =>
     set((state) => ({
-      jobs: state.jobs.map((j) => (j.taskId === taskId ? { ...j, dismissed: true } : j)),
+      jobs: state.jobs
+        .filter((j) => !(j.taskId === taskId && j.completed))
+        .map((j) => (j.taskId === taskId ? { ...j, dismissed: true } : j)),
     })),
+
+  openCompletedSheet: (taskId) => {
+    const job = get().jobs.find((j) => j.taskId === taskId);
+    if (!job?.barcodes?.length) return;
+    if (openBarcodePrintSheet(job.barcodes)) {
+      set((state) => ({ jobs: state.jobs.filter((j) => j.taskId !== taskId) }));
+    }
+  },
 
   startGeneration: async (itemIds, labels) => {
     if (itemIds.length === 0 || get().starting) return;
     set({ starting: true });
     try {
       const result = await generateItemBarcodes(itemIds);
+      if (result.kind === "barcodes") {
+        const opened = openBarcodePrintSheet(result.barcodes);
+        if (!opened) {
+          const syncId = `sync-${Date.now()}`;
+          set((state) => ({
+            jobs: [
+              ...state.jobs,
+              {
+                taskId: syncId,
+                status: "completed",
+                processed: result.total,
+                total: result.total,
+                percent: 100,
+                dismissed: false,
+                completed: true,
+                barcodes: result.barcodes,
+              },
+            ],
+          }));
+        }
+        toastSuccess(labels.readyToast);
+        return;
+      }
       if (result.kind === "pdf") {
         triggerBarcodePdfDownload(result.blob, result.filename);
         toastSuccess(labels.readyToast);
@@ -82,11 +120,35 @@ export const useBarcodeJobsStore = create<BarcodeJobsState>((set, get) => ({
           const res = await fetchBarcodeTaskStatus(taskId);
           if (res.state === "completed") {
             stopPolling(taskId);
-            set((state) => ({ jobs: state.jobs.filter((j) => j.taskId !== taskId) }));
-            if (res.blob) {
-              triggerBarcodePdfDownload(res.blob, res.filename);
-            } else if (res.downloadUrl) {
-              triggerBarcodePdfDownload(res.downloadUrl, res.filename);
+            if (res.barcodes && res.barcodes.length > 0) {
+              const opened = openBarcodePrintSheet(res.barcodes);
+              if (opened) {
+                set((state) => ({ jobs: state.jobs.filter((j) => j.taskId !== taskId) }));
+              } else {
+                set((state) => ({
+                  jobs: state.jobs.map((j) =>
+                    j.taskId === taskId
+                      ? {
+                          ...j,
+                          status: "completed",
+                          processed: res.barcodes!.length,
+                          total: res.total ?? res.barcodes!.length,
+                          percent: 100,
+                          completed: true,
+                          dismissed: false,
+                          barcodes: res.barcodes,
+                        }
+                      : j,
+                  ),
+                }));
+              }
+            } else {
+              set((state) => ({ jobs: state.jobs.filter((j) => j.taskId !== taskId) }));
+              if (res.blob) {
+                triggerBarcodePdfDownload(res.blob, res.filename);
+              } else if (res.downloadUrl) {
+                triggerBarcodePdfDownload(res.downloadUrl, res.filename);
+              }
             }
             toastSuccess(labels.readyToast);
             return;

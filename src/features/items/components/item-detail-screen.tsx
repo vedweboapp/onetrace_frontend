@@ -111,25 +111,47 @@ export function ItemDetailScreen({ itemId }: Props) {
         <DetailBusinessCard
           avatar={<DetailBusinessCardAvatar label={detail.name} />}
           title={detail.name}
-          fields={[
-            { key: "name", label: t("table.name"), value: detailCardText(detail.name) },
-            { key: "sku", label: t("table.sku"), value: detailCardText(detail.sku) },
-            {
-              key: "type",
-              label: t("table.itemType"),
-              value: detailCardText(detail.item_type),
-            },
-            {
-              key: "qty",
-              label: t("table.quantity"),
-              value: detailCardText(detail.quantity),
-            },
-            {
-              key: "price",
-              label: t("table.prices"),
-              value: detailCardText(detail.selling_price),
-            },
-          ]}
+          fields={
+            isServiceItem(detail)
+              ? [
+                  { key: "name", label: t("table.name"), value: detailCardText(detail.name) },
+                  { key: "type", label: t("table.itemType"), value: t("detail.itemTypeService") },
+                  {
+                    key: "basePay",
+                    label: "Base Pay Per Hour",
+                    value: detailCardText(detail.base_pay_per_hour),
+                  },
+                  {
+                    key: "clientCharge",
+                    label: "Client Charge Per Hour",
+                    value: detailCardText(detail.client_charge_per_hour),
+                  },
+                  {
+                    key: "hours",
+                    label: t("detail.installationHours"),
+                    value: detailCardText(detail.installation_hours),
+                  },
+                ]
+              : [
+                  { key: "name", label: t("table.name"), value: detailCardText(detail.name) },
+                  { key: "sku", label: t("table.sku"), value: detailCardText(detail.sku) },
+                  {
+                    key: "type",
+                    label: t("table.itemType"),
+                    value: detailCardText(detail.item_type),
+                  },
+                  {
+                    key: "qty",
+                    label: t("table.quantity"),
+                    value: detailCardText(detail.quantity),
+                  },
+                  {
+                    key: "price",
+                    label: t("table.prices"),
+                    value: detailCardText(detail.selling_price),
+                  },
+                ]
+          }
         />
       )}
       headerExtension={

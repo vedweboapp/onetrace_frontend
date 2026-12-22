@@ -65,6 +65,10 @@ function alignClass(align: LineItemsColumn["align"]) {
   return "text-left";
 }
 
+const LineItemsFillerContext = React.createContext(false);
+
+const FILLER_MAX_COLUMNS = 6;
+
 export function LineItemsTable({
   columns,
   children,
@@ -81,14 +85,18 @@ export function LineItemsTable({
   minWidth?: string;
   className?: string;
 }) {
+  /* Few columns on wide screens: cap the flexible column and let a trailing filler take the rest. */
+  const filler = columns.length <= FILLER_MAX_COLUMNS && columns.some((col) => !col.width);
   return (
+    <LineItemsFillerContext.Provider value={filler}>
     <div className={cn("overflow-x-auto", className)}>
       <table className={cn("w-full table-fixed border-collapse text-sm", minWidth)}>
         <colgroup>
           {columns.map((col) => (
-            <col key={col.id} className={col.width} />
+            <col key={col.id} className={col.width ?? (filler ? "xl:w-[26rem]" : undefined)} />
           ))}
           {removable ? <col className={actionsWidth} /> : null}
+          {filler ? <col className="hidden xl:table-column" /> : null}
         </colgroup>
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/70">
@@ -106,16 +114,24 @@ export function LineItemsTable({
               </th>
             ))}
             {removable ? <th aria-hidden className="px-2 py-2.5" /> : null}
+            {filler ? <th aria-hidden className="hidden xl:table-cell" /> : null}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{children}</tbody>
       </table>
     </div>
+    </LineItemsFillerContext.Provider>
   );
 }
 
 export function LineItemsRow({ children, className }: { children: ReactNode; className?: string }) {
-  return <tr className={cn("bg-white align-middle dark:bg-slate-950", className)}>{children}</tr>;
+  const filler = React.useContext(LineItemsFillerContext);
+  return (
+    <tr className={cn("bg-white align-middle dark:bg-slate-950", className)}>
+      {children}
+      {filler ? <td aria-hidden className="hidden xl:table-cell" /> : null}
+    </tr>
+  );
 }
 
 export function LineItemsCell({

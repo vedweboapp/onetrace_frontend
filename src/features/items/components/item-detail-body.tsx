@@ -6,7 +6,8 @@ import { fetchGroup } from "@/features/groups/api/group.api";
 import { DetailEntityLink, DetailRelatedSection, DetailSystemMetadataSection } from "@/shared/components/entity";
 import { InstallationTypeChip } from "@/features/installation-types/components/installation-type-chip";
 import type { Item } from "@/features/items/types/item.types";
-import { fetchItemsPage, updateItem } from "@/features/items/api/item.api";
+import { fetchItem, fetchItemsPage, updateItem } from "@/features/items/api/item.api";
+import { InlineEditCell } from "@/shared/components/layout/inline-edit-cell";
 import { getInstallationTypeId, resolveInstallationTypeChipData } from "@/features/items/utils/item-installation-type.util";
 import { getUnitTypeId, resolveUnitTypeShortLabel } from "@/features/items/utils/item-unit-type.util";
 import { fetchUnitTypesPage } from "@/features/unit-types/api/unit-type.api";
@@ -103,6 +104,17 @@ function unpackFieldParts(raw: string, count: number): string[] {
   return parts.slice(0, count);
 }
 
+function labourChargeDisplay(
+  type: unknown,
+  value: unknown,
+  money: (v: string | number | null | undefined) => string,
+): string {
+  if (value == null || String(value).trim() === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return type === "fixed" ? money(n) : `${n}%`;
+}
+
 function parseOptionalNumber(raw: string): number | null {
   const t = raw.trim();
   if (!t) return null;
@@ -144,7 +156,8 @@ export function ItemDetailBody({
   const unitTypeLabel = resolveUnitTypeShortLabel(detail.unit_type, unitTypesById);
   const vendorRows = itemVendorRows(detail, vendorLabelById);
   const vendorIds = getItemVendorIds(detail);
-  const components = detail.components ?? [];
+  const components = React.useMemo(() => detail.components ?? [], [detail.components]);
+  const componentIdsKey = components.map((c) => c.child_item).join(",");
   const attachments = detail.is_composite
     ? (detail.attachments ?? []).filter(hasItemAttachment)
     : [];
@@ -173,7 +186,14 @@ export function ItemDetailBody({
       try {
         const { items } = await fetchItemsPage(1, 20, { isComposite: false, dropdown: true });
         if (cancelled) return;
-        setChildItemsById(new Map(items.map((it) => [it.id, it])));
+        const byId = new Map(items.map((it) => [it.id, it]));
+        const missing = [...new Set(components.map((c) => c.child_item))].filter((id) => !byId.has(id));
+        const fetched = await Promise.allSettled(missing.map((id) => fetchItem(id)));
+        if (cancelled) return;
+        for (const res of fetched) {
+          if (res.status === "fulfilled") byId.set(res.value.id, res.value);
+        }
+        setChildItemsById(byId);
       } catch {
         if (!cancelled) setChildItemsById(new Map());
       }
@@ -181,7 +201,20 @@ export function ItemDetailBody({
     return () => {
       cancelled = true;
     };
-  }, [detail.id, detail.is_composite, components.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the component set changes
+  }, [detail.id, detail.is_composite, componentIdsKey]);
+
+  const saveComponentQuantity = React.useCallback(
+    (childItem: number, quantity: number) =>
+      patchField({
+        components: components.map((c) => ({
+          ...(c.id != null ? { id: c.id } : {}),
+          child_item: c.child_item,
+          quantity: c.child_item === childItem ? quantity : c.quantity,
+        })),
+      }),
+    [components, patchField],
+  );
 
   React.useEffect(() => {
     if (!groupId) {
@@ -353,6 +386,59 @@ export function ItemDetailBody({
                 ) : null}
               </>
             ) : null}
+            {isService ? (
+              <>
+                {detail.labour_rate != null ? (
+                  <DetailMetricCard label="Labour Rate">
+                    <span>
+                      {typeof detail.labour_rate === "object"
+                        ? [
+                            detail.labour_rate.name?.trim(),
+                            detail.labour_rate.rate != null
+                              ? `${moneyDisplay(detail.labour_rate.rate)}${detail.labour_rate.rate_unit === "fixed" ? "" : " / hr"}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || `#${detail.labour_rate.id}`
+                        : `#${detail.labour_rate}`}
+                    </span>
+                  </DetailMetricCard>
+                ) : null}
+                <DetailMetricCard label="Base Pay Per Hour">
+                  <span className="tabular-nums">{moneyDisplay(detail.base_pay_per_hour ?? detail.cost_price)}</span>
+                </DetailMetricCard>
+                <DetailMetricCard label="Benefit Cost Per Hour">
+                  <span className="tabular-nums">
+                    {labourChargeDisplay(detail.benefit_cost_per_hour_type, detail.benefit_cost_per_hour, moneyDisplay)}
+                  </span>
+                </DetailMetricCard>
+                <DetailMetricCard label="Margin Cost Per Hour">
+                  <span className="tabular-nums">
+                    {labourChargeDisplay(detail.margin_cost_per_hour_type, detail.margin_cost_per_hour, moneyDisplay)}
+                  </span>
+                </DetailMetricCard>
+                <DetailMetricCard label="Other Charges Per Hour">
+                  <span className="tabular-nums">
+                    {labourChargeDisplay(detail.other_charges_per_hour_type, detail.other_charges_per_hour, moneyDisplay)}
+                  </span>
+                </DetailMetricCard>
+                <DetailMetricCard label="Client Charge Per Hour">
+                  <span className="tabular-nums font-medium">
+                    {moneyDisplay(detail.client_charge_per_hour ?? detail.selling_price)}
+                  </span>
+                </DetailMetricCard>
+                <DetailEditableField
+                  label={t("detail.installationHours")}
+                  value={installationHoursRaw ?? ""}
+                  kind="text"
+                  editAriaLabel={tActions("edit")}
+                  onSave={(next) => patchField({ installation_hours: parseRequiredNumber(next) })}
+                >
+                  <span className="tabular-nums">{installationHoursRaw ?? "—"}</span>
+                </DetailEditableField>
+              </>
+            ) : (
+              <>
             <DetailEditableField
               label={t("detail.cost")}
               value={detail.cost_price != null ? String(detail.cost_price) : ""}
@@ -403,6 +489,8 @@ export function ItemDetailBody({
             >
               <span className="tabular-nums">{moneyDisplay(detail.selling_price)}</span>
             </DetailEditableField>
+              </>
+            )}
             {!isService ? (
               <>
                 {!detail.is_composite ? (
@@ -682,6 +770,7 @@ export function ItemDetailBody({
               >
                 {components.map((component, index) => {
                   const child = childItemsById.get(component.child_item);
+                  const isLabourChild = child?.item_type === "service";
                   return (
                     <DetailLinkedTableRow key={`${component.child_item}-${index}`} index={index}>
                       <DetailLinkedTableTd
@@ -718,15 +807,39 @@ export function ItemDetailBody({
                         narrow
                         className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
                       >
-                        {component.quantity}
+                        {isLabourChild ? (
+                          "—"
+                        ) : (
+                          <InlineEditCell
+                            value={String(component.quantity)}
+                            editLabel={t("detail.componentQty")}
+                            inputMode="numeric"
+                            align="right"
+                            normalize={(raw) => raw.replace(/[^0-9]/g, "")}
+                            validate={(next) => Number.parseInt(next, 10) > 0}
+                            onSave={(next) => saveComponentQuantity(component.child_item, Number.parseInt(next, 10))}
+                          />
+                        )}
                       </DetailLinkedTableTd>
                       <DetailLinkedTableTd
                         narrow
                         className={detailLinkedTableCellClassName({ align: "right", narrow: true, cellClassName: "tabular-nums" })}
                       >
-                        {child && parseItemNumber(child.installation_hours) > 0
-                          ? parseItemNumber(child.installation_hours)
-                          : "—"}
+                        {isLabourChild ? (
+                          <InlineEditCell
+                            value={String(component.quantity)}
+                            editLabel={t("detail.componentInstallHours")}
+                            inputMode="decimal"
+                            align="right"
+                            normalize={(raw) => raw.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1")}
+                            validate={(next) => Number(next) > 0}
+                            onSave={(next) => saveComponentQuantity(component.child_item, Number(next))}
+                          />
+                        ) : child && parseItemNumber(child.installation_hours) > 0 ? (
+                          parseItemNumber(child.installation_hours)
+                        ) : (
+                          "—"
+                        )}
                       </DetailLinkedTableTd>
                     </DetailLinkedTableRow>
                   );

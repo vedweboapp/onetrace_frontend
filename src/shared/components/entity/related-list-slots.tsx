@@ -97,6 +97,22 @@ export function RelatedSectionHeaderActions({
   return target ? createPortal(node, target) : null;
 }
 
+type RelatedSummaryInlineValue = { summary: React.ReactNode; claim: () => () => void };
+
+export const RelatedSummaryInlineContext = React.createContext<RelatedSummaryInlineValue | null>(null);
+
+/**
+ * Renders the record business card inside the overview body (e.g. the left column of a map layout)
+ * instead of above it, so side columns line up with the card.
+ */
+export function RelatedSummaryInline() {
+  const ctx = React.useContext(RelatedSummaryInlineContext);
+  const claim = ctx?.claim;
+  React.useLayoutEffect(() => claim?.(), [claim]);
+  if (!ctx?.summary) return null;
+  return <div className="related-summary">{ctx.summary}</div>;
+}
+
 /** Renders `children` in the related-list footer (after every section) when one is available. */
 export function RelatedListFooterPortal({ children }: { children: React.ReactNode }) {
   const ctx = React.useContext(RelatedListSlotsContext);

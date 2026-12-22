@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { FolderTree, Package } from "lucide-react";
+import { InlineEditCell } from "@/shared/components/layout/inline-edit-cell";
 import { useTranslations } from "next-intl";
 import {
   DetailEntityLink,
@@ -16,7 +17,10 @@ import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/qu
 import { ItemSourceSearch, type ItemSourcePick } from "@/features/items/components/item-source-search";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
 import type { Group, GroupItemRef, GroupSubgroup } from "@/features/groups/types/group.types";
-import { normalizeGroupAbbreviation } from "@/features/groups/utils/group-composite-rows.util";
+import {
+  GROUP_ABBREVIATION_MAX_LENGTH,
+  normalizeGroupAbbreviation,
+} from "@/features/groups/utils/group-composite-rows.util";
 import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { pushGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
 import { useRouter } from "@/i18n/navigation";
@@ -236,6 +240,24 @@ export function GroupDetailBody({
     [addingPart, detail.id, linkedItems, onSaved, t],
   );
 
+  const handleUpdateAbbreviation = React.useCallback(
+    async (itemId: number, abbreviation: string) => {
+      const items: GroupItemRef[] = linkedItems.map((entry) => ({
+        item: entry.item,
+        abbreviation: entry.item === itemId ? abbreviation : entry.abbreviation,
+      }));
+      try {
+        await updateGroup(detail.id, { items });
+        toastSuccess(t("modal.updatedToast"));
+        onSaved?.();
+      } catch (error) {
+        toastApiError(error, t("modal.compositeLoadError"));
+        throw error;
+      }
+    },
+    [detail.id, linkedItems, onSaved, t],
+  );
+
   const compositeSelectOptions = React.useMemo(
     () =>
       Array.from(compositeById.values())
@@ -446,9 +468,15 @@ export function GroupDetailBody({
                         {markupVal != null && Number.isFinite(markupVal) ? `${markupVal.toFixed(1)}%` : "—"}
                       </LineItemsCell>
                       <LineItemsCell>
-                        <span className="text-sm text-slate-700 dark:text-slate-200">
-                          {entry.abbreviation?.trim() || "—"}
-                        </span>
+                        <InlineEditCell
+                          value={entry.abbreviation?.trim() ?? ""}
+                          disabled={addingPart}
+                          editLabel={tActions("edit")}
+                          maxLength={GROUP_ABBREVIATION_MAX_LENGTH}
+                          normalize={normalizeGroupAbbreviation}
+                          inputClassName="uppercase"
+                          onSave={(next) => handleUpdateAbbreviation(entry.item, next)}
+                        />
                       </LineItemsCell>
                       <LineItemsRemoveCell
                         label={t("modal.removeCompositeItem")}

@@ -9,21 +9,14 @@ import {
   QUOTE_CATEGORY,
   resolveQuotationQuoteCategory,
 } from "@/features/quotations/constants/quotation-category";
-import type {
-  QuotationContactNested,
-  QuotationDetail,
-  QuotationUserRef,
-} from "@/features/quotations/types/quotation.types";
+import type { QuotationDetail } from "@/features/quotations/types/quotation.types";
 import type { ProjectContactPerson, ProjectContactPersonContactRef } from "@/features/projects/types/project.types";
 import type { QuotationDraft } from "@/features/quotations/types/quotation-draft.types";
 import { QuotationDraftComposer } from "@/features/quotations/components/quotation-draft-composer";
 import RichTextEditor from "@/shared/form/components/rich-text-editor";
 import {
   getQuotationAdditionalContactEntries,
-  getQuotationAdditionalContactIds,
-  getQuotationContactId,
   getQuotationCustomerId,
-  getQuotationOptionalUserId,
   getQuotationProjectId,
   getQuotationSiteIds,
   getQuotationTagIds,
@@ -43,7 +36,7 @@ import {
   quotationStatusLabel,
 } from "@/features/quotations/utils/quotation-status.util";
 import type { Site } from "@/features/sites/types/site.types";
-import { DetailEntityLink, DetailSystemMetadataSection, DetailUserAttribution, normalizeDetailAuditUser } from "@/shared/components/entity";
+import { DetailEntityLink, DetailSystemMetadataSection } from "@/shared/components/entity";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import { DetailMultiValue, DetailMultiValueItem } from "@/shared/components/layout/detail-multi-value";
 import { DetailFormattedAddress, hasDetailAddress } from "@/shared/components/layout/detail-formatted-address";
@@ -53,6 +46,17 @@ import {
   detailMapFillClassName,
   detailMapViewportClassName,
 } from "@/shared/components/layout/detail-page-map-layout";
+import { DetailRelatedSection, RelatedSummaryInline } from "@/shared/components/entity/related-list-slots";
+import { Users } from "lucide-react";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableHead,
+  DataTableRow,
+  DataTableScroll,
+  DataTableTd,
+  DataTableTh,
+} from "@/shared/ui";
 import {
   DetailMetricsGrid,
   DetailPagePadding,
@@ -66,34 +70,6 @@ import {
   formatFlexibleApiDate,
 } from "@/shared/utils/api-date-parse.util";
 import { cn } from "@/core/utils/http.util";
-
-function quotationAssigneeToAudit(
-  user: string | number | QuotationUserRef | null | undefined,
-): ReturnType<typeof normalizeDetailAuditUser> {
-  if (user == null) return null;
-  if (typeof user === "number") return normalizeDetailAuditUser(user);
-  if (typeof user === "string") {
-    const s = user.trim();
-    return s ? { username: s } : null;
-  }
-  return normalizeDetailAuditUser(user);
-}
-
-function quotationContactToAudit(
-  contact: number | QuotationContactNested | null | undefined,
-): ReturnType<typeof normalizeDetailAuditUser> {
-  if (contact == null) return null;
-  if (typeof contact === "number") return normalizeDetailAuditUser(contact);
-  return normalizeDetailAuditUser({
-    id: contact.id,
-    name: formatContactName(contact),
-    email: contact.email,
-    phone: contact.phone,
-  });
-}
-
-type AdditionalContactEntry = ReturnType<typeof getQuotationAdditionalContactEntries>[number];
-
 
 function resolveContactRoleRows(
   contacts: ProjectContactPerson[] | null | undefined,
@@ -118,140 +94,82 @@ function resolveContactRoleRows(
   });
 }
 
-function ContactRolesPanel({
-  rows,
-  title,
-  emptyLabel,
-}: {
-  rows: { id?: number; titleName: string; name: string; email: string; phone: string }[];
-  title: string;
-  emptyLabel: string;
-}) {
-  return (
-    <DetailPanelCard title={title}>
-      {rows.length === 0 ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400">{emptyLabel}</p>
-      ) : (
-        <div className="w-full">
-          {rows.map((row, idx) => (
-            <div key={row.id ?? idx} className="w-full flex px-10">
-              <div
-                className="grid items-baseline gap-x-6 gap-y-0 py-2 text-sm text-slate-700 dark:text-slate-300 w-full"
-                style={{ gridTemplateColumns: "auto 1fr 1fr 1fr" }}
-              >
-                <span className="w-fit rounded bg-blue-50 px-2 py-0.5 text-xs font-semibold leading-none text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                  {row.titleName || "—"}
-                </span>
-                <span className="truncate leading-none">{row.name || "—"}</span>
-                <span className="truncate leading-none text-slate-500 dark:text-slate-400">
-                  {row.email || "—"}
-                </span>
-                <span className="truncate leading-none text-slate-500 dark:text-slate-400">
-                  {row.phone || "—"}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </DetailPanelCard>
-  );
+type PersonRow = { key: string; role: string; name: string; email: string; phone: string; href?: string };
+
+function personFromRef(raw: unknown): { id?: number; name: string; email: string; phone: string } | null {
+  if (raw == null || raw === "") return null;
+  if (typeof raw === "number") return { id: raw, name: `#${raw}`, email: "", phone: "" };
+  if (typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const name =
+    formatContactName(r as Parameters<typeof formatContactName>[0]) ||
+    str(r.full_name) ||
+    str(r.username) ||
+    str(r.email);
+  return {
+    id: typeof r.id === "number" ? r.id : undefined,
+    name,
+    email: str(r.email),
+    phone: str(r.phone) || str(r.phone_number),
+  };
 }
 
-function QuotationDetailPeopleSection({
-  detail,
-  additionalContactEntries = [],
+/** Salesperson, customer contacts and titled contact roles as one compact related-list table. */
+function QuotationPeopleTable({
+  rows,
   t,
-  tActions,
-  contactOptions,
-  salespersonOptions,
-  onSaveField,
 }: {
-  detail: QuotationDetail;
-  additionalContactEntries?: AdditionalContactEntry[];
+  rows: PersonRow[];
   t: ReturnType<typeof useTranslations<"Dashboard.quotations">>;
-  tActions: ReturnType<typeof useTranslations<"Dashboard.common.actions">>;
-  contactOptions: CheckmarkSelectOption[];
-  salespersonOptions: CheckmarkSelectOption[];
-  onSaveField: (body: Parameters<typeof updateQuotation>[1]) => Promise<void>;
 }) {
-  const salespersonId = getQuotationOptionalUserId(detail.salesperson);
-  const primaryContactId = getQuotationContactId(detail.primary_customer_contact);
-  const additionalIds = getQuotationAdditionalContactIds(detail.additional_customer_contact);
-
+  const title = t("detail.sectionPeople");
+  const emptyLabel = t("detail.peopleEmpty");
   return (
-    <DetailPanelCard title={t("detail.sectionPeople")}>
-      <DetailMetricsGrid>
-        <DetailEditableField
-          label={t("fields.salesperson")}
-          value={salespersonId != null ? String(salespersonId) : ""}
-          kind="select"
-          options={salespersonOptions}
-          editAriaLabel={tActions("edit")}
-          empty="—"
-          onSave={(next) =>
-            onSaveField({ salesperson: next.trim() ? Number(next) : null })
-          }
-        >
-          <DetailUserAttribution user={quotationAssigneeToAudit(detail.salesperson)} />
-        </DetailEditableField>
-        <DetailEditableField
-          label={t("fields.primaryContact")}
-          value={primaryContactId != null ? String(primaryContactId) : ""}
-          kind="select"
-          options={contactOptions}
-          editAriaLabel={tActions("edit")}
-          empty="—"
-          onSave={(next) =>
-            onSaveField({
-              primary_customer_contact: next.trim() ? Number(next) : null,
-            })
-          }
-        >
-          <DetailUserAttribution user={quotationContactToAudit(detail.primary_customer_contact)} />
-        </DetailEditableField>
-        <DetailEditableField
-          span="full"
-          label={t("fields.additionalContacts")}
-          kind="multiselect"
-          values={additionalIds.map(String)}
-          options={contactOptions}
-          editAriaLabel={tActions("edit")}
-          empty="—"
-          onSaveValues={(next) =>
-            onSaveField({
-              additional_customer_contact: next.map((id) => Number(id)).filter(Number.isFinite),
-            })
-          }
-        >
-          <DetailMultiValue>
-            {additionalContactEntries.map((entry, index) => {
-              if (entry.kind === "id") {
-                return (
-                  <DetailMultiValueItem
-                    key={`addl-id-${entry.id}-${index}`}
-                    href={`${routes.dashboard.contacts}/${entry.id}`}
-                    title={`#${entry.id}`}
-                  >
-                    {`#${entry.id}`}
-                  </DetailMultiValueItem>
-                );
-              }
-              const label = formatContactName(entry.contact) || `#${entry.contact.id}`;
-              return (
-                <DetailMultiValueItem
-                  key={`addl-${entry.contact.id}-${index}`}
-                  href={`${routes.dashboard.contacts}/${entry.contact.id}`}
-                  title={label}
-                >
-                  {label}
-                </DetailMultiValueItem>
-              );
-            })}
-          </DetailMultiValue>
-        </DetailEditableField>
-      </DetailMetricsGrid>
-    </DetailPanelCard>
+    <DetailRelatedSection id="people" title={title} icon={Users} count={rows.length}>
+      {rows.length === 0 ? (
+        <p data-related-empty="" className="text-[13px] italic text-slate-400">
+          {emptyLabel}
+        </p>
+      ) : (
+        <div data-related-table="">
+          <DataTableScroll data-related-scroll="">
+            <DataTable className="min-w-full">
+              <DataTableHead>
+                <tr>
+                  <DataTableTh>{t("detail.peopleColRole")}</DataTableTh>
+                  <DataTableTh>{t("detail.peopleColName")}</DataTableTh>
+                  <DataTableTh>{t("detail.peopleColEmail")}</DataTableTh>
+                  <DataTableTh>{t("detail.peopleColPhone")}</DataTableTh>
+                </tr>
+              </DataTableHead>
+              <DataTableBody>
+                {rows.map((row) => (
+                  <DataTableRow key={row.key}>
+                    <DataTableTd>
+                      <span className="inline-flex rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {row.role}
+                      </span>
+                    </DataTableTd>
+                    <DataTableTd className="font-medium text-slate-900 dark:text-slate-100">
+                      {row.href ? (
+                        <a href={row.href} className={detailEntityLinkClassName}>
+                          {row.name || "—"}
+                        </a>
+                      ) : (
+                        row.name || "—"
+                      )}
+                    </DataTableTd>
+                    <DataTableTd>{row.email || "—"}</DataTableTd>
+                    <DataTableTd className="tabular-nums">{row.phone || "—"}</DataTableTd>
+                  </DataTableRow>
+                ))}
+              </DataTableBody>
+            </DataTable>
+          </DataTableScroll>
+        </div>
+      )}
+    </DetailRelatedSection>
   );
 }
 
@@ -310,8 +228,6 @@ export function QuotationDetailBody({
   projectOptions = [],
   siteOptions = [],
   tagOptions = [],
-  contactOptions = [],
-  salespersonOptions = [],
 }: Props) {
   const t = useTranslations("Dashboard.quotations");
   const tMeta = useTranslations("Dashboard.common.detail");
@@ -613,6 +529,37 @@ export function QuotationDetailBody({
 
   const showMapColumn = siteLocationSplit != null;
 
+  const peopleRows: PersonRow[] = (() => {
+    const rows: PersonRow[] = [];
+    const contactHref = (id?: number) => (id != null ? `${routes.dashboard.contacts}/${id}` : undefined);
+    const sales = personFromRef(detail.salesperson);
+    if (sales) rows.push({ key: "sales", role: t("fields.salesperson"), ...sales });
+    const primary = personFromRef(detail.primary_customer_contact);
+    if (primary) {
+      rows.push({ key: "primary", role: t("fields.primaryContact"), ...primary, href: contactHref(primary.id) });
+    }
+    additionalContactEntries.forEach((entry, index) => {
+      const p = personFromRef(entry.kind === "id" ? entry.id : entry.contact);
+      if (p) {
+        rows.push({ key: `addl-${index}`, role: t("fields.additionalContacts"), ...p, href: contactHref(p.id) });
+      }
+    });
+    resolveContactRoleRows(
+      detail.contacts ??
+        (detail as unknown as Record<string, ProjectContactPerson[] | undefined>).quotation_contact_persons ??
+        (detail as unknown as Record<string, ProjectContactPerson[] | undefined>).contact_persons,
+    ).forEach((r, index) => {
+      rows.push({
+        key: `title-${r.id ?? index}`,
+        role: r.titleName || "—",
+        name: r.name,
+        email: r.email,
+        phone: r.phone,
+      });
+    });
+    return rows;
+  })();
+
   if (panel === "pricing") {
     return (
       <DetailPagePadding>
@@ -643,6 +590,7 @@ export function QuotationDetailBody({
         mapTitle={t("detail.sectionMap")}
         map={siteLocationSplit?.map ?? null}
       >
+        <RelatedSummaryInline />
         {overviewCard}
 
         {showMapColumn ? (
@@ -653,25 +601,7 @@ export function QuotationDetailBody({
           </DetailPanelCard>
         ) : null}
 
-        <QuotationDetailPeopleSection
-          detail={detail}
-          additionalContactEntries={additionalContactEntries}
-          t={t}
-          tActions={tActions}
-          contactOptions={contactOptions}
-          salespersonOptions={salespersonOptions}
-          onSaveField={patchField}
-        />
-
-        <ContactRolesPanel
-          rows={resolveContactRoleRows(
-            detail.contacts ??
-              (detail as any).quotation_contact_persons ??
-              (detail as any).contact_persons,
-          )}
-          title={t("detail.panelContactRoles")}
-          emptyLabel={t("detail.contactRolesEmpty")}
-        />
+        <QuotationPeopleTable rows={peopleRows} t={t} />
 
         <DetailSystemMetadataSection
           createdAt={detail.created_at}
