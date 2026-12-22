@@ -178,7 +178,6 @@ export function ItemDetailScreen({ itemId }: Props) {
               onClick={() =>
                 void startBarcodeGeneration([detail.id], {
                   readyToast: t("barcode.readyToast"),
-                  startedToast: t("barcode.startedToast"),
                   failedToast: t("barcode.failedToast"),
                 })
               }
