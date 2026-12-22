@@ -503,6 +503,16 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
     }
   }, []);
 
+  const detailedItemIdsRef = React.useRef<Set<number>>(new Set());
+  React.useEffect(() => {
+    for (const r of rows) {
+      const id = toNumberOrNull(r.child_item);
+      if (id == null || detailedItemIdsRef.current.has(id)) continue;
+      detailedItemIdsRef.current.add(id);
+      void ensureItemInOptions(id);
+    }
+  }, [rows, ensureItemInOptions]);
+
   const itemQuickCreate = useQuickCreate({
     kind: "item",
     getFormDraft: !isEdit ? getFormDraft : undefined,

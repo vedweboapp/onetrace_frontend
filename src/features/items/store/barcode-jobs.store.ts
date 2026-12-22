@@ -19,11 +19,24 @@ export const useBarcodeJobsStore = create<BarcodeJobsState>((set, get) => ({
   startGeneration: async (itemIds, labels) => {
     if (itemIds.length === 0 || get().starting) return;
     set({ starting: true });
+    const previewWindow = typeof window !== "undefined" ? window.open("", "_blank") : null;
+    if (previewWindow && !previewWindow.closed) {
+      try {
+        previewWindow.document.title = "Generating Barcodes...";
+        previewWindow.document.body.innerHTML =
+          '<div style="font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;color:#334155;font-size:14px;">Generating barcode PDF, please wait...</div>';
+      } catch {
+        // Ignore document write errors
+      }
+    }
     try {
       const barcodes = await generateItemBarcodes(itemIds);
-      await downloadBarcodeSheetPdf(barcodes);
+      await downloadBarcodeSheetPdf(barcodes, previewWindow);
       toastSuccess(labels.readyToast);
     } catch (err) {
+      if (previewWindow && !previewWindow.closed) {
+        previewWindow.close();
+      }
       toastApiError(err, labels.failedToast);
     } finally {
       set({ starting: false });

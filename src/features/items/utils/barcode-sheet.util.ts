@@ -31,8 +31,11 @@ function sheetFilename(barcodes: BarcodeEntry[]): string {
   return `barcodes-${barcodes.length}-${stamp}.pdf`;
 }
 
-/** Builds the barcode label sheet in the browser and downloads it as a PDF. */
-export async function downloadBarcodeSheetPdf(barcodes: BarcodeEntry[]): Promise<void> {
+/** Builds the barcode label sheet in the browser and opens it as a PDF in a new tab (or downloads as fallback). */
+export async function downloadBarcodeSheetPdf(
+  barcodes: BarcodeEntry[],
+  previewWindow?: Window | null,
+): Promise<void> {
   if (barcodes.length === 0) return;
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
@@ -40,6 +43,7 @@ export async function downloadBarcodeSheetPdf(barcodes: BarcodeEntry[]): Promise
 
   const rowsPerPage = Math.max(1, Math.floor((PAGE_H - MARGIN_Y * 2 + ROW_GAP) / ROW_H));
   const perPage = rowsPerPage * COLS;
+  const totalPages = Math.max(1, Math.ceil(barcodes.length / perPage));
 
   barcodes.forEach((entry, index) => {
     if (index > 0 && index % perPage === 0) doc.addPage();
@@ -73,11 +77,28 @@ export async function downloadBarcodeSheetPdf(barcodes: BarcodeEntry[]): Promise
     doc.text(valueLine, x, y);
   });
 
+  if (totalPages > 1) {
+    for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
+      doc.setPage(pageNum);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Page ${pageNum} of ${totalPages}`, PAGE_W - MARGIN_X, PAGE_H - 7, { align: "right" });
+    }
+  }
+
   const blob = doc.output("blob");
   const blobUrl = URL.createObjectURL(blob);
+
+  if (previewWindow && !previewWindow.closed) {
+    previewWindow.location.replace(blobUrl);
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 300_000);
+    return;
+  }
+
   const opened = typeof window !== "undefined" ? window.open(blobUrl, "_blank") : null;
   if (opened) {
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 300_000);
   } else {
     URL.revokeObjectURL(blobUrl);
     doc.save(sheetFilename(barcodes));

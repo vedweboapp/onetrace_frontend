@@ -4,7 +4,7 @@ import * as React from "react";
 import { Info, Lock, ScanBarcode } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/core/utils/http.util";
-import { BARCODE_FORMATS, INVENTORY_UNIQUE_FIELDS } from "../api/inventory-settings.api";
+import { INVENTORY_UNIQUE_FIELDS } from "../api/inventory-settings.api";
 import type { InventorySettings, InventoryUniqueField } from "../types/inventory-settings.types";
 import {
   BarcodePreview,
@@ -31,9 +31,6 @@ const SAMPLE_VALUES: Record<InventoryUniqueField, string> = {
 const DIMENSION_UNITS = ["cm", "mm", "m", "in", "ft"] as const;
 const WEIGHT_UNITS = ["kg", "g", "lb"] as const;
 const DECIMAL_PLACES = [0, 1, 2, 3, 4] as const;
-
-const NUMERIC_ONLY_FORMATS = new Set(["ean13", "upca"]);
-const NUMERIC_FIELDS = new Set<InventoryUniqueField>(["id"]);
 
 export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
   const t = useTranslations("Dashboard.inventorySettings.items");
@@ -80,8 +77,6 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
   }
 
   const barcodeField = value.enable_barcode ? value.barcode_field : null;
-  const formatMismatch =
-    barcodeField != null && NUMERIC_ONLY_FORMATS.has(value.barcode_format) && !NUMERIC_FIELDS.has(barcodeField);
 
   return (
     <div className="space-y-5">
@@ -94,21 +89,6 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
           checked={value.enable_barcode}
           onChange={toggleBarcode}
         />
-        {value.enable_barcode ? (
-          <SettingsRow label={t("barcodeFormat")} hint={t("barcodeFormatHint")}>
-            <SettingsChoiceGroup
-              value={value.barcode_format}
-              options={BARCODE_FORMATS.map((f) => ({ value: f, label: t(`formats.${f}`) }))}
-              onChange={(f) => onChange({ barcode_format: f })}
-            />
-            {formatMismatch ? (
-              <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
-                <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-                {t("formatNumericWarning", { field: t(`fields.${barcodeField}`) })}
-              </p>
-            ) : null}
-          </SettingsRow>
-        ) : null}
       </SettingsSection>
 
       <SettingsSection title={t("fieldsSection")} description={t("fieldsSectionHint")}>
@@ -209,15 +189,11 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
         <SettingsSection title={t("previewSection")} description={t("previewSectionHint")}>
           <div className="flex flex-wrap items-center gap-6 py-5">
             <div className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-4 dark:border-slate-700 dark:bg-slate-950">
-              <BarcodePreview value={SAMPLE_VALUES[barcodeField]} format={value.barcode_format} />
+              <BarcodePreview value={SAMPLE_VALUES[barcodeField]} format="code128" />
             </div>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
               <dt className="text-slate-500 dark:text-slate-400">{t("previewField")}</dt>
               <dd className="font-medium text-slate-800 dark:text-slate-100">{t(`fields.${barcodeField}`)}</dd>
-              <dt className="text-slate-500 dark:text-slate-400">{t("previewFormat")}</dt>
-              <dd className="font-medium text-slate-800 dark:text-slate-100">
-                {t(`formats.${value.barcode_format}`)}
-              </dd>
               <dt className="text-slate-500 dark:text-slate-400">{t("previewSample")}</dt>
               <dd className="font-mono text-slate-800 dark:text-slate-100">{SAMPLE_VALUES[barcodeField]}</dd>
             </dl>
