@@ -1258,25 +1258,29 @@ html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .fiel
 .related-section-body table.table-fixed > tbody > tr > td {
   max-width: none;
 }
-/* Wide screens: columns hug their content and a trailing filler cell takes the spare width,
-   so hover actions and later columns stay next to the data instead of drifting right. */
-@media (min-width: 1024px) {
-  .related-section-body table:not(.table-fixed) > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
-    width: 1%;
-  }
-  .related-section-body table:not(.table-fixed) > :is(thead, tbody) > tr:not(:has(> [colspan]))::after {
-    content: "";
-    display: table-cell;
-    width: 100%;
-  }
-  .related-section-body table:not(.table-fixed) > thead > tr::after {
-    background: rgb(248 250 252);
-    box-shadow: inset 0 -1px 0 rgb(226 232 240);
-  }
-  .dark .related-section-body table:not(.table-fixed) > thead > tr::after {
-    background: rgb(15 23 42);
-    box-shadow: inset 0 -1px 0 rgb(30 41 59);
-  }
+/* Columns size to their content (with a comfortable minimum) and only the last column takes the
+   spare width, so hover actions sit right after the data. The table never grows past its content,
+   so a horizontal scrollbar appears only when the columns genuinely don't fit. */
+.related-section-body table:not(.table-fixed) {
+  width: 100%;
+  min-width: max-content;
+}
+.related-section-body table:not(.table-fixed) > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+  width: 1px;
+}
+.related-section-body table:not(.table-fixed) > :is(thead, tbody) > tr > :is(th, td):not([colspan]):last-child {
+  width: auto;
+}
+.related-section-body table:not(.table-fixed) > thead > tr > th:not(:last-child):not(:empty):not(:has(input)) {
+  min-width: 8rem;
+  padding-right: 1.5rem;
+}
+.related-section-body table:not(.table-fixed) > thead > tr > th:first-child:not(:empty):not(:has(input)),
+.related-section-body table:not(.table-fixed) > thead > tr > th:is(:empty, :has(input)):first-child + th {
+  min-width: 12rem;
+}
+.related-section-body table:not(.table-fixed) > tbody > tr > td:not([colspan]):not(:last-child) {
+  padding-right: 1.5rem;
 }
 .related-section-body th:first-child,
 .related-section-body td:first-child:not([colspan]) {

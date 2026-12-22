@@ -8,7 +8,6 @@ import { DashboardChromeSlot } from "@/features/dashboard/components/dashboard-c
 import { DashboardHeader } from "@/features/dashboard/components/dashboard-header";
 import { DashboardPageScrollHost } from "@/features/dashboard/components/dashboard-page-scroll-host";
 import { DashboardSidebar } from "@/features/dashboard/components/dashboard-sidebar";
-import { BarcodeJobsFloatingStatus } from "@/features/items/components/barcode-jobs-floating-status";
 import { useDashboardAppearanceStore } from "@/features/settings/personal-profile/store/dashboard-appearance.store";
 
 type Props = {
@@ -73,7 +72,6 @@ export function DashboardShellLayout({ children }: Props) {
     >
       {sidebar}
       {contentColumn}
-      <BarcodeJobsFloatingStatus />
     </div>
   );
 }

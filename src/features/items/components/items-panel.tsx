@@ -162,7 +162,6 @@ export function ItemsPanel() {
     if (!canGenerateBarcodes) return;
     void startBarcodeGeneration(mass.selectedIds, {
       readyToast: t("barcode.readyToast"),
-      startedToast: t("barcode.startedToast"),
       failedToast: t("barcode.failedToast"),
     });
   }, [canGenerateBarcodes, mass.selectedIds, startBarcodeGeneration, t]);
