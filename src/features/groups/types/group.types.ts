@@ -52,6 +52,7 @@ export type Group = {
   deleted_at: string | null;
   is_deleted: boolean;
   name: string;
+  description?: string | null;
   is_active: boolean;
   /** True for top-level / parent groups. */
   is_parent?: boolean;
@@ -66,6 +67,7 @@ export type Group = {
 
 export type GroupCreatePayload = {
   name: string;
+  description?: string;
   items?: GroupItemRef[];
   /** Optional parent group id. */
   parent?: number;
@@ -73,6 +75,7 @@ export type GroupCreatePayload = {
 
 export type GroupUpdatePayload = {
   name?: string;
+  description?: string;
   items?: GroupItemRef[];
   parent?: number | null;
 };

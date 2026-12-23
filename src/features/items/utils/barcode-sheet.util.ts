@@ -1,22 +1,16 @@
 import type { BarcodeEntry } from "../api/item-barcode.api";
+import {
+  DEFAULT_BARCODE_TEMPLATE,
+  type BarcodeLabelTemplate,
+} from "../store/barcode-templates.store";
 import { encodeCode128 } from "./code128.util";
 
-/* A4 portrait, millimetres. Three labels per row like a standard barcode sheet. */
-const PAGE_W = 210;
-const PAGE_H = 297;
-const MARGIN_X = 14;
-const MARGIN_Y = 16;
-const COLS = 3;
 const COL_GAP = 8;
 const NAME_LINE_H = 3.6;
 const NAME_MAX_LINES = 3;
-const BAR_H = 17;
 const ROW_GAP = 9;
 const MAX_MODULE_W = 0.33;
 const QUIET_ZONE_MODULES = 10;
-
-const CELL_W = (PAGE_W - MARGIN_X * 2 - COL_GAP * (COLS - 1)) / COLS;
-const ROW_H = NAME_LINE_H * NAME_MAX_LINES + 1.5 + BAR_H + 6 + ROW_GAP;
 
 function sheetFilename(barcodes: BarcodeEntry[]): string {
   if (barcodes.length === 1) {
@@ -35,55 +29,90 @@ function sheetFilename(barcodes: BarcodeEntry[]): string {
 export async function downloadBarcodeSheetPdf(
   barcodes: BarcodeEntry[],
   previewWindow?: Window | null,
+  template: BarcodeLabelTemplate = DEFAULT_BARCODE_TEMPLATE,
 ): Promise<void> {
   if (barcodes.length === 0) return;
   const { jsPDF } = await import("jspdf");
-  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-  doc.setProperties({ title: `Barcodes (${barcodes.length})` });
 
-  const rowsPerPage = Math.max(1, Math.floor((PAGE_H - MARGIN_Y * 2 + ROW_GAP) / ROW_H));
-  const perPage = rowsPerPage * COLS;
+  const isCustomLabel = template.pageSize === "custom_label";
+  const pageW = isCustomLabel
+    ? Math.max(25, template.labelWidthMm)
+    : template.pageSize === "letter"
+      ? 215.9
+      : 210;
+  const pageH = isCustomLabel
+    ? Math.max(15, template.labelHeightMm)
+    : template.pageSize === "letter"
+      ? 279.4
+      : 297;
+  const marginX = isCustomLabel ? 3 : 14;
+  const marginY = isCustomLabel ? 2.5 : 16;
+  const cols = isCustomLabel ? 1 : Math.max(1, Math.min(6, Math.floor(template.cols || 3)));
+  const barH = Math.max(6, Math.min(40, template.barHeightMm || 17));
+  const cellW = (pageW - marginX * 2 - (cols > 1 ? COL_GAP * (cols - 1) : 0)) / cols;
+  const nameBlockH = template.showName ? NAME_LINE_H * (isCustomLabel ? 1 : NAME_MAX_LINES) + 1.5 : 0;
+  const valueBlockH = template.showValue ? 5 : 0;
+  const rowH = isCustomLabel
+    ? pageH - marginY * 2
+    : Math.max(template.labelHeightMm || 33, nameBlockH + barH + valueBlockH) + ROW_GAP;
+
+  const doc = new jsPDF({
+    unit: "mm",
+    format: isCustomLabel ? [pageW, pageH] : template.pageSize,
+    orientation: isCustomLabel && pageW > pageH ? "landscape" : "portrait",
+  });
+  doc.setProperties({ title: `Barcodes (${barcodes.length}) — ${template.name}` });
+
+  const rowsPerPage = isCustomLabel
+    ? 1
+    : Math.max(1, Math.floor((pageH - marginY * 2 + ROW_GAP) / rowH));
+  const perPage = rowsPerPage * cols;
   const totalPages = Math.max(1, Math.ceil(barcodes.length / perPage));
 
   barcodes.forEach((entry, index) => {
     if (index > 0 && index % perPage === 0) doc.addPage();
     const slot = index % perPage;
-    const x = MARGIN_X + (slot % COLS) * (CELL_W + COL_GAP);
-    let y = MARGIN_Y + Math.floor(slot / COLS) * ROW_H;
+    const x = marginX + (slot % cols) * (cellW + COL_GAP);
+    let y = marginY + Math.floor(slot / cols) * rowH;
 
     const name = (entry.name || entry.value || "").trim();
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(30, 41, 59);
-    const lines = (doc.splitTextToSize(name, CELL_W) as string[]).slice(0, NAME_MAX_LINES);
-    lines.forEach((line, i) => doc.text(line, x, y + NAME_LINE_H * (i + 1) - 0.8));
-    y += NAME_LINE_H * Math.max(1, lines.length) + 1.5;
+    if (template.showName) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(isCustomLabel ? 7 : 8);
+      doc.setTextColor(30, 41, 59);
+      const maxLines = isCustomLabel ? 1 : NAME_MAX_LINES;
+      const lines = (doc.splitTextToSize(name, cellW) as string[]).slice(0, maxLines);
+      lines.forEach((line, i) => doc.text(line, x, y + NAME_LINE_H * (i + 1) - 0.8));
+      y += NAME_LINE_H * Math.max(1, lines.length) + 1.2;
+    }
 
     const { modules, totalModules, text } = encodeCode128(entry.value || name || String(entry.id));
-    const moduleW = Math.min(MAX_MODULE_W, (CELL_W - 2) / (totalModules + QUIET_ZONE_MODULES));
+    const moduleW = Math.min(MAX_MODULE_W, (cellW - 2) / (totalModules + QUIET_ZONE_MODULES));
     doc.setFillColor(0, 0, 0);
     let cursor = x;
     modules.forEach((width, i) => {
       const w = width * moduleW;
-      if (i % 2 === 0) doc.rect(cursor, y, w, BAR_H, "F");
+      if (i % 2 === 0) doc.rect(cursor, y, w, barH, "F");
       cursor += w;
     });
-    y += BAR_H + 3.6;
+    y += barH + 3.2;
 
-    doc.setFont("courier", "normal");
-    doc.setFontSize(7.5);
-    doc.setTextColor(51, 65, 85);
-    const valueLine = (doc.splitTextToSize(text, CELL_W) as string[])[0] ?? "";
-    doc.text(valueLine, x, y);
+    if (template.showValue) {
+      doc.setFont("courier", "normal");
+      doc.setFontSize(isCustomLabel ? 6.5 : 7.5);
+      doc.setTextColor(51, 65, 85);
+      const valueLine = (doc.splitTextToSize(text, cellW) as string[])[0] ?? "";
+      doc.text(valueLine, x, y);
+    }
   });
 
-  if (totalPages > 1) {
+  if (!isCustomLabel && totalPages > 1) {
     for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
       doc.setPage(pageNum);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
-      doc.text(`Page ${pageNum} of ${totalPages}`, PAGE_W - MARGIN_X, PAGE_H - 7, { align: "right" });
+      doc.text(`Page ${pageNum} of ${totalPages}`, pageW - marginX, pageH - 7, { align: "right" });
     }
   }
 

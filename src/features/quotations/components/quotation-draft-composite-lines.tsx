@@ -151,6 +151,9 @@ export type CompositeLinePricingPatch = {
   cost_price?: number;
   markup_percentage?: number;
   selling_price?: number;
+  discount?: number;
+  discount_type?: "percentage" | "fixed";
+  sales_tax_rate?: number;
 };
 
 type Props = {
@@ -193,7 +196,33 @@ export function QuotationDraftCompositeLines({
   const aggregated = React.useMemo(() => aggregateDraftCompositeLines(pins), [pins]);
   const qtyEditable = !readOnly && typeof onQuantityChange === "function";
   const pricingEditable = !readOnly && typeof onPricingChange === "function";
-  const total = aggregated.reduce((acc, row) => acc + row.lineTotal, 0);
+  const computeRowTotal = (
+    unitPrice: number,
+    qty: number,
+    discount: number,
+    discountType: "percentage" | "fixed",
+    taxRate: number,
+  ) => {
+    const sub = unitPrice * qty;
+    const discAmt = discountType === "fixed" ? discount : (sub * discount) / 100;
+    const afterDisc = Math.max(0, sub - (Number.isFinite(discAmt) ? discAmt : 0));
+    const taxAmt = Number.isFinite(taxRate) && taxRate > 0 ? (afterDisc * taxRate) / 100 : 0;
+    return afterDisc + taxAmt;
+  };
+
+  const total = aggregated.reduce((acc, row) => {
+    const firstLine = pins[row.lineIndices[0] ?? 0];
+    return (
+      acc +
+      computeRowTotal(
+        row.unitPrice,
+        row.totalQty,
+        firstLine?.discount ?? 0,
+        firstLine?.discount_type ?? "percentage",
+        firstLine?.sales_tax_rate ?? 0,
+      )
+    );
+  }, 0);
 
   if (pins.length === 0) {
     if (hideWhenEmpty) return null;
@@ -205,12 +234,14 @@ export function QuotationDraftCompositeLines({
   }
 
   const columns: LineItemsColumn[] = [
-    { id: "desc", header: labels.description ?? "" },
-    { id: "time", header: labels.time ?? "Time", width: "w-[5.5rem]", align: "right" },
-    { id: "cost", header: labels.costPrice ?? "Cost", width: "w-[7.5rem]", align: "right" },
-    { id: "markup", header: labels.markup ?? "Markup", width: "w-[6rem]", align: "right" },
-    { id: "sell", header: labels.unitPrice, width: "w-[7.5rem]", align: "right" },
-    { id: "qty", header: labels.quantity ?? "Qty", width: "w-[5.5rem]", align: "center" },
+    { id: "desc", header: labels.description ?? "Name" },
+    { id: "time", header: labels.time ?? "Time", width: "w-[5rem]", align: "right" },
+    { id: "cost", header: "Unit Price", width: "w-[7rem]", align: "right" },
+    { id: "markup", header: labels.markup ?? "Markup", width: "w-[5.5rem]", align: "right" },
+    { id: "sell", header: "Selling Price", width: "w-[7rem]", align: "right" },
+    { id: "qty", header: labels.quantity ?? "Qty", width: "w-[5rem]", align: "center" },
+    { id: "discount", header: "Discount", width: "w-[8.5rem]", align: "right" },
+    { id: "tax", header: "Sales Tax", width: "w-[5.5rem]", align: "right" },
     { id: "total", header: labels.lineTotal, width: "w-[7rem]", align: "right" },
   ];
 
@@ -222,13 +253,17 @@ export function QuotationDraftCompositeLines({
         columns={columns}
         removable={!readOnly}
         actionsWidth={onDuplicateLine ? "w-[4.5rem]" : "w-11"}
-        minWidth="min-w-[52rem]"
+        minWidth="min-w-[66rem]"
       >
         {aggregated.map((row) => {
           const firstIndex = row.lineIndices[0] ?? 0;
           const firstLine = pins[firstIndex];
           const costPrice = row.costPrice;
           const markup = row.markupPercentage;
+          const discountVal = firstLine?.discount ?? 0;
+          const discountType: "percentage" | "fixed" = firstLine?.discount_type ?? "percentage";
+          const salesTaxRate = firstLine?.sales_tax_rate ?? 0;
+          const rowTotal = computeRowTotal(row.unitPrice, row.totalQty, discountVal, discountType, salesTaxRate);
           const markupFloor =
             typeof firstLine?.default_markup === "number" && Number.isFinite(firstLine.default_markup)
               ? Math.max(0, firstLine.default_markup)
@@ -273,21 +308,7 @@ export function QuotationDraftCompositeLines({
               </LineItemsCell>
 
               <LineItemsCell>
-                {pricingEditable ? (
-                  <LineMoneyInput
-                    value={costPrice}
-                    disabled={saving}
-                    ariaLabel={labels.costPrice ?? "Cost"}
-                    onCommit={(cost) =>
-                      onPricingChange?.(row.lineIndices, {
-                        cost_price: cost,
-                        selling_price: serviceLineSellPrice(cost, markup),
-                      })
-                    }
-                  />
-                ) : (
-                  <span className={readCell}>{costPrice > 0 ? formatMoneyDisplay(costPrice, locale) : "—"}</span>
-                )}
+                <span className={readCell}>{costPrice > 0 ? formatMoneyDisplay(costPrice, locale) : "—"}</span>
               </LineItemsCell>
 
               <LineItemsCell>
@@ -340,8 +361,61 @@ export function QuotationDraftCompositeLines({
                 )}
               </LineItemsCell>
 
+              <LineItemsCell>
+                {pricingEditable ? (
+                  <div className="flex h-8 items-stretch">
+                    <select
+                      aria-label="Discount type"
+                      value={discountType}
+                      disabled={saving}
+                      onChange={(e) =>
+                        onPricingChange?.(row.lineIndices, {
+                          discount_type: e.target.value === "fixed" ? "fixed" : "percentage",
+                        })
+                      }
+                      className="h-full rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-1.5 text-xs text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      <option value="percentage">%</option>
+                      <option value="fixed">Fixed</option>
+                    </select>
+                    <div className="min-w-0 flex-1 [&_input]:!h-8 [&_input]:rounded-l-none">
+                      <LineDecimalInput
+                        value={discountVal}
+                        disabled={saving}
+                        ariaLabel="Discount"
+                        onCommit={(discount) => onPricingChange?.(row.lineIndices, { discount })}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <span className={readCell}>
+                    {discountVal > 0
+                      ? discountType === "fixed"
+                        ? formatMoneyDisplay(discountVal, locale)
+                        : `${formatDecimal(discountVal)}%`
+                      : "—"}
+                  </span>
+                )}
+              </LineItemsCell>
+
+              <LineItemsCell>
+                {pricingEditable ? (
+                  <LineDecimalInput
+                    value={salesTaxRate}
+                    disabled={saving}
+                    ariaLabel="Sales Tax"
+                    suffix="%"
+                    onCommit={(sales_tax_rate) => onPricingChange?.(row.lineIndices, { sales_tax_rate })}
+                  />
+                ) : (
+                  <span className={readCell}>
+                    {salesTaxRate > 0 ? `${formatDecimal(salesTaxRate)}%` : "—"}
+                  </span>
+                )}
+              </LineItemsCell>
+
               <LineItemsCell align="right" className="font-semibold tabular-nums text-slate-900 dark:text-slate-50">
-                {formatMoneyDisplay(row.lineTotal, locale)}
+                {formatMoneyDisplay(rowTotal, locale)}
               </LineItemsCell>
 
               {!readOnly ? (

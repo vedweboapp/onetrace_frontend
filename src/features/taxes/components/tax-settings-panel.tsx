@@ -11,7 +11,7 @@ import {
   fetchTaxesPage,
   updateTax,
 } from "@/features/taxes/api/tax.api";
-import type { Tax } from "@/features/taxes/types/tax.types";
+import type { Tax, TaxType } from "@/features/taxes/types/tax.types";
 import { formatTaxLabel, formatTaxPercentage } from "@/features/taxes/utils/tax-display.util";
 import { reportLocalFormSubmitApiError, zTrimmedNonEmpty } from "@/shared/form";
 import { EntityDataTable, entityCol } from "@/shared/components/entity";
@@ -139,11 +139,13 @@ export function TaxSettingsPanel() {
 
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Tax | null>(null);
+  const [code, setCode] = React.useState("");
   const [taxName, setTaxName] = React.useState("");
   const [taxPercentage, setTaxPercentage] = React.useState("");
+  const [taxType, setTaxType] = React.useState<TaxType>("both");
   const [isActive, setIsActive] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
-  const [errors, setErrors] = React.useState<{ tax_name?: string; tax_percentage?: string }>({});
+  const [errors, setErrors] = React.useState<{ code?: string; name?: string; rate?: string }>({});
 
   const [deleteTarget, setDeleteTarget] = React.useState<Tax | null>(null);
   const [deleting, setDeleting] = React.useState(false);
@@ -151,8 +153,9 @@ export function TaxSettingsPanel() {
   const taxFormSchema = React.useMemo(
     () =>
       z.object({
-        tax_name: zTrimmedNonEmpty(t("validationName")),
-        tax_percentage: z.string().refine(
+        code: zTrimmedNonEmpty("Tax code is required."),
+        name: zTrimmedNonEmpty(t("validationName")),
+        rate: z.string().refine(
           (val) => {
             const num = parseFloat(val);
             return !Number.isNaN(num) && num >= 0 && num <= 100;
@@ -191,8 +194,10 @@ export function TaxSettingsPanel() {
 
   const openCreate = React.useCallback(() => {
     setEditing(null);
+    setCode("");
     setTaxName("");
     setTaxPercentage("");
+    setTaxType("both");
     setIsActive(true);
     setErrors({});
     setFormOpen(true);
@@ -200,8 +205,11 @@ export function TaxSettingsPanel() {
 
   const openEdit = React.useCallback((row: Tax) => {
     setEditing(row);
-    setTaxName(row.tax_name || "");
-    setTaxPercentage(row.tax_percentage !== undefined && row.tax_percentage !== null ? String(row.tax_percentage) : "");
+    setCode(row.code || "");
+    setTaxName(row.name || row.tax_name || "");
+    const rawRate = row.rate ?? row.tax_percentage;
+    setTaxPercentage(rawRate !== undefined && rawRate !== null ? String(rawRate) : "");
+    setTaxType(row.tax_type || "both");
     setIsActive(row.is_active);
     setErrors({});
     setFormOpen(true);
@@ -209,16 +217,18 @@ export function TaxSettingsPanel() {
 
   const submitForm = async () => {
     const result = taxFormSchema.safeParse({
-      tax_name: taxName,
-      tax_percentage: taxPercentage,
+      code,
+      name: taxName,
+      rate: taxPercentage,
     });
 
     if (!result.success) {
-      const fieldErrors: { tax_name?: string; tax_percentage?: string } = {};
+      const fieldErrors: { code?: string; name?: string; rate?: string } = {};
       result.error.issues.forEach((issue) => {
         const path = issue.path[0];
-        if (path === "tax_name") fieldErrors.tax_name = issue.message;
-        if (path === "tax_percentage") fieldErrors.tax_percentage = issue.message;
+        if (path === "code") fieldErrors.code = issue.message;
+        if (path === "name") fieldErrors.name = issue.message;
+        if (path === "rate") fieldErrors.rate = issue.message;
       });
       setErrors(fieldErrors);
       return;
@@ -228,15 +238,19 @@ export function TaxSettingsPanel() {
     try {
       if (editing) {
         await updateTax(editing.id, {
-          tax_name: result.data.tax_name,
-          tax_percentage: result.data.tax_percentage,
+          code: result.data.code,
+          name: result.data.name,
+          rate: result.data.rate,
+          tax_type: taxType,
           is_active: isActive,
         });
         toastSuccess(t("saved"));
       } else {
         await createTax({
-          tax_name: result.data.tax_name,
-          tax_percentage: result.data.tax_percentage,
+          code: result.data.code,
+          name: result.data.name,
+          rate: result.data.rate,
+          tax_type: taxType,
           is_active: isActive,
         });
         toastSuccess(t("created"));
@@ -299,11 +313,23 @@ export function TaxSettingsPanel() {
 
   const tableColumns = React.useMemo(() => {
     const c = entityCol<Tax>();
+    const taxTypeLabel = (tt: TaxType) =>
+      tt === "purchase" ? "Purchase" : tt === "sales" ? "Sales" : "Both";
     return [
-      c.primary("tax_name", t("table.name"), (row) => row.tax_name),
-      c.custom("tax_percentage", t("table.percentage"), (row) => (
+      c.custom("code", "Code", (row) => (
+        <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">
+          {row.code || "—"}
+        </span>
+      )),
+      c.primary("name", t("table.name"), (row) => row.name || row.tax_name),
+      c.custom("rate", t("table.percentage"), (row) => (
         <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
           {formatTaxPercentage(row)}
+        </span>
+      )),
+      c.custom("tax_type", "Tax Type", (row) => (
+        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          {taxTypeLabel(row.tax_type)}
         </span>
       )),
       c.status("is_active", t("table.status"), (r) => r.is_active, t("status.active"), t("status.inactive")),
@@ -461,6 +487,34 @@ export function TaxSettingsPanel() {
           <FieldGroup
             label={
               <span>
+                Code <span className="text-red-500">*</span>
+              </span>
+            }
+            htmlFor="tax-code-input"
+          >
+            <input
+              id="tax-code-input"
+              value={code}
+              placeholder="e.g. VAT20"
+              onChange={(e) => {
+                setCode(e.target.value.toUpperCase());
+                if (errors.code) setErrors((prev) => ({ ...prev, code: undefined }));
+              }}
+              className={cn(
+                surfaceInputClassName,
+                "font-mono uppercase",
+                errors.code && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
+              )}
+              autoComplete="off"
+            />
+            {errors.code ? (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.code}</p>
+            ) : null}
+          </FieldGroup>
+
+          <FieldGroup
+            label={
+              <span>
                 {t("modal.taxName")} <span className="text-red-500">*</span>
               </span>
             }
@@ -469,26 +523,26 @@ export function TaxSettingsPanel() {
             <input
               id="tax-name-input"
               value={taxName}
-              placeholder={t("modal.taxNamePlaceholder")}
+              placeholder="e.g. VAT (20%)"
               onChange={(e) => {
                 setTaxName(sanitizeTitleInput(e.target.value));
-                if (errors.tax_name) setErrors((prev) => ({ ...prev, tax_name: undefined }));
+                if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
               }}
               className={cn(
                 surfaceInputClassName,
-                errors.tax_name && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
+                errors.name && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
               )}
               autoComplete="off"
             />
-            {errors.tax_name ? (
-              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.tax_name}</p>
+            {errors.name ? (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.name}</p>
             ) : null}
           </FieldGroup>
 
           <FieldGroup
             label={
               <span>
-                {t("modal.taxPercentage")} (%) <span className="text-red-500">*</span>
+                Rate (%) <span className="text-red-500">*</span>
               </span>
             }
             htmlFor="tax-percentage-input"
@@ -501,15 +555,15 @@ export function TaxSettingsPanel() {
                 min="0"
                 max="100"
                 value={taxPercentage}
-                placeholder={t("modal.taxPercentagePlaceholder")}
+                placeholder="20.00"
                 onChange={(e) => {
                   setTaxPercentage(e.target.value);
-                  if (errors.tax_percentage) setErrors((prev) => ({ ...prev, tax_percentage: undefined }));
+                  if (errors.rate) setErrors((prev) => ({ ...prev, rate: undefined }));
                 }}
                 className={cn(
                   surfaceInputClassName,
                   "pr-8",
-                  errors.tax_percentage && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
+                  errors.rate && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
                 )}
                 autoComplete="off"
               />
@@ -517,9 +571,23 @@ export function TaxSettingsPanel() {
                 %
               </span>
             </div>
-            {errors.tax_percentage ? (
-              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.tax_percentage}</p>
+            {errors.rate ? (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.rate}</p>
             ) : null}
+          </FieldGroup>
+
+          <FieldGroup label="Tax Type" htmlFor="tax-type-select">
+            <select
+              id="tax-type-select"
+              value={taxType}
+              disabled={saving}
+              onChange={(e) => setTaxType(e.target.value as TaxType)}
+              className={surfaceInputClassName}
+            >
+              <option value="both">Both</option>
+              <option value="purchase">Purchase</option>
+              <option value="sales">Sales</option>
+            </select>
           </FieldGroup>
 
           {editing ? (

@@ -53,6 +53,7 @@ export type DraftSectionPricingSummary = {
   labourMarkup: number;
   labourHours: number;
   subTotal: number;
+  discountTotal: number;
   vat: number;
   total: number;
   grossProfit: number;
@@ -73,10 +74,24 @@ export function draftSectionPricingSummary(section: {
   const pins = [...(section.section_pins ?? []), ...(section.plots ?? []).flatMap((p) => p.pins)];
   let materialCost = 0;
   let materialSell = 0;
+  let discountTotal = 0;
+  let lineTaxTotal = 0;
+  let hasExplicitLineTax = false;
   for (const pin of pins) {
     const qty = finite(pin.quantity);
     materialCost += finite(pin.cost_price) * qty;
-    materialSell += draftPinTotal(pin);
+    const pinSub = draftPinTotal(pin);
+    materialSell += pinSub;
+    const p = pin as { discount?: number; discount_type?: "percentage" | "fixed"; sales_tax_rate?: number };
+    const discVal = finite(p.discount);
+    const discAmt =
+      discVal > 0 ? (p.discount_type === "fixed" ? discVal : (pinSub * discVal) / 100) : 0;
+    const afterDisc = Math.max(0, pinSub - discAmt);
+    discountTotal += discAmt;
+    if (typeof p.sales_tax_rate === "number" && Number.isFinite(p.sales_tax_rate) && p.sales_tax_rate > 0) {
+      hasExplicitLineTax = true;
+      lineTaxTotal += (afterDisc * p.sales_tax_rate) / 100;
+    }
   }
   let labourCost = 0;
   let labourSell = 0;
@@ -88,8 +103,12 @@ export function draftSectionPricingSummary(section: {
     labourSell += draftServiceLineTotal(svc);
   }
   const subTotal = roundQuoteMoney(materialSell + labourSell);
-  const vat = roundQuoteMoney(subTotal * QUOTE_VAT_RATE);
-  const grossProfit = roundQuoteMoney(subTotal - materialCost - labourCost);
+  const roundedDiscount = roundQuoteMoney(discountTotal);
+  const netSubTotal = roundQuoteMoney(Math.max(0, subTotal - roundedDiscount));
+  const vat = hasExplicitLineTax
+    ? roundQuoteMoney(lineTaxTotal)
+    : roundQuoteMoney(netSubTotal * QUOTE_VAT_RATE);
+  const grossProfit = roundQuoteMoney(netSubTotal - materialCost - labourCost);
   return {
     materialCost: roundQuoteMoney(materialCost),
     materialSell: roundQuoteMoney(materialSell),
@@ -99,10 +118,11 @@ export function draftSectionPricingSummary(section: {
     labourMarkup: roundQuoteMoney(labourSell - labourCost),
     labourHours: Math.round(labourHours * 100) / 100,
     subTotal,
+    discountTotal: roundedDiscount,
     vat,
-    total: roundQuoteMoney(subTotal + vat),
+    total: roundQuoteMoney(netSubTotal + vat),
     grossProfit,
-    grossMargin: subTotal > 0 ? Math.round((grossProfit / subTotal) * 10000) / 100 : 0,
+    grossMargin: netSubTotal > 0 ? Math.round((grossProfit / netSubTotal) * 10000) / 100 : 0,
   };
 }
 

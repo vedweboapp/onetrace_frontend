@@ -21,6 +21,12 @@ export type QuotationDraftLine = {
   markup_percentage?: number;
   /** Catalog floor markup; quote markup should not go below this. */
   default_markup?: number;
+  /** Inline line discount value. */
+  discount?: number;
+  /** Inline line discount mode (`percentage` or `fixed`). */
+  discount_type?: "percentage" | "fixed";
+  /** Sales tax rate (%) from item's `sales_tax_code` or inline edit. */
+  sales_tax_rate?: number;
   /** Install / fit time from catalog `installation_hours`. */
   installation_hours?: number;
   /** Selected product group when the line was added (service quote manual lines). */

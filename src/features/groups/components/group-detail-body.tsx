@@ -357,12 +357,19 @@ export function GroupDetailBody({
             >
               <span className="break-words">{detail.name}</span>
             </DetailEditableField>
-            <DetailMetricCard label={t("table.itemCount")}>
-              <span className="tabular-nums">{linkedItems.length}</span>
-            </DetailMetricCard>
-            <DetailMetricCard label={t("detail.subgroupCount")}>
-              <span className="tabular-nums">{subgroups.length}</span>
-            </DetailMetricCard>
+            <DetailEditableField
+              label="Description"
+              value={detail.description ?? ""}
+              kind="text"
+              editAriaLabel={tActions("edit")}
+              onSave={(next) => patchField({ description: next.trim() })}
+            >
+              {detail.description?.trim() ? (
+                <span className="whitespace-pre-wrap break-words">{detail.description}</span>
+              ) : (
+                <span className="text-slate-400">—</span>
+              )}
+            </DetailEditableField>
           </DetailMetricsGrid>
         </DetailPanelCard>
         )}

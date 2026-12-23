@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { fetchGroup } from "@/features/groups/api/group.api";
 import { DetailEntityLink, DetailRelatedSection, DetailSystemMetadataSection } from "@/shared/components/entity";
 import { InstallationTypeChip } from "@/features/installation-types/components/installation-type-chip";
+import { ItemMediaGallery } from "@/features/items/components/item-media-upload-card";
 import type { Item } from "@/features/items/types/item.types";
 import { fetchItem, fetchItemsPage, updateItem } from "@/features/items/api/item.api";
 import { InlineEditCell } from "@/shared/components/layout/inline-edit-cell";
@@ -345,6 +346,45 @@ export function ItemDetailBody({
                   <span className="font-mono">{detail.sku?.trim() ? detail.sku : null}</span>
                 </DetailEditableField>
                 <DetailEditableField
+                  label="UPC"
+                  value={detail.upc ?? ""}
+                  kind="text"
+                  editAriaLabel={tActions("edit")}
+                  onSave={(next) => patchField({ upc: next.trim() || null })}
+                >
+                  <span className="font-mono">{detail.upc?.trim() ? detail.upc : null}</span>
+                </DetailEditableField>
+                {detail.purchase_tax_code != null ? (
+                  <DetailMetricCard label="Purchase Tax Code">
+                    <span>
+                      {typeof detail.purchase_tax_code === "object"
+                        ? [
+                            detail.purchase_tax_code.code,
+                            detail.purchase_tax_code.name,
+                            detail.purchase_tax_code.rate != null ? `(${detail.purchase_tax_code.rate}%)` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" ")
+                        : `#${detail.purchase_tax_code}`}
+                    </span>
+                  </DetailMetricCard>
+                ) : null}
+                {detail.sales_tax_code != null ? (
+                  <DetailMetricCard label="Sales Tax Code">
+                    <span>
+                      {typeof detail.sales_tax_code === "object"
+                        ? [
+                            detail.sales_tax_code.code,
+                            detail.sales_tax_code.name,
+                            detail.sales_tax_code.rate != null ? `(${detail.sales_tax_code.rate}%)` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" ")
+                        : `#${detail.sales_tax_code}`}
+                    </span>
+                  </DetailMetricCard>
+                ) : null}
+                <DetailEditableField
                   label={t("detail.quantity")}
                   value={detail.quantity != null ? String(detail.quantity) : ""}
                   kind="text"
@@ -664,6 +704,16 @@ export function ItemDetailBody({
             ) : null}
           </DetailMetricsGrid>
           </DetailPanelCard>
+
+        {detail.front_view || detail.rear_view || (Array.isArray(detail.other_images) && detail.other_images.length > 0) ? (
+          <DetailPanelCard title="Images">
+            <ItemMediaGallery
+              frontView={detail.front_view}
+              rearView={detail.rear_view}
+              otherImages={detail.other_images}
+            />
+          </DetailPanelCard>
+        ) : null}
 
         {!isService && !detail.is_composite && vendorRows.length > 0 ? (
           <DetailRelatedSection id="suppliers" title={t("detail.vendors")} icon={Truck} count={vendorRows.length}>

@@ -3,7 +3,15 @@
 import * as React from "react";
 import { Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { fetchLabourRatesPage } from "@/features/settings/inventory/api/inventory-settings.api";
+import { fetchLabourRate, fetchLabourRatesPage } from "@/features/settings/inventory/api/inventory-settings.api";
+import { fetchTaxesPage } from "@/features/taxes/api/tax.api";
+import type { Tax } from "@/features/taxes/types/tax.types";
+import {
+  ItemMediaUploadCard,
+  createEmptyItemMediaDraft,
+  extractOtherImageUrls,
+  type ItemMediaDraft,
+} from "@/features/items/components/item-media-upload-card";
 import type { LabourRate } from "@/features/settings/inventory/types/inventory-settings.types";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useSearchParams } from "next/navigation";
@@ -29,7 +37,7 @@ import {
   QUICK_CREATE_SELECT_TARGET_PARAM,
 } from "@/shared/utils/quick-create-navigation.util";
 import { sanitizeTitleInput } from "@/shared/form/field-input.util";
-import type { InputWithEndSelectOption } from "@/shared/ui";
+import type { CheckmarkSelectOption, InputWithEndSelectOption } from "@/shared/ui";
 import {
   AppButton,
   CheckmarkSelect,
@@ -132,6 +140,47 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     setItemType(resolveItemType(searchParams.get(QUICK_CREATE_ITEM_TYPE_PARAM)));
   }, [isEdit, searchParams]);
   const [sku, setSku] = React.useState("");
+  const [upc, setUpc] = React.useState("");
+  const [purchaseTaxCode, setPurchaseTaxCode] = React.useState("");
+  const [salesTaxCode, setSalesTaxCode] = React.useState("");
+  const [taxCodes, setTaxCodes] = React.useState<Tax[]>([]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetchTaxesPage(1, 100, { is_active: true, dropdown: true })
+      .then(({ items }) => {
+        if (!cancelled) setTaxCodes(items);
+      })
+      .catch(() => {
+        if (!cancelled) setTaxCodes([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const purchaseTaxOptions = React.useMemo<CheckmarkSelectOption[]>(
+    () =>
+      taxCodes
+        .filter((t) => t.tax_type === "purchase" || t.tax_type === "both")
+        .map((t) => ({
+          value: String(t.id),
+          label: t.code ? `${t.code} — ${t.name} (${t.rate}%)` : `${t.name} (${t.rate}%)`,
+        })),
+    [taxCodes],
+  );
+
+  const salesTaxOptions = React.useMemo<CheckmarkSelectOption[]>(
+    () =>
+      taxCodes
+        .filter((t) => t.tax_type === "sales" || t.tax_type === "both")
+        .map((t) => ({
+          value: String(t.id),
+          label: t.code ? `${t.code} — ${t.name} (${t.rate}%)` : `${t.name} (${t.rate}%)`,
+        })),
+    [taxCodes],
+  );
+  const [media, setMedia] = React.useState<ItemMediaDraft>(() => createEmptyItemMediaDraft());
   const [qty, setQty] = React.useState("");
   const [cost, setCost] = React.useState("");
   const [markup, setMarkup] = React.useState("0");
@@ -226,6 +275,23 @@ export function ItemFormScreen({ mode, itemId }: Props) {
           setName(item.name);
           setItemType(resolveItemType(item.item_type));
           setSku(String(item.sku ?? ""));
+          setUpc(String(item.upc ?? ""));
+          const ptc = item.purchase_tax_code;
+          const ptcId = typeof ptc === "object" && ptc != null ? ptc.id : ptc;
+          setPurchaseTaxCode(ptcId != null && Number.isFinite(Number(ptcId)) ? String(ptcId) : "");
+          const stc = item.sales_tax_code;
+          const stcId = typeof stc === "object" && stc != null ? stc.id : stc;
+          setSalesTaxCode(stcId != null && Number.isFinite(Number(stcId)) ? String(stcId) : "");
+          setMedia({
+            frontFile: null,
+            frontUrl: item.front_view ?? null,
+            frontRemoved: false,
+            rearFile: null,
+            rearUrl: item.rear_view ?? null,
+            rearRemoved: false,
+            otherExistingUrls: extractOtherImageUrls(item.other_images),
+            otherFiles: [],
+          });
           setQty(String(item.quantity ?? 0));
           setCost(String(item.cost_price ?? 0));
           setMarkup(String(resolveItemDefaultMarkup(item)));
@@ -550,14 +616,36 @@ export function ItemFormScreen({ mode, itemId }: Props) {
 
     setSubmitting(true);
     try {
+      const mediaPayload: Partial<ItemCreatePayload> = {
+        ...(media.frontFile
+          ? { front_view: media.frontFile }
+          : media.frontRemoved
+            ? { front_view: null }
+            : {}),
+        ...(media.rearFile
+          ? { rear_view: media.rearFile }
+          : media.rearRemoved
+            ? { rear_view: null }
+            : {}),
+        ...(media.otherFiles.length > 0 ? { other_images: media.otherFiles } : {}),
+      };
+
       const basePayload = {
         name: nameTrim,
         sku: skuTrim || generateServiceItemSku(nameTrim),
+        upc: upc.trim() || null,
+        ...(!isService
+          ? {
+              purchase_tax_code: purchaseTaxCode ? Number(purchaseTaxCode) : null,
+              sales_tax_code: salesTaxCode ? Number(salesTaxCode) : null,
+            }
+          : {}),
         item_type: itemType,
         quantity: qtyN,
         cost_price: costN,
         default_markup: effectiveMarkupPct,
         selling_price: sellN,
+        ...mediaPayload,
       };
 
       const goodsExtras = isService
@@ -641,34 +729,34 @@ export function ItemFormScreen({ mode, itemId }: Props) {
           </div>
         ) : (
           <form id="item-form-screen" className="dashboard-form-body" onSubmit={(e) => void submit(e)}>
-            <FormFieldRow cols="2" from="md">
-              <FieldGroup label={tModal("name")} htmlFor={nameId} required>
-                <input
-                  id={nameId}
-                  type="text"
-                  autoComplete="off"
-                  value={name}
-                  onChange={(e) => {
-                    setServerErrors((prev) => ({ ...prev, name: undefined }));
-                    setName(sanitizeTitleInput(e.target.value));
-                  }}
-                  onBlur={() => setTouched((p) => ({ ...p, name: true }))}
-                  disabled={submitting}
-                  placeholder={tModal("namePlaceholder")}
-                  className={cn(surfaceInputClassName, nameError && "border-red-500 focus:border-red-500 focus:ring-red-500/20")}
-                />
-                {nameError ? (
-                  <DuplicateEntryFieldError
-                    message={nameError}
-                    fieldKey="name"
-                    conflict={duplicate.conflict}
-                    existingHref={duplicate.existingHref}
-                  />
-                ) : null}
-              </FieldGroup>
+            {!isService ? (
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                  <FieldGroup label={tModal("name")} htmlFor={nameId} required>
+                    <input
+                      id={nameId}
+                      type="text"
+                      autoComplete="off"
+                      value={name}
+                      onChange={(e) => {
+                        setServerErrors((prev) => ({ ...prev, name: undefined }));
+                        setName(sanitizeTitleInput(e.target.value));
+                      }}
+                      onBlur={() => setTouched((p) => ({ ...p, name: true }))}
+                      disabled={submitting}
+                      placeholder={tModal("namePlaceholder")}
+                      className={cn(surfaceInputClassName, nameError && "border-red-500 focus:border-red-500 focus:ring-red-500/20")}
+                    />
+                    {nameError ? (
+                      <DuplicateEntryFieldError
+                        message={nameError}
+                        fieldKey="name"
+                        conflict={duplicate.conflict}
+                        existingHref={duplicate.existingHref}
+                      />
+                    ) : null}
+                  </FieldGroup>
 
-              {!isService ? (
-                <>
                   <FieldGroup label={tModal("sku")} htmlFor={skuId} required>
                     <input
                       id={skuId}
@@ -693,6 +781,88 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       />
                     ) : null}
                   </FieldGroup>
+
+                  <FieldGroup label="UPC" htmlFor="item-upc-input">
+                    <input
+                      id="item-upc-input"
+                      type="text"
+                      autoComplete="off"
+                      value={upc}
+                      onChange={(e) => setUpc(e.target.value)}
+                      disabled={submitting}
+                      placeholder="e.g. 012345678905"
+                      className={surfaceInputClassName}
+                    />
+                  </FieldGroup>
+
+                  <FieldGroup label="Purchase Tax Code" htmlFor="item-purchase-tax">
+                    <CheckmarkSelect
+                      id="item-purchase-tax"
+                      listLabel="Purchase Tax Code"
+                      buttonAriaLabel="Purchase Tax Code"
+                      options={purchaseTaxOptions}
+                      value={purchaseTaxCode}
+                      onChange={setPurchaseTaxCode}
+                      emptyLabel="Select purchase tax (optional)"
+                      disabled={submitting}
+                      portaled
+                      searchable
+                      clearable
+                      className="w-full"
+                    />
+                  </FieldGroup>
+
+                  <FieldGroup label="Sales Tax Code" htmlFor="item-sales-tax">
+                    <CheckmarkSelect
+                      id="item-sales-tax"
+                      listLabel="Sales Tax Code"
+                      buttonAriaLabel="Sales Tax Code"
+                      options={salesTaxOptions}
+                      value={salesTaxCode}
+                      onChange={setSalesTaxCode}
+                      emptyLabel="Select sales tax (optional)"
+                      disabled={submitting}
+                      portaled
+                      searchable
+                      clearable
+                      className="w-full"
+                    />
+                  </FieldGroup>
+                </div>
+
+                <ItemMediaUploadCard value={media} onChange={setMedia} disabled={submitting} />
+              </div>
+            ) : null}
+
+            <FormFieldRow cols="2" from="md">
+              {isService ? (
+                <FieldGroup label={tModal("name")} htmlFor={nameId} required>
+                  <input
+                    id={nameId}
+                    type="text"
+                    autoComplete="off"
+                    value={name}
+                    onChange={(e) => {
+                      setServerErrors((prev) => ({ ...prev, name: undefined }));
+                      setName(sanitizeTitleInput(e.target.value));
+                    }}
+                    onBlur={() => setTouched((p) => ({ ...p, name: true }))}
+                    disabled={submitting}
+                    placeholder={tModal("namePlaceholder")}
+                    className={cn(surfaceInputClassName, nameError && "border-red-500 focus:border-red-500 focus:ring-red-500/20")}
+                  />
+                  {nameError ? (
+                    <DuplicateEntryFieldError
+                      message={nameError}
+                      fieldKey="name"
+                      conflict={duplicate.conflict}
+                      existingHref={duplicate.existingHref}
+                    />
+                  ) : null}
+                </FieldGroup>
+              ) : null}
+              {!isService ? (
+                <>
 
                   <FieldGroup label={tModal("quantity")} htmlFor={qtyId}>
                     <NumericInput id={qtyId} integer value={qty} onChange={setQty} disabled={submitting} />
@@ -741,23 +911,65 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                         className="w-full"
                         onChange={(nextId) => {
                           setSelectedLabourRateId(nextId);
-                          const picked = labourRates.find((r) => String(r.id) === nextId);
-                          if (!picked) return;
-                          const rateNum = parseItemNumber(picked.rate);
-                          if (!Number.isFinite(rateNum) || rateNum < 0) return;
-                          const nextCost = String(rateNum);
-                          setCost(nextCost);
-                          const addPart = (m: "percentage" | "fixed", raw: string) => {
-                            const v = parseItemNumber(raw);
-                            if (!Number.isFinite(v) || v <= 0) return 0;
-                            return m === "percentage" ? (rateNum * v) / 100 : v;
+                          const applyLabourRate = (picked: LabourRate) => {
+                            const baseRaw = picked.base_pay_per_hour ?? picked.rate;
+                            const rateNum = parseItemNumber(baseRaw);
+                            const nextCost =
+                              baseRaw != null && String(baseRaw).trim() !== "" && Number.isFinite(rateNum) && rateNum >= 0
+                                ? String(rateNum)
+                                : "";
+                            const nextBType: "percentage" | "fixed" =
+                              picked.benefit_cost_per_hour_type === "fixed" ? "fixed" : "percentage";
+                            const nextBCost =
+                              picked.benefit_cost_per_hour != null ? String(picked.benefit_cost_per_hour) : "";
+                            const nextMType: "percentage" | "fixed" =
+                              picked.margin_cost_per_hour_type === "fixed" ? "fixed" : "percentage";
+                            const nextMCost =
+                              picked.margin_cost_per_hour != null ? String(picked.margin_cost_per_hour) : "";
+                            const nextOType: "percentage" | "fixed" =
+                              picked.other_charges_per_hour_type === "fixed" ? "fixed" : "percentage";
+                            const nextOCost =
+                              picked.other_charges_per_hour != null ? String(picked.other_charges_per_hour) : "";
+
+                            setCost(nextCost);
+                            setBenefitType(nextBType);
+                            setBenefitCost(nextBCost);
+                            setMarginType(nextMType);
+                            setMarginCost(nextMCost);
+                            setOtherChargesType(nextOType);
+                            setOtherChargesCost(nextOCost);
+
+                            if (
+                              picked.client_charge_per_hour != null &&
+                              String(picked.client_charge_per_hour).trim() !== ""
+                            ) {
+                              setSell(String(picked.client_charge_per_hour));
+                              return;
+                            }
+                            const baseN = Number.isFinite(rateNum) && rateNum >= 0 ? rateNum : 0;
+                            const addPart = (m: "percentage" | "fixed", raw: string) => {
+                              const v = parseItemNumber(raw);
+                              if (!Number.isFinite(v) || v <= 0) return 0;
+                              return m === "percentage" ? (baseN * v) / 100 : v;
+                            };
+                            const total =
+                              baseN +
+                              addPart(nextBType, nextBCost) +
+                              addPart(nextMType, nextMCost) +
+                              addPart(nextOType, nextOCost);
+                            setSell(total > 0 ? total.toFixed(2) : "");
                           };
-                          const total =
-                            rateNum +
-                            addPart(benefitType, benefitCost) +
-                            addPart(marginType, marginCost) +
-                            addPart(otherChargesType, otherChargesCost);
-                          setSell(total > 0 ? total.toFixed(2) : "");
+
+                          const cached = labourRates.find((r) => String(r.id) === nextId);
+                          if (cached) applyLabourRate(cached);
+                          const numericId = Number(nextId);
+                          if (Number.isFinite(numericId) && numericId > 0) {
+                            void fetchLabourRate(numericId)
+                              .then((full) => applyLabourRate(full))
+                              .catch(() => {
+                                // Keep cached values if detail fetch fails.
+                              });
+                          }
                         }}
                       />
                     </FieldGroup>
