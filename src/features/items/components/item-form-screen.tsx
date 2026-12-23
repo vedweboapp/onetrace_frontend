@@ -491,6 +491,16 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     getFormDraft: !isEdit ? getFormDraft : undefined,
   });
 
+  const taxQuickCreate = useSettingsQuickAdd({
+    onOpen: () => router.push(routes.dashboard.settingsTaxes),
+    addLabel: "Add tax code",
+  });
+
+  const labourRateQuickCreate = useSettingsQuickAdd({
+    onOpen: () => router.push(`${routes.dashboard.settingsInventory}?tab=labour-rates`),
+    addLabel: "Add labour rate",
+  });
+
   useQuickCreateReturn({
     restoreFormDraft: !isEdit ? restoreFormDraft : undefined,
     onReloadOptions: reloadVendors,
@@ -806,6 +816,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       portaled
                       searchable
                       clearable
+                      onAdd={taxQuickCreate.onAdd}
+                      addLabel={taxQuickCreate.addLabel}
+                      addAriaLabel={taxQuickCreate.addAriaLabel}
                       className="w-full"
                     />
                   </FieldGroup>
@@ -823,6 +836,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       portaled
                       searchable
                       clearable
+                      onAdd={taxQuickCreate.onAdd}
+                      addLabel={taxQuickCreate.addLabel}
+                      addAriaLabel={taxQuickCreate.addAriaLabel}
                       className="w-full"
                     />
                   </FieldGroup>
@@ -898,12 +914,15 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                         buttonAriaLabel="Labour Rate"
                         options={labourRateOptions}
                         value={selectedLabourRateId}
-                        emptyLabel="Select labour rate (optional)"
-                        disabled={submitting}
-                        portaled
-                        searchable
-                        clearable
-                        className="w-full"
+                    emptyLabel="Select labour rate (optional)"
+                    disabled={submitting}
+                    portaled
+                    searchable
+                    clearable
+                    onAdd={labourRateQuickCreate.onAdd}
+                    addLabel={labourRateQuickCreate.addLabel}
+                    addAriaLabel={labourRateQuickCreate.addAriaLabel}
+                    className="w-full"
                         onChange={(nextId) => {
                           setSelectedLabourRateId(nextId);
                           const applyLabourRate = (picked: LabourRate) => {
