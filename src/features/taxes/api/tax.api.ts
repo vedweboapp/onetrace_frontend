@@ -15,6 +15,14 @@ import type {
   TaxUpdatePayload,
 } from "../types/tax.types";
 
+function normalizeTax(raw: Tax & { name?: string; rate?: string | number }): Tax {
+  return {
+    ...raw,
+    tax_name: raw.tax_name ?? raw.name ?? "",
+    tax_percentage: raw.tax_percentage ?? (raw.rate !== undefined && raw.rate !== null ? String(raw.rate) : ""),
+  };
+}
+
 function assertEnvelopeSuccess(envelope: { success: boolean; message?: string }) {
   if (!envelope.success) {
     const msg = typeof envelope.message === "string" ? envelope.message : "Request failed";
@@ -24,9 +32,9 @@ function assertEnvelopeSuccess(envelope: { success: boolean; message?: string })
 
 function toTaxWritePayload(body: TaxCreatePayload | TaxUpdatePayload): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  if (typeof body.tax_name === "string") out.tax_name = body.tax_name.trim();
+  if (typeof body.tax_name === "string") out.name = body.tax_name.trim();
   if (body.tax_percentage !== undefined && body.tax_percentage !== null) {
-    out.tax_percentage = String(body.tax_percentage).trim();
+    out.rate = String(body.tax_percentage).trim();
   }
   if (typeof body.is_active === "boolean") {
     out.is_active = body.is_active;
@@ -55,7 +63,11 @@ export async function fetchTaxesPage(
     dropdown: filters?.dropdown,
     fetchFirst: async () => {
       const { data } = await api.get<TaxListResponse>(TAX_PATHS.list, { params });
-      return parseListApiPage(data, pageSize);
+      const parsed = parseListApiPage<Tax>(data, pageSize);
+      return {
+        ...parsed,
+        items: parsed.items.map(normalizeTax),
+      };
     },
   });
 }
@@ -63,19 +75,19 @@ export async function fetchTaxesPage(
 export async function fetchTax(id: number | string): Promise<Tax> {
   const { data } = await api.get<ApiEnvelope<Tax>>(TAX_PATHS.detail(id));
   assertApiSuccess(data);
-  return data.data;
+  return normalizeTax(data.data);
 }
 
 export async function createTax(body: TaxCreatePayload): Promise<Tax> {
   const { data } = await api.post<ApiEnvelope<Tax>>(TAX_PATHS.list, toTaxWritePayload(body));
   assertApiSuccess(data);
-  return data.data;
+  return normalizeTax(data.data);
 }
 
 export async function updateTax(id: number | string, body: TaxUpdatePayload): Promise<Tax> {
   const { data } = await api.patch<ApiEnvelope<Tax>>(TAX_PATHS.detail(id), toTaxWritePayload(body));
   assertApiSuccess(data);
-  return data.data;
+  return normalizeTax(data.data);
 }
 
 export async function deleteTax(id: number | string): Promise<void> {

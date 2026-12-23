@@ -34,6 +34,11 @@ import { ImageUploaderModal } from "./image-uploader-modal";
 import { PinsListModal } from "./pins-list-modal";
 import { HeaderModal } from "./header-modal";
 import { FooterModal } from "./footer-modal";
+import { DocumentConfigurationModal } from "./document-configuration-modal";
+import {
+  DEFAULT_DOCUMENT_CONFIGURATION,
+  type DocumentConfiguration,
+} from "./document-configuration";
 import {
   TEMPLATE_BUTTON_STYLE,
   TemplateVariablesSidebar,
@@ -84,6 +89,7 @@ import {
   PanelTop,
   PanelBottom,
   Printer,
+  Settings2,
 } from "lucide-react";
 
 // ── Table Grid Picker ──────────────────────────────────────────────────────────
@@ -1408,13 +1414,17 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
   );
 });
 
-const TemplateDocStyles = React.memo(function TemplateDocStyles() {
+const TemplateDocStyles = React.memo(function TemplateDocStyles({
+  documentConfiguration,
+}: {
+  documentConfiguration: DocumentConfiguration;
+}) {
   return (
     <style>{`
       @import url("https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Carlito:wght@400;700&family=Comic+Neue:wght@400;700&family=Cousine:wght@400;700&family=EB+Garamond:wght@400;600&family=Fira+Code:wght@400;600&family=Gelasio:wght@400;600&family=Inter:wght@400;500;600;700&family=Lato:wght@400;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700&family=Open+Sans:wght@400;600;700&family=Playfair+Display:wght@400;600;700&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Tinos:wght@400;700&display=swap");
 
       .template-doc-editor {
-        width: 794px;
+        width: ${documentConfiguration.pageWidth}px;
       }
       .template-doc-editor .ProseMirror {
         outline: none;
@@ -1427,6 +1437,8 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         border: 1px solid #cbd5e1;
         box-sizing: border-box;
         min-height: 1123px;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
       }
       .dark .template-doc-editor .ProseMirror.rm-with-pagination {
         background-color: #0f172a;
@@ -1461,7 +1473,7 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
       }
       @media print {
         @page {
-          size: A4;
+          size: ${documentConfiguration.pageWidth}px ${documentConfiguration.pageHeight}px;
           margin: 0;
         }
         html, body {
@@ -1907,6 +1919,7 @@ interface TemplateEditorRibbonProps {
   hasGlobalHeader?: boolean;
   onOpenFooterModal?: () => void;
   hasGlobalFooter?: boolean;
+  onOpenDocumentConfiguration: () => void;
 }
 
 const TemplateEditorRibbon = React.memo(function TemplateEditorRibbon({
@@ -1919,6 +1932,7 @@ const TemplateEditorRibbon = React.memo(function TemplateEditorRibbon({
   hasGlobalHeader = false,
   onOpenFooterModal,
   hasGlobalFooter = false,
+  onOpenDocumentConfiguration,
 }: TemplateEditorRibbonProps) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [tablePickerOpen, setTablePickerOpen] = useState(false);
@@ -2372,10 +2386,19 @@ const TemplateEditorRibbon = React.memo(function TemplateEditorRibbon({
       {/* Print / Download PDF */}
       <ToolbarButton
         onClick={() => window.print()}
-        title="Print / Save as PDF (A4)"
+        title="Print / Save as PDF"
       >
         <Printer size={14} className="text-slate-600 dark:text-slate-400" />
       </ToolbarButton>
+
+      <div className="ml-auto flex items-center border-l border-slate-200 pl-1 dark:border-slate-700">
+        <ToolbarButton
+          onClick={onOpenDocumentConfiguration}
+          title="Configure document size and background"
+        >
+          <Settings2 size={14} className="text-indigo-600 dark:text-indigo-400" />
+        </ToolbarButton>
+      </div>
     </div>
   );
 });
@@ -2390,6 +2413,8 @@ interface TemplateEditorProps {
   moduleName?: string;
   formId?: string | number | null;
   onSectionWithLabelChange?: (withLabelKeys: Set<string>) => void;
+  documentConfiguration?: DocumentConfiguration;
+  onDocumentConfigurationChange?: (configuration: DocumentConfiguration) => void;
 }
 
 export function preserveSpacesInHtml(html: string): string {
@@ -2730,6 +2755,8 @@ export default function TemplateDocEditor({
   moduleName = "quotations",
   formId,
   onSectionWithLabelChange,
+  documentConfiguration = DEFAULT_DOCUMENT_CONFIGURATION,
+  onDocumentConfigurationChange,
 }: TemplateEditorProps) {
   const uploadedFilesRef = useRef<Map<string, File>>(new Map());
   const imageSelectionRef = useRef<Selection | null>(null);
@@ -2743,6 +2770,7 @@ export default function TemplateDocEditor({
   const [pinsModalOpen, setPinsModalOpen] = useState(false);
   const [headerModalOpen, setHeaderModalOpen] = useState(false);
   const [footerModalOpen, setFooterModalOpen] = useState(false);
+  const [documentConfigurationModalOpen, setDocumentConfigurationModalOpen] = useState(false);
   const [variablesSidebarCollapsed, setVariablesSidebarCollapsed] = useState(false);
   const [templateVariables, setTemplateVariables] = useState<VariableItem[]>([]);
   const [buttonDropRequest, setButtonDropRequest] = useState<{
@@ -2971,6 +2999,28 @@ export default function TemplateDocEditor({
             .setTextSelection(pos + 1)
             .run();
           flushChange(editor);
+          syncGlobalHeaderState(editor);
+          return true;
+        }
+
+        const isFooter = event.dataTransfer?.getData("application/x-footer-block");
+        if (isFooter) {
+          event.preventDefault();
+          if (!editor) return true;
+          const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          const pos = coordinates ? coordinates.pos : view.state.doc.content.size;
+          editor
+            .chain()
+            .focus()
+            .insertContentAt(pos, {
+              type: "documentFooter",
+              attrs: { copyToWhole: false },
+              content: [{ type: "paragraph" }],
+            })
+            .setTextSelection(pos + 1)
+            .run();
+          flushChange(editor);
+          syncGlobalFooterState(editor);
           return true;
         }
 
@@ -3059,6 +3109,19 @@ export default function TemplateDocEditor({
   useEffect(() => {
     if (editor) editor.setEditable(!readOnly);
   }, [editor, readOnly]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor
+      .chain()
+      .updatePageWidth(documentConfiguration.pageWidth)
+      .updatePageHeight(documentConfiguration.pageHeight)
+      .run();
+    editor.view.dom.style.backgroundColor = documentConfiguration.backgroundColor;
+    editor.view.dom.style.minHeight = `${documentConfiguration.pageHeight}px`;
+    const pageWrapper = editor.view.dom.closest<HTMLElement>(".template-doc-editor");
+    if (pageWrapper) pageWrapper.style.width = `${documentConfiguration.pageWidth}px`;
+  }, [editor, documentConfiguration]);
 
   // Sync hasGlobalHeader on initial mount and after external content loads
   useEffect(() => {
@@ -3209,11 +3272,15 @@ export default function TemplateDocEditor({
   const handleOpenPinsModal = useCallback(() => setPinsModalOpen(true), []);
   const handleOpenHeaderModal = useCallback(() => setHeaderModalOpen(true), []);
   const handleOpenFooterModal = useCallback(() => setFooterModalOpen(true), []);
+  const handleOpenDocumentConfiguration = useCallback(
+    () => setDocumentConfigurationModalOpen(true),
+    [],
+  );
   const handleVariablesLoaded = useCallback((vars: VariableItem[]) => setTemplateVariables(vars), []);
 
   return (
     <div className="flex flex-col w-full h-full min-h-0">
-      <TemplateDocStyles />
+      <TemplateDocStyles documentConfiguration={documentConfiguration} />
 
       {/* === WORD-LIKE RIBBON TOOLBAR === */}
       {!readOnly && editor && (
@@ -3227,6 +3294,7 @@ export default function TemplateDocEditor({
           hasGlobalHeader={hasGlobalHeader}
           onOpenFooterModal={handleOpenFooterModal}
           hasGlobalFooter={hasGlobalFooter}
+          onOpenDocumentConfiguration={handleOpenDocumentConfiguration}
         />
       )}
 
@@ -3239,6 +3307,7 @@ export default function TemplateDocEditor({
             onToggleCollapse={handleToggleVariablesSidebar}
             onOpenPinsListModal={handleOpenPinsModal}
             onOpenHeaderModal={handleOpenHeaderModal}
+            onOpenFooterModal={handleOpenFooterModal}
             buttonDropRequest={buttonDropRequest}
             rulesDropRequest={rulesDropRequest}
             moduleName={moduleName}
@@ -3251,7 +3320,10 @@ export default function TemplateDocEditor({
         {/* === DOCUMENT CANVAS === */}
         <div className="flex-1 overflow-y-auto bg-slate-200 dark:bg-slate-950 min-h-0">
           <div className="flex justify-center px-8 py-10">
-            <div className="template-doc-editor relative w-[794px]">
+            <div
+              className="template-doc-editor relative"
+              style={{ width: `${documentConfiguration.pageWidth}px` }}
+            >
               <TableFloatingActions editor={editor} />
               <EditorContent editor={editor} />
             </div>
@@ -3350,6 +3422,19 @@ export default function TemplateDocEditor({
           }
           flushChange(editor);
           syncGlobalFooterState(editor);
+        }}
+      />
+      <DocumentConfigurationModal
+        key={
+          documentConfigurationModalOpen
+            ? `${documentConfiguration.preset}:${documentConfiguration.pageWidth}:${documentConfiguration.pageHeight}:${documentConfiguration.backgroundColor}`
+            : "closed"
+        }
+        open={documentConfigurationModalOpen}
+        value={documentConfiguration}
+        onClose={() => setDocumentConfigurationModalOpen(false)}
+        onApply={(configuration) => {
+          onDocumentConfigurationChange?.(configuration);
         }}
       />
     </div>

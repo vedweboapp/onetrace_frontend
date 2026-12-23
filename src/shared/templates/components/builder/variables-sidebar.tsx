@@ -26,7 +26,9 @@ import {
   SlidersHorizontal,
   PenLine,
   GripVertical,
+  SquareDashed,
   PanelTop,
+  PanelBottom,
   Image as ImageIcon,
   Map,
   Columns2,
@@ -81,6 +83,30 @@ const ACTION_PLANE_HTML = `<div action_plane="true" data-bg-color="#f8fafc" data
   </table>
 </div>`;
 
+function insertActionPlaneAtSelection(editor: Editor | null) {
+  if (!editor) return;
+  const { selection } = editor.state;
+  let insertPosition = selection.from;
+
+  // Inserting a table while the cursor is in another table lets ProseMirror
+  // fit the new rows/cells into that table. Place the block after the table.
+  for (let depth = selection.$from.depth; depth > 0; depth -= 1) {
+    const ancestor = selection.$from.node(depth);
+    if (ancestor.type.name === "table") {
+      insertPosition = selection.$from.after(depth);
+      break;
+    }
+  }
+
+  editor
+    .chain()
+    .focus()
+    .insertContentAt(insertPosition, ACTION_PLANE_HTML, {
+      parseOptions: { preserveWhitespace: false },
+    })
+    .run();
+}
+
 interface TemplateVariablesSidebarProps {
   editor: Editor | null;
   collapsed: boolean;
@@ -89,6 +115,7 @@ interface TemplateVariablesSidebarProps {
   formId?: string | number | null;
   onOpenPinsListModal?: () => void;
   onOpenHeaderModal?: () => void;
+  onOpenFooterModal?: () => void;
   buttonDropRequest?: { id: number; position: number } | null;
   rulesDropRequest?: { id: number; position: number } | null;
   /** Called whenever the variable list for the active module is loaded/reloaded */
@@ -105,6 +132,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
   formId,
   onOpenPinsListModal,
   onOpenHeaderModal,
+  onOpenFooterModal,
   buttonDropRequest,
   rulesDropRequest,
   onVariablesLoaded,
@@ -797,9 +825,89 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
           </div>
         )}
 
-        {/* ══ COMPONENTS TAB: Items Table + Signature ══ */}
+        {/* ══ COMPONENTS TAB ══ */}
         {activeTab === "components" && (
           <div className="p-3 space-y-4">
+
+            {/* ─── Document Header & Footer ─── */}
+            <div className="space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                Document Sections
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData("application/x-header-block", "true");
+                    event.dataTransfer.effectAllowed = "copy";
+                  }}
+                  onClick={onOpenHeaderModal}
+                  className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+                >
+                  <span className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <PanelTop className="size-4" />
+                  </span>
+                  <span className="text-xs font-semibold group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                    Header
+                  </span>
+                  <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors ml-auto" />
+                </button>
+                <button
+                  type="button"
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData("application/x-footer-block", "true");
+                    event.dataTransfer.effectAllowed = "copy";
+                  }}
+                  onClick={onOpenFooterModal}
+                  className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+                >
+                  <span className="size-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <PanelBottom className="size-4" />
+                  </span>
+                  <span className="text-xs font-semibold group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                    Footer
+                  </span>
+                  <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors ml-auto" />
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-400 dark:text-slate-500 px-0.5">
+                Drag into the document or click to configure.
+              </p>
+            </div>
+
+            {/* ─── Text Box ─── */}
+            <div className="space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                Layout
+              </p>
+              <button
+                type="button"
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData("application/x-container-box", "true");
+                  event.dataTransfer.effectAllowed = "copy";
+                }}
+                onClick={() => editor?.chain().focus().insertContainerBox().run()}
+                className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="size-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <SquareDashed className="size-4" />
+                  </span>
+                  <span className="min-w-0 text-left">
+                    <span className="block text-xs font-semibold leading-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                      Text Box
+                    </span>
+                    <span className="block text-[10px] text-slate-400 dark:text-slate-500 leading-tight truncate mt-0.5">
+                      Drag into document or click to insert
+                    </span>
+                  </span>
+                </span>
+                <GripVertical className="size-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-colors" />
+              </button>
+            </div>
 
             {/* ─── Items Table Section (Quotation only) ─── */}
             {activeModule === "quotations" ? (
@@ -985,9 +1093,7 @@ export const TemplateVariablesSidebar = React.memo(function TemplateVariablesSid
                       event.dataTransfer.setData("text/html", ACTION_PLANE_HTML);
                       event.dataTransfer.effectAllowed = "copy";
                     }}
-                    onClick={() =>
-                      editor?.chain().focus().insertContent(ACTION_PLANE_HTML).run()
-                    }
+                    onClick={() => insertActionPlaneAtSelection(editor)}
                     className="w-full flex items-center justify-between gap-2.5 p-3 rounded-lg border border-slate-200/90 hover:border-blue-400/80 bg-white hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 transition shadow-2xs group cursor-grab active:cursor-grabbing select-none"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">

@@ -15,6 +15,12 @@ import {
   hydrateTablesFromKeys,
 } from "../../api/template-variables.api";
 import TemplateDocEditor, { preserveSpacesInHtml } from "./editor";
+import {
+  readDocumentConfiguration,
+  stripDocumentConfiguration,
+  toPageConfigurationPayload,
+} from "./document-configuration";
+import type { DocumentConfiguration } from "./document-configuration";
 import { AppButton } from "@/shared/ui";
 
 interface TemplatesEditorProps {
@@ -195,12 +201,15 @@ export default function TemplatesEditor({
     "quotations"
   ).trim();
   const [name, setName] = useState(template?.name || template?.template_name || "Untitled Template");
+  const [documentConfiguration, setDocumentConfiguration] = useState<DocumentConfiguration>(
+    () => readDocumentConfiguration(template?.page_config, template?.content ?? ""),
+  );
 
   // Hydrate the initial content: replace bare filenames with full attachment URLs and table signatures with preview divs
   const hydratedInitialContent = useMemo(
     () =>
       hydrateContentWithAttachments(
-        template?.content ?? "",
+        stripDocumentConfiguration(template?.content ?? ""),
         template?.attachments,
         template?.keys || template?.Keys,
       ),
@@ -241,7 +250,7 @@ export default function TemplatesEditor({
   useEffect(() => {
     // Re-hydrate when the template is (re-)loaded after a save
     const hydrated = hydrateContentWithAttachments(
-      template?.content ?? "",
+      stripDocumentConfiguration(template?.content ?? ""),
       template?.attachments,
       template?.keys || template?.Keys,
     );
@@ -264,8 +273,18 @@ export default function TemplatesEditor({
     }
   }, []);
 
+  const handleDocumentConfigurationChange = useCallback(
+    (configuration: DocumentConfiguration) => {
+      setDocumentConfiguration(configuration);
+      dirtyRef.current = true;
+      setDirty(true);
+    },
+    [],
+  );
+
   /** Builds the shared save payload (FormData + raw object). */
   const buildPayload = () => {
+    const content = contentRef.current;
     const formRuleMatch = contentRef.current.match(
       /\bdata-rule-id=["'](\d+)["']/i,
     );
@@ -293,7 +312,8 @@ export default function TemplatesEditor({
 
     const templateData: any = {
       name: name.trim(),
-      content: contentRef.current,
+      content,
+      page_config: toPageConfigurationPayload(documentConfiguration),
       moduleName: resolvedModuleName,
       files: filesRef.current,
       is_global_header: isGlobalHeader,
@@ -312,7 +332,7 @@ export default function TemplatesEditor({
     payload.delete("keys");
     const rawObject = {
       ...buildTemplateSaveObject(templateData),
-      content: contentRef.current,
+      content,
     };
 
     // Only detect removed attachments if they were genuinely in the initial content and removed by the user
@@ -325,15 +345,15 @@ export default function TemplatesEditor({
       payload.append("delete_attachment_ids", JSON.stringify(deletedAttachmentIds));
     }
 
-    return { payload, rawObject };
+    return { payload, rawObject, content };
   };
 
   const handleSave = async () => {
     if (!name.trim()) return;
     setSaving(true);
     try {
-      const { payload, rawObject } = buildPayload();
-      await onSave?.(name.trim(), contentRef.current, payload, rawObject);
+      const { payload, rawObject, content } = buildPayload();
+      await onSave?.(name.trim(), content, payload, rawObject);
       dirtyRef.current = false;
       setDirty(false);
     } catch {
@@ -457,6 +477,8 @@ export default function TemplatesEditor({
             autoFocus={isNew}
             moduleName={resolvedModuleName}
             formId={effectiveFormId}
+            documentConfiguration={documentConfiguration}
+            onDocumentConfigurationChange={handleDocumentConfigurationChange}
             onSectionWithLabelChange={(keys) => {
               withLabelKeysRef.current = keys;
             }}

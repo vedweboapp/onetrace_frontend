@@ -1,5 +1,5 @@
 export const TAX_PATHS = {
-  list: "taxes/",
-  detail: (id: number | string) => `taxes/${id}/`,
+  list: "tax-codes/",
+  detail: (id: number | string) => `tax-codes/${id}/`,
 } as const;
 
