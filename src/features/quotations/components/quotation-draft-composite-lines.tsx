@@ -2,6 +2,11 @@
 
 import * as React from "react";
 import { Copy } from "lucide-react";
+import { useRouter } from "@/i18n/navigation";
+import { routes } from "@/shared/config/routes";
+import { fetchTaxesPage } from "@/features/taxes/api/tax.api";
+import type { Tax } from "@/features/taxes/types/tax.types";
+import { CheckmarkSelect, type CheckmarkSelectOption } from "@/shared/ui";
 import type { QuotationDraftLine } from "@/features/quotations/types/quotation-draft.types";
 import { aggregateDraftCompositeLines } from "@/features/quotations/utils/quotation-draft-composite-aggregate.util";
 import { formatMoneyDisplay } from "@/features/quotations/utils/quotation-level-pricing.util";
@@ -224,6 +229,31 @@ export function QuotationDraftCompositeLines({
     );
   }, 0);
 
+  const router = useRouter();
+  const [taxCodes, setTaxCodes] = React.useState<Tax[]>([]);
+  React.useEffect(() => {
+    let cancelled = false;
+    fetchTaxesPage(1, 100, { is_active: true, dropdown: true })
+      .then((res) => {
+        if (!cancelled) setTaxCodes(res.items);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const salesTaxOptions = React.useMemo<CheckmarkSelectOption[]>(
+    () =>
+      taxCodes
+        .filter((tc) => tc.tax_type === "sales" || tc.tax_type === "both")
+        .map((tc) => ({
+          value: String(tc.id),
+          label: tc.code ? `${tc.code} — ${tc.name} (${tc.rate}%)` : `${tc.name} (${tc.rate}%)`,
+        })),
+    [taxCodes],
+  );
+
   if (pins.length === 0) {
     if (hideWhenEmpty) return null;
     return (
@@ -241,11 +271,11 @@ export function QuotationDraftCompositeLines({
     { id: "sell", header: "Selling Price", width: "w-[7rem]", align: "right" },
     { id: "qty", header: labels.quantity ?? "Qty", width: "w-[5rem]", align: "center" },
     { id: "discount", header: "Discount", width: "w-[8.5rem]", align: "right" },
-    { id: "tax", header: "Sales Tax", width: "w-[5.5rem]", align: "right" },
-    { id: "total", header: labels.lineTotal, width: "w-[7rem]", align: "right" },
+    { id: "tax", header: "Sales Tax", width: "w-[13rem]", align: "left" },
+    { id: "total", header: labels.lineTotal, width: "w-[7.5rem]", align: "right" },
   ];
 
-  const readCell = "block text-right tabular-nums text-slate-600 dark:text-slate-300";
+  const readCell = "block text-right whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-300";
 
   return (
     <LineItemsCard>
@@ -253,7 +283,7 @@ export function QuotationDraftCompositeLines({
         columns={columns}
         removable={!readOnly}
         actionsWidth={onDuplicateLine ? "w-[4.5rem]" : "w-11"}
-        minWidth="min-w-[66rem]"
+        minWidth="min-w-[78rem]"
       >
         {aggregated.map((row) => {
           const firstIndex = row.lineIndices[0] ?? 0;
@@ -364,6 +394,14 @@ export function QuotationDraftCompositeLines({
               <LineItemsCell>
                 {pricingEditable ? (
                   <div className="flex h-8 items-stretch">
+                    <div className="min-w-0 flex-1 [&_input]:!h-8 [&_input]:!min-h-8 [&_input]:rounded-r-none [&_input]:!px-2 [&_input]:!text-xs">
+                      <LineDecimalInput
+                        value={discountVal}
+                        disabled={saving}
+                        ariaLabel="Discount"
+                        onCommit={(discount) => onPricingChange?.(row.lineIndices, { discount })}
+                      />
+                    </div>
                     <select
                       aria-label="Discount type"
                       value={discountType}
@@ -373,19 +411,11 @@ export function QuotationDraftCompositeLines({
                           discount_type: e.target.value === "fixed" ? "fixed" : "percentage",
                         })
                       }
-                      className="h-full rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-1.5 text-xs text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      className="h-8 shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                     >
                       <option value="percentage">%</option>
-                      <option value="fixed">Fixed</option>
+                      <option value="fixed">$</option>
                     </select>
-                    <div className="min-w-0 flex-1 [&_input]:!h-8 [&_input]:rounded-l-none">
-                      <LineDecimalInput
-                        value={discountVal}
-                        disabled={saving}
-                        ariaLabel="Discount"
-                        onCommit={(discount) => onPricingChange?.(row.lineIndices, { discount })}
-                      />
-                    </div>
                   </div>
                 ) : (
                   <span className={readCell}>
@@ -400,12 +430,46 @@ export function QuotationDraftCompositeLines({
 
               <LineItemsCell>
                 {pricingEditable ? (
-                  <LineDecimalInput
-                    value={salesTaxRate}
+                  <CheckmarkSelect
+                    listLabel="Sales Tax"
+                    buttonAriaLabel="Sales Tax"
+                    options={salesTaxOptions}
+                    value={
+                      salesTaxRate > 0
+                        ? (taxCodes.find(
+                            (tc) =>
+                              (tc.tax_type === "sales" || tc.tax_type === "both") &&
+                              Math.abs(Number(tc.rate) - salesTaxRate) < 0.001,
+                          )?.id != null
+                            ? String(
+                                taxCodes.find(
+                                  (tc) =>
+                                    (tc.tax_type === "sales" || tc.tax_type === "both") &&
+                                    Math.abs(Number(tc.rate) - salesTaxRate) < 0.001,
+                                )!.id,
+                              )
+                            : "")
+                        : ""
+                    }
+                    onChange={(nextId) => {
+                      if (!nextId) {
+                        onPricingChange?.(row.lineIndices, { sales_tax_rate: 0 });
+                        return;
+                      }
+                      const found = taxCodes.find((tc) => String(tc.id) === nextId);
+                      const rateNum = found ? Number(found.rate) || 0 : 0;
+                      onPricingChange?.(row.lineIndices, { sales_tax_rate: rateNum });
+                    }}
+                    emptyLabel="Select tax"
                     disabled={saving}
-                    ariaLabel="Sales Tax"
-                    suffix="%"
-                    onCommit={(sales_tax_rate) => onPricingChange?.(row.lineIndices, { sales_tax_rate })}
+                    portaled
+                    searchable
+                    clearable
+                    size="sm"
+                    onAdd={() => router.push(routes.dashboard.settingsTaxes)}
+                    addLabel="Add tax code"
+                    addAriaLabel="Add tax code"
+                    className="w-full"
                   />
                 ) : (
                   <span className={readCell}>
@@ -414,7 +478,7 @@ export function QuotationDraftCompositeLines({
                 )}
               </LineItemsCell>
 
-              <LineItemsCell align="right" className="font-semibold tabular-nums text-slate-900 dark:text-slate-50">
+              <LineItemsCell align="right" className="whitespace-nowrap font-semibold tabular-nums text-slate-900 dark:text-slate-50">
                 {formatMoneyDisplay(rowTotal, locale)}
               </LineItemsCell>
 

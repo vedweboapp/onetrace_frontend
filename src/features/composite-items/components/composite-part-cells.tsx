@@ -58,8 +58,8 @@ export function compositePartColumns(
       { id: "sell", header: "Selling Price", width: "w-[7rem]", align: "right" },
       { id: "qty", header: labels.quantity, width: "w-[7.5rem]", align: "center" },
       { id: "discount", header: "Discount", width: "w-[8.5rem]", align: "right" },
-      { id: "tax", header: "Sales Tax", width: "w-[5.5rem]", align: "right" },
-      { id: "total", header: "Total", width: "w-[7rem]", align: "right" },
+      { id: "tax", header: "Sales Tax", width: "w-[13rem]", align: "left" },
+      { id: "total", header: "Total", width: "w-[7.5rem]", align: "right" },
     ];
   }
   const cols: LineItemsColumn[] = [

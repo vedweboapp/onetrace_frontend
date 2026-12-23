@@ -49,7 +49,10 @@ export async function downloadBarcodeSheetPdf(
   const marginY = isCustomLabel ? 2.5 : 16;
   const cols = isCustomLabel ? 1 : Math.max(1, Math.min(6, Math.floor(template.cols || 3)));
   const barH = Math.max(6, Math.min(40, template.barHeightMm || 17));
-  const cellW = (pageW - marginX * 2 - (cols > 1 ? COL_GAP * (cols - 1) : 0)) / cols;
+  const maxColW = (pageW - marginX * 2 - (cols > 1 ? COL_GAP * (cols - 1) : 0)) / cols;
+  const cellW = isCustomLabel
+    ? pageW - marginX * 2
+    : Math.min(maxColW, Math.max(20, template.labelWidthMm || maxColW));
   const nameBlockH = template.showName ? NAME_LINE_H * (isCustomLabel ? 1 : NAME_MAX_LINES) + 1.5 : 0;
   const valueBlockH = template.showValue ? 5 : 0;
   const rowH = isCustomLabel

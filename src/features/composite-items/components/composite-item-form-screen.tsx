@@ -60,7 +60,7 @@ import {
 import { markApiErrorToasted } from "@/core/errors/api-error-toast.util";
 import type { CompositeItemCreatePayload } from "@/features/composite-items/types/composite-item.types";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
-import { useQuickCreate } from "@/shared/hooks/use-quick-create";
+import { useQuickCreate, useSettingsQuickAdd } from "@/shared/hooks/use-quick-create";
 import { useQuickCreateReturn } from "@/shared/hooks/use-quick-create-return";
 import { clearQuickCreateFormDraft } from "@/shared/utils/quick-create-form-draft.util";
 import { buildEntityDetailHrefAfterSave } from "@/shared/utils/detail-from-list.util";
@@ -601,6 +601,11 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
   const itemQuickCreate = useQuickCreate({
     kind: "item",
     getFormDraft: !isEdit ? getFormDraft : undefined,
+  });
+
+  const taxQuickCreate = useSettingsQuickAdd({
+    onOpen: () => router.push(routes.dashboard.settingsTaxes),
+    addLabel: "Add tax code",
   });
 
   const updateRowChildItem = React.useCallback((rowId: string, value: string) => {
@@ -1330,6 +1335,9 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                     portaled
                     searchable
                     clearable
+                    onAdd={taxQuickCreate.onAdd}
+                    addLabel={taxQuickCreate.addLabel}
+                    addAriaLabel={taxQuickCreate.addAriaLabel}
                     className="w-full"
                   />
                 </FieldGroup>
@@ -1346,6 +1354,9 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                     portaled
                     searchable
                     clearable
+                    onAdd={taxQuickCreate.onAdd}
+                    addLabel={taxQuickCreate.addLabel}
+                    addAriaLabel={taxQuickCreate.addAriaLabel}
                     className="w-full"
                   />
                 </FieldGroup>
@@ -1534,7 +1545,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                   })}
                 </div>
                 <LineItemsTable
-                  minWidth={componentTab === "labour" ? "min-w-[78rem]" : "min-w-[68rem]"}
+                  minWidth="min-w-[78rem]"
                   columns={partColumns}
                 >
                   {activeRows.map((r) => (
@@ -1674,7 +1685,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       prev.map((x) => (x.id === r.id ? { ...x, discount: nextDisc } : x)),
                                     )
                                   }
-                                  className="!h-8 w-full rounded-r-none text-right tabular-nums"
+                                  className="!h-8 !min-h-8 w-full rounded-r-none !px-2 text-right !text-xs tabular-nums"
                                 />
                                 <select
                                   aria-label="Discount type"
@@ -1689,14 +1700,14 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       ),
                                     )
                                   }
-                                  className="h-full shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  className="h-8 shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                                 >
                                   <option value="percentage">%</option>
                                   <option value="fixed">$</option>
                                 </select>
                               </div>
                             </LineItemsCell>
-                            <LineItemsCell align="right">
+                            <LineItemsCell>
                               <CheckmarkSelect
                                 listLabel="Sales Tax"
                                 buttonAriaLabel="Sales Tax"
@@ -1712,7 +1723,11 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                 portaled
                                 searchable
                                 clearable
-                                className="w-full [&_button]:!h-8 [&_button]:!min-h-8 [&_button]:!py-0 [&_button]:text-xs"
+                                size="sm"
+                                onAdd={taxQuickCreate.onAdd}
+                                addLabel={taxQuickCreate.addLabel}
+                                addAriaLabel={taxQuickCreate.addAriaLabel}
+                                className="w-full"
                               />
                             </LineItemsCell>
                             <LineItemsCell align="right" className="whitespace-nowrap font-semibold tabular-nums text-slate-900 dark:text-slate-100">
