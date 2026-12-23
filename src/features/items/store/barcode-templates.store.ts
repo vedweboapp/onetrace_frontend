@@ -1,5 +1,10 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import {
+  createLabelTemplateApi,
+  deleteLabelTemplateApi,
+  fetchLabelTemplates,
+  updateLabelTemplateApi,
+} from "@/features/items/api/barcode-templates.api";
 
 export type BarcodePageSize = "a4" | "letter" | "custom_label";
 
@@ -35,10 +40,13 @@ export const DEFAULT_BARCODE_TEMPLATE: BarcodeLabelTemplate = {
 
 type BarcodeTemplatesState = {
   templates: BarcodeLabelTemplate[];
-  addTemplate: (input: Omit<BarcodeLabelTemplate, "id">) => void;
-  updateTemplate: (id: string, patch: Partial<Omit<BarcodeLabelTemplate, "id">>) => void;
-  deleteTemplate: (id: string) => void;
-  setDefaultTemplate: (id: string) => void;
+  loading: boolean;
+  loaded: boolean;
+  loadTemplates: (force?: boolean) => Promise<void>;
+  addTemplate: (input: Omit<BarcodeLabelTemplate, "id">) => Promise<void>;
+  updateTemplate: (id: string, patch: Partial<Omit<BarcodeLabelTemplate, "id">>) => Promise<void>;
+  deleteTemplate: (id: string) => Promise<void>;
+  setDefaultTemplate: (id: string) => Promise<void>;
 };
 
 function ensureOneDefault(list: BarcodeLabelTemplate[]): BarcodeLabelTemplate[] {
@@ -47,48 +55,64 @@ function ensureOneDefault(list: BarcodeLabelTemplate[]): BarcodeLabelTemplate[] 
   return list.map((t, i) => (i === 0 ? { ...t, isDefault: true } : t));
 }
 
-export const useBarcodeTemplatesStore = create<BarcodeTemplatesState>()(
-  persist(
-    (set) => ({
-      templates: [DEFAULT_BARCODE_TEMPLATE],
+export const useBarcodeTemplatesStore = create<BarcodeTemplatesState>((set, get) => ({
+  templates: [DEFAULT_BARCODE_TEMPLATE],
+  loading: false,
+  loaded: false,
 
-      addTemplate: (input) =>
-        set((state) => {
-          const id = `tpl-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
-          const nextItem: BarcodeLabelTemplate = { ...input, id };
-          const base = input.isDefault
-            ? state.templates.map((t) => ({ ...t, isDefault: false }))
-            : state.templates;
-          return { templates: ensureOneDefault([...base, nextItem]) };
-        }),
+  loadTemplates: async (force = false) => {
+    if (get().loading || (get().loaded && !force)) return;
+    set({ loading: true });
+    try {
+      const list = await fetchLabelTemplates();
+      set({
+        templates: list.length > 0 ? ensureOneDefault(list) : [DEFAULT_BARCODE_TEMPLATE],
+        loaded: true,
+      });
+    } catch {
+      set({ loaded: true });
+    } finally {
+      set({ loading: false });
+    }
+  },
 
-      updateTemplate: (id, patch) =>
-        set((state) => {
-          const next = state.templates.map((t) => {
-            if (t.id === id) return { ...t, ...patch };
-            return patch.isDefault ? { ...t, isDefault: false } : t;
-          });
-          return { templates: ensureOneDefault(next) };
-        }),
+  addTemplate: async (input) => {
+    const created = await createLabelTemplateApi(input);
+    set((state) => {
+      const existing = state.templates.filter((t) => t.id !== DEFAULT_BARCODE_TEMPLATE.id);
+      const base = created.isDefault ? existing.map((t) => ({ ...t, isDefault: false })) : existing;
+      return { templates: ensureOneDefault([...base, created]), loaded: true };
+    });
+  },
 
-      deleteTemplate: (id) =>
-        set((state) => {
-          const filtered = state.templates.filter((t) => t.id !== id);
-          return { templates: ensureOneDefault(filtered) };
-        }),
+  updateTemplate: async (id, patch) => {
+    const updated = await updateLabelTemplateApi(id, patch);
+    set((state) => {
+      const next = state.templates.map((t) => {
+        if (t.id === id) return updated;
+        return updated.isDefault ? { ...t, isDefault: false } : t;
+      });
+      return { templates: ensureOneDefault(next) };
+    });
+  },
 
-      setDefaultTemplate: (id) =>
-        set((state) => ({
-          templates: ensureOneDefault(
-            state.templates.map((t) => ({ ...t, isDefault: t.id === id })),
-          ),
-        })),
-    }),
-    {
-      name: "onetrace-barcode-templates-v1",
-    },
-  ),
-);
+  deleteTemplate: async (id) => {
+    await deleteLabelTemplateApi(id);
+    set((state) => {
+      const filtered = state.templates.filter((t) => t.id !== id);
+      return { templates: ensureOneDefault(filtered) };
+    });
+  },
+
+  setDefaultTemplate: async (id) => {
+    const updated = await updateLabelTemplateApi(id, { isDefault: true });
+    set((state) => ({
+      templates: ensureOneDefault(
+        state.templates.map((t) => (t.id === id ? updated : { ...t, isDefault: false })),
+      ),
+    }));
+  },
+}));
 
 export function getDefaultBarcodeTemplate(templates: BarcodeLabelTemplate[]): BarcodeLabelTemplate {
   return templates.find((t) => t.isDefault) ?? templates[0] ?? DEFAULT_BARCODE_TEMPLATE;

@@ -26,10 +26,15 @@ function summarize(tpl: BarcodeLabelTemplate): string {
 
 export function BarcodeTemplatesSection() {
   const templates = useBarcodeTemplatesStore((s) => s.templates);
+  const loadTemplates = useBarcodeTemplatesStore((s) => s.loadTemplates);
   const addTemplate = useBarcodeTemplatesStore((s) => s.addTemplate);
   const updateTemplate = useBarcodeTemplatesStore((s) => s.updateTemplate);
   const deleteTemplate = useBarcodeTemplatesStore((s) => s.deleteTemplate);
   const setDefaultTemplate = useBarcodeTemplatesStore((s) => s.setDefaultTemplate);
+
+  React.useEffect(() => {
+    void loadTemplates(true);
+  }, [loadTemplates]);
 
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<BarcodeLabelTemplate | null>(null);
