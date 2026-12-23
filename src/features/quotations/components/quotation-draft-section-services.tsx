@@ -50,17 +50,39 @@ type Props = {
   showAddForm?: boolean;
 };
 
-function serviceFromItem(
+export function computeLabourClientCharge(row: Item, fallbackBasePay = 0): number {
+  const basePay =
+    parseItemNumber(row.base_pay_per_hour) || parseItemNumber(row.cost_price) || fallbackBasePay;
+  const explicitClient = parseItemNumber(row.client_charge_per_hour);
+  if (explicitClient > 0) return explicitClient;
+  const addCharge = (type: string | null | undefined, raw: string | number | null | undefined) => {
+    const n = parseItemNumber(raw);
+    if (n <= 0) return 0;
+    return type === "fixed" ? n : (basePay * n) / 100;
+  };
+  const computed =
+    Math.round(
+      (basePay +
+        addCharge(row.benefit_cost_per_hour_type, row.benefit_cost_per_hour) +
+        addCharge(row.margin_cost_per_hour_type, row.margin_cost_per_hour) +
+        addCharge(row.other_charges_per_hour_type, row.other_charges_per_hour)) *
+        100,
+    ) / 100;
+  if (computed > 0) return computed;
+  return parseItemNumber(row.selling_price);
+}
+
+export function serviceFromItem(
   row: Item,
   fallbackRate?: LabourRate | null,
   fallbackMarkup = 0,
 ): QuotationDraftServiceLine {
-  const rawCost = parseItemNumber(row.cost_price);
+  const rawCost = parseItemNumber(row.base_pay_per_hour) || parseItemNumber(row.cost_price);
   const cost = rawCost > 0 ? rawCost : parseItemNumber(fallbackRate?.base_pay_per_hour ?? fallbackRate?.rate);
   const itemMarkup = resolveItemDefaultMarkup(row);
   const defaultMarkup = itemMarkup > 0 ? itemMarkup : fallbackMarkup;
   const sell =
-    parseItemNumber(row.selling_price) ||
+    computeLabourClientCharge(row, cost) ||
     suggestedItemSellPrice(cost, defaultMarkup) ||
     serviceLineSellPrice(cost, defaultMarkup);
   return {
@@ -286,6 +308,24 @@ export function QuotationDraftSectionServices({
       void fetchItem(id)
         .then((full) => {
           setDetailedById((prev) => ({ ...prev, [full.id]: full }));
+          const computed = computeLabourClientCharge(full);
+          if (computed > 0) {
+            const current = servicesRef.current;
+            const needsSync = current.some((row) => row.item_id === full.id && (row.selling_price ?? 0) <= 0);
+            if (needsSync) {
+              onChangeRef.current(
+                current.map((row) =>
+                  row.item_id === full.id && (row.selling_price ?? 0) <= 0
+                    ? {
+                        ...row,
+                        cost_price: parseItemNumber(full.base_pay_per_hour) || parseItemNumber(full.cost_price) || row.cost_price,
+                        selling_price: computed,
+                      }
+                    : row,
+                ),
+              );
+            }
+          }
         })
         .catch(() => {});
     }

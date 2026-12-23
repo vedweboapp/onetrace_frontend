@@ -35,6 +35,7 @@ import { fetchItem, fetchItemsPage } from "@/features/items/api/item.api";
 import { ItemSourceSearch } from "@/features/items/components/item-source-search";
 import { fetchTaxesPage } from "@/features/taxes/api/tax.api";
 import type { Tax } from "@/features/taxes/types/tax.types";
+import { TaxCodeFormModal } from "@/features/taxes/components/tax-code-form-modal";
 import {
   ItemMediaUploadCard,
   createEmptyItemMediaDraft,
@@ -603,8 +604,10 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
     getFormDraft: !isEdit ? getFormDraft : undefined,
   });
 
+  const [taxModalOpen, setTaxModalOpen] = React.useState(false);
+
   const taxQuickCreate = useSettingsQuickAdd({
-    onOpen: () => router.push(routes.dashboard.settingsTaxes),
+    onOpen: () => setTaxModalOpen(true),
     addLabel: "Add tax code",
   });
 
@@ -1672,7 +1675,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                               />
                             </LineItemsCell>
                             <LineItemsCell align="right">
-                              <div className="flex h-8 items-stretch">
+                              <div className="flex h-8 items-stretch overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-950">
                                 <NumericInput
                                   size="sm"
                                   maxDecimals={2}
@@ -1685,7 +1688,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       prev.map((x) => (x.id === r.id ? { ...x, discount: nextDisc } : x)),
                                     )
                                   }
-                                  className="!h-8 !min-h-8 w-full rounded-r-none !px-2 text-right !text-xs tabular-nums"
+                                  className="!h-8 !min-h-0 w-full !rounded-none !border-0 bg-transparent !px-2 text-right !text-xs tabular-nums focus:!ring-0"
                                 />
                                 <select
                                   aria-label="Discount type"
@@ -1700,7 +1703,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       ),
                                     )
                                   }
-                                  className="h-8 shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  className="h-full shrink-0 border-l border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                                 >
                                   <option value="percentage">%</option>
                                   <option value="fixed">$</option>
@@ -2080,7 +2083,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
 
                           <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3">
                             <span className="text-slate-600 dark:text-slate-300">Discount</span>
-                            <div className="flex h-8 items-stretch">
+                            <div className="flex h-8 items-stretch overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-950">
                               <NumericInput
                                 size="sm"
                                 maxDecimals={2}
@@ -2089,7 +2092,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                 aria-label="Summary discount"
                                 placeholder="0"
                                 onChange={setSummaryDiscount}
-                                className="!h-8 w-full rounded-r-none text-right tabular-nums"
+                                className="!h-8 !min-h-0 w-full !rounded-none !border-0 bg-transparent !px-2 text-right !text-xs tabular-nums focus:!ring-0"
                               />
                               <select
                                 aria-label="Summary discount type"
@@ -2098,7 +2101,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                 onChange={(e) =>
                                   setSummaryDiscountType(e.target.value === "fixed" ? "fixed" : "percentage")
                                 }
-                                className="h-full rounded-r-md border border-l-0 border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                                className="h-full shrink-0 border-l border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                               >
                                 <option value="percentage">%</option>
                                 <option value="fixed">$</option>
@@ -2143,6 +2146,13 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
         open={installationTypeModalOpen}
         onClose={() => setInstallationTypeModalOpen(false)}
         onSaved={handleInstallationTypeCreated}
+      />
+      <TaxCodeFormModal
+        open={taxModalOpen}
+        onClose={() => setTaxModalOpen(false)}
+        onSaved={(created) => {
+          setTaxCodes((prev) => [...prev, created]);
+        }}
       />
     </div>
   );

@@ -37,16 +37,18 @@ export function QuotationBillableSummary({ section, locale }: { section: Section
           {t("billableSummaryTitle")}
         </h3>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_1fr_minmax(16rem,22rem)]">
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          <SummaryPair label={t("summaryMaterialCost")} value={money(s.materialCost)} />
-          <SummaryPair label={t("summaryLabourCost")} value={money(s.labourCost)} />
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+        <div className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
+          <div className="w-full divide-y divide-slate-100 sm:w-56 dark:divide-slate-800">
+            <SummaryPair label={t("summaryMaterialCost")} value={money(s.materialCost)} />
+            <SummaryPair label={t("summaryLabourCost")} value={money(s.labourCost)} />
+          </div>
+          <div className="w-full divide-y divide-slate-100 sm:w-56 dark:divide-slate-800">
+            <SummaryPair label={t("summaryMaterialMarkup")} value={money(s.materialMarkup)} />
+            <SummaryPair label={t("summaryLabourMarkup")} value={money(s.labourMarkup)} />
+          </div>
         </div>
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          <SummaryPair label={t("summaryMaterialMarkup")} value={money(s.materialMarkup)} />
-          <SummaryPair label={t("summaryLabourMarkup")} value={money(s.labourMarkup)} />
-        </div>
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/90 p-4 dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="w-full rounded-xl border border-slate-200/80 bg-slate-50/90 p-4 lg:w-[22rem] lg:shrink-0 dark:border-slate-800 dark:bg-slate-900/60">
           <div className="space-y-2.5 text-sm">
             <div className="flex items-center justify-between gap-4">
               <span className="font-semibold text-slate-900 dark:text-slate-100">{t("summarySubTotal")}</span>
