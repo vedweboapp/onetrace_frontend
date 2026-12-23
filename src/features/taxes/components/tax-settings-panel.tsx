@@ -158,9 +158,9 @@ export function TaxSettingsPanel() {
         rate: z.string().refine(
           (val) => {
             const num = parseFloat(val);
-            return !Number.isNaN(num) && num >= 0 && num <= 100;
+            return !Number.isNaN(num) && num >= 0;
           },
-          { message: t("validationPercentage") },
+          { message: "Enter a valid non-negative percentage." },
         ),
       }),
     [t],
@@ -553,7 +553,6 @@ export function TaxSettingsPanel() {
                 type="number"
                 step="0.01"
                 min="0"
-                max="100"
                 value={taxPercentage}
                 placeholder="20.00"
                 onChange={(e) => {

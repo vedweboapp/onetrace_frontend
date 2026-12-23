@@ -492,7 +492,7 @@ export function GroupDetailBody({
         {!embedded ? (
           <DetailRelatedSection
             id="parts"
-            title={partTab === "labour" ? "Labour" : t("detail.sectionItems")}
+            title="Parts & Labour"
             icon={Package}
             count={linkedItems.length}
             actions={addItemSearch}
@@ -662,9 +662,9 @@ export function GroupDetailBody({
               ) : (
                 <>
                   <LineItemsTable
-                    minWidth="min-w-[54rem]"
+                    minWidth="min-w-[68rem]"
                     columns={[
-                      { id: "item", header: "Name" },
+                      { id: "item", header: "Name", width: "w-[14rem]" },
                       { id: "basePay", header: "Base Pay/hr", width: "w-[7.5rem]", align: "right" },
                       { id: "benefit", header: "Benefit/hr", width: "w-[6.5rem]", align: "right" },
                       { id: "margin", header: "Margin/hr", width: "w-[6.5rem]", align: "right" },

@@ -47,7 +47,15 @@ import { fetchVendorsPage } from "@/features/vendors/api/vendor.api";
 import type { Vendor } from "@/features/vendors/types/vendor.types";
 import { getVendorTypeRows } from "@/features/vendors/utils/vendor-nested-fields.util";
 import { VendorTypeChipGroup } from "@/features/vendor-types/components/vendor-type-chip";
-import { LineItemsCell, LineItemsRow, LineItemsTable } from "@/shared/ui";
+import {
+  CheckmarkSelect,
+  LineItemsAddBar,
+  LineItemsAddButton,
+  LineItemsCell,
+  LineItemsRemoveCell,
+  LineItemsRow,
+  LineItemsTable,
+} from "@/shared/ui";
 import { getItemDimensionUnit } from "@/features/items/utils/item-dimensions-input.util";
 import { getItemVendorIds, itemVendorRows, vendorIdsPayload } from "@/features/items/utils/item-vendors.util";
 import { DimensionsLwhInput, InputWithEndSelect } from "@/shared/ui";
@@ -147,6 +155,8 @@ export function ItemDetailBody({
   const [vendorOptions, setVendorOptions] = React.useState<{ value: string; label: string }[]>([]);
   const [vendorLabelById, setVendorLabelById] = React.useState<Record<number, string>>({});
   const [vendorById, setVendorById] = React.useState<Record<number, Vendor>>({});
+  const [supplierDraftOpen, setSupplierDraftOpen] = React.useState(false);
+  const [savingSupplier, setSavingSupplier] = React.useState(false);
 
   const itemType = resolveItemType(detail.item_type);
   const isService = itemType === "service";
@@ -715,16 +725,17 @@ export function ItemDetailBody({
           </DetailPanelCard>
         ) : null}
 
-        {!isService && !detail.is_composite && vendorRows.length > 0 ? (
+        {!isService && !detail.is_composite ? (
           <DetailRelatedSection id="suppliers" title={t("detail.vendors")} icon={Truck} count={vendorRows.length}>
             <div className="overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800">
               <LineItemsTable
                 columns={[
                   { id: "supplier", header: t("modal.vendorColumn"), width: "w-[32%]" },
                   { id: "type", header: t("modal.vendorTypeColumn"), width: "w-[22%]" },
-                  { id: "email", header: t("modal.vendorEmailColumn"), width: "w-[26%]" },
-                  { id: "phone", header: t("modal.vendorPhoneColumn"), width: "w-[20%]" },
+                  { id: "email", header: t("modal.vendorEmailColumn"), width: "w-[24%]" },
+                  { id: "phone", header: t("modal.vendorPhoneColumn"), width: "w-[18%]" },
                 ]}
+                removable
                 minWidth="min-w-[540px]"
               >
                 {vendorRows.map((row) => {
@@ -753,10 +764,60 @@ export function ItemDetailBody({
                       <LineItemsCell className="truncate tabular-nums text-slate-600 dark:text-slate-400">
                         {full?.phone?.trim() || "—"}
                       </LineItemsCell>
+                      <LineItemsRemoveCell
+                        label={t("modal.removeVendor")}
+                        disabled={savingSupplier}
+                        onRemove={() => {
+                          setSavingSupplier(true);
+                          const nextIds = vendorIds.filter((id) => id !== row.id).map(String);
+                          void patchField(vendorIdsPayload(nextIds)).finally(() => setSavingSupplier(false));
+                        }}
+                      />
                     </LineItemsRow>
                   );
                 })}
+                {supplierDraftOpen ? (
+                  <LineItemsRow key="draft-supplier">
+                    <LineItemsCell>
+                      <CheckmarkSelect
+                        listLabel={t("modal.vendorColumn")}
+                        buttonAriaLabel={t("modal.vendorColumn")}
+                        value=""
+                        onChange={(pickedId) => {
+                          if (!pickedId) return;
+                          setSavingSupplier(true);
+                          const nextIds = [...vendorIds.map(String), pickedId];
+                          void patchField(vendorIdsPayload(nextIds))
+                            .then(() => setSupplierDraftOpen(false))
+                            .finally(() => setSavingSupplier(false));
+                        }}
+                        options={vendorOptions.filter((opt) => !vendorIds.includes(Number(opt.value)))}
+                        emptyLabel={t("modal.vendorsPlaceholder")}
+                        disabled={savingSupplier}
+                        portaled
+                        searchable
+                        className="w-full"
+                      />
+                    </LineItemsCell>
+                    <LineItemsCell className="text-slate-400">—</LineItemsCell>
+                    <LineItemsCell className="text-slate-400">—</LineItemsCell>
+                    <LineItemsCell className="text-slate-400">—</LineItemsCell>
+                    <LineItemsRemoveCell
+                      label={tActions("cancel")}
+                      disabled={savingSupplier}
+                      onRemove={() => setSupplierDraftOpen(false)}
+                    />
+                  </LineItemsRow>
+                ) : null}
               </LineItemsTable>
+              <LineItemsAddBar>
+                <LineItemsAddButton
+                  disabled={savingSupplier || supplierDraftOpen}
+                  onClick={() => setSupplierDraftOpen(true)}
+                >
+                  {t("modal.addVendor")}
+                </LineItemsAddButton>
+              </LineItemsAddBar>
             </div>
           </DetailRelatedSection>
         ) : null}

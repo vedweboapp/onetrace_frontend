@@ -74,8 +74,8 @@ export type LabourRate = {
 
 export type LabourRateCreatePayload = {
   name: string;
-  rate: number;
-  rate_unit: LabourRateUnit;
+  rate?: number;
+  rate_unit?: LabourRateUnit;
   base_pay_per_hour?: number | null;
   benefit_cost_per_hour_type?: LabourChargeType | null;
   benefit_cost_per_hour?: number | null;

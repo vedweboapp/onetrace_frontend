@@ -220,14 +220,11 @@ export function ItemFormScreen({ mode, itemId }: Props) {
 
   const labourRateOptions = React.useMemo(
     () =>
-      labourRates.map((r) => {
-        const unit = r.rate_unit === "per_day" ? "day" : r.rate_unit === "fixed" ? "fixed" : "hr";
-        return {
-          value: String(r.id),
-          label: `${r.name} (${formatMoneyValue(r.rate)} / ${unit})`,
-        };
-      }),
-    [labourRates, formatMoneyValue],
+      labourRates.map((r) => ({
+        value: String(r.id),
+        label: r.name,
+      })),
+    [labourRates],
   );
 
   const [unitType, setUnitType] = React.useState("");
@@ -729,9 +726,10 @@ export function ItemFormScreen({ mode, itemId }: Props) {
           </div>
         ) : (
           <form id="item-form-screen" className="dashboard-form-body" onSubmit={(e) => void submit(e)}>
+            <div className="form-fixed-fields flex flex-col gap-6 xl:flex-row xl:items-start">
+              <div className="flex min-w-0 flex-1 flex-col gap-7 xl:max-w-[54rem]">
             {!isService ? (
-              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
-                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                <FormFieldRow cols="2" from="md">
                   <FieldGroup label={tModal("name")} htmlFor={nameId} required>
                     <input
                       id={nameId}
@@ -828,10 +826,7 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       className="w-full"
                     />
                   </FieldGroup>
-                </div>
-
-                <ItemMediaUploadCard value={media} onChange={setMedia} disabled={submitting} />
-              </div>
+                </FormFieldRow>
             ) : null}
 
             <FormFieldRow cols="2" from="md">
@@ -1266,42 +1261,6 @@ export function ItemFormScreen({ mode, itemId }: Props) {
 
             {!isService ? (
               <>
-                {mode === "edit" ? (
-                  <div className="space-y-2">
-                    <ItemSuppliersTable
-                      value={vendorIds}
-                      onChange={setVendorIds}
-                      options={vendorOptions}
-                      fallbackLabels={vendorFallbackLabels}
-                      disabled={submitting}
-                      title={tModal("vendors")}
-                      countLabel={tModal("vendorCount", { count: vendorIds.filter(Boolean).length })}
-                      columnLabel={tModal("vendorColumn")}
-                      typeColumnLabel={tModal("vendorTypeColumn")}
-                      emailColumnLabel={tModal("vendorEmailColumn")}
-                      phoneColumnLabel={tModal("vendorPhoneColumn")}
-                      placeholder={tModal("vendorsPlaceholder")}
-                      addLabel={tModal("addVendor")}
-                      removeLabel={tModal("removeVendor")}
-                      quickCreate={
-                        vendorQuickCreate.onAdd
-                          ? {
-                              addAriaLabel: vendorQuickCreate.addAriaLabel,
-                              addLabel: vendorQuickCreate.addLabel,
-                              onCreate: (rowIndex) => {
-                                pendingVendorRowRef.current = rowIndex;
-                                vendorQuickCreate.onAdd?.();
-                              },
-                            }
-                          : undefined
-                      }
-                    />
-                    {vendorsError ? (
-                      <p className="mt-1.5 text-sm text-amber-700 dark:text-amber-300">{vendorsError}</p>
-                    ) : null}
-                  </div>
-                ) : null}
-
                 <FormSubsection title={tModal("fulfilmentDetails")}>
                   <FormFieldRow cols="2" from="md" className="gap-4">
                     <FieldGroup label={tModal("dimensions")} htmlFor="item-dimensions">
@@ -1349,6 +1308,13 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                 </FormSubsection>
               </>
             ) : null}
+              </div>
+              {!isService ? (
+                <aside className="order-first w-full max-w-[26rem] shrink-0 xl:sticky xl:top-4 xl:order-none xl:w-[22rem]">
+                  <ItemMediaUploadCard value={media} onChange={setMedia} disabled={submitting} />
+                </aside>
+              ) : null}
+            </div>
           </form>
         )}
       </SurfaceShell>

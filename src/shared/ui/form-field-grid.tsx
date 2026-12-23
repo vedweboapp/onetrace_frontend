@@ -38,6 +38,7 @@ export function FormFieldRow({
   return (
     <div className="form-fields-host">
       <div
+        data-cols={cols}
         className={cn(
           "form-field-row grid w-full min-w-0 gap-x-8 gap-y-[var(--form-field-row-gap-y,1.625rem)]",
           maxWidth,

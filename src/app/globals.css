@@ -359,6 +359,28 @@ html[data-font-size] thead.data-table-head,
   }
 }
 
+/* Fields beside a media card (Item / Prebuild): fixed input widths, spare space stays on the right. */
+.form-fixed-fields {
+  --form-label-col: calc(8.5rem * var(--dash-type-scale, 1));
+}
+
+.form-fixed-fields .form-field-row {
+  max-width: 54rem;
+  column-gap: 1.5rem;
+}
+
+@container form-fields (min-width: 46rem) {
+  .form-fixed-fields .form-field-row[data-cols="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@container form-fields (max-width: 45.99rem) {
+  .form-fixed-fields .field-group:not(.detail-field) {
+    max-width: 34rem;
+  }
+}
+
 /* Personal profile contact: emails | phones side-by-side only when wide enough. */
 @container form-fields (min-width: 42rem) {
   .profile-contact-columns {

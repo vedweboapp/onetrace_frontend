@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ScanBarcode } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import {
@@ -11,6 +12,8 @@ import { updateItemAttachments } from "@/features/items/api/item.api";
 import { ITEM_PATHS } from "@/features/items/api/item.paths";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
 import { ItemDetailBody } from "@/features/items/components/item-detail-body";
+import { useBarcodeJobsStore } from "@/features/items/store/barcode-jobs.store";
+import { BarcodePrintTemplateModal } from "@/features/items/components/barcode-print-template-modal";
 import { CompositeItemAttachmentsTab } from "./composite-item-attachments-tab";
 import { AUDIT_TRAIL_MODULES } from "@/features/audit-trails/constants/audit-trail-modules";
 import { EntityAuditTimeline } from "@/features/audit-trails/components/entity-audit-timeline";
@@ -26,7 +29,7 @@ import {
 import { routes } from "@/shared/config/routes";
 import { toastSuccess } from "@/shared/feedback/app-toast";
 import { useTabOrderStorageKey } from "@/shared/hooks/use-tab-order-storage-key";
-import { ConfirmDialog, type AppTabItem } from "@/shared/ui";
+import { AppButton, ConfirmDialog, type AppTabItem } from "@/shared/ui";
 import {
   DetailBusinessCard,
   DetailBusinessCardAvatar,
@@ -52,6 +55,10 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [detailForDelete, setDetailForDelete] = React.useState<CompositeItem | null>(null);
+  const barcodeStarting = useBarcodeJobsStore((s) => s.starting);
+  const startBarcodeGeneration = useBarcodeJobsStore((s) => s.startGeneration);
+  const [barcodeModalOpen, setBarcodeModalOpen] = React.useState(false);
+  const [barcodeTargetId, setBarcodeTargetId] = React.useState<number | null>(null);
 
   async function confirmDelete() {
     if (!detailForDelete) return;
@@ -140,29 +147,65 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
         />
       }
       actions={({ detail, listBack }) => (
-        <EntityDetailDeleteEditActions
-          deleteLabel={t("delete")}
-          onDelete={() => {
-            setDetailForDelete(detail);
-            setDeleteOpen(true);
-          }}
-          label={t("edit")}
-          listBack={listBack}
-          fallbackRoute={routes.dashboard.compositeItems}
-        />
+        <div className="flex items-center gap-2">
+          <AppButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            loading={barcodeStarting}
+            disabled={barcodeStarting}
+            onClick={() => {
+              setBarcodeTargetId(detail.id);
+              setBarcodeModalOpen(true);
+            }}
+          >
+            <ScanBarcode className="size-3.5" aria-hidden />
+            {tItems("barcode.generateSingle")}
+          </AppButton>
+          <EntityDetailDeleteEditActions
+            deleteLabel={t("delete")}
+            onDelete={() => {
+              setDetailForDelete(detail);
+              setDeleteOpen(true);
+            }}
+            label={t("edit")}
+            listBack={listBack}
+            fallbackRoute={routes.dashboard.compositeItems}
+          />
+        </div>
       )}
       footer={
-        <ConfirmDialog
-          open={deleteOpen}
-          onClose={() => (!deleting ? setDeleteOpen(false) : undefined)}
-          onConfirm={() => void confirmDelete()}
-          title={t("deleteConfirmTitle")}
-          body={t("deleteConfirmBody")}
-          highlight={detailForDelete?.name}
-          confirmLabel={t("confirmDelete")}
-          cancelLabel={t("modal.cancel")}
-          isBusy={deleting}
-        />
+        <>
+          <BarcodePrintTemplateModal
+            open={barcodeModalOpen}
+            itemCount={1}
+            loading={barcodeStarting}
+            onClose={() => setBarcodeModalOpen(false)}
+            onConfirm={(template) => {
+              setBarcodeModalOpen(false);
+              if (barcodeTargetId == null) return;
+              void startBarcodeGeneration(
+                [barcodeTargetId],
+                {
+                  readyToast: tItems("barcode.readyToast"),
+                  failedToast: tItems("barcode.failedToast"),
+                },
+                template,
+              );
+            }}
+          />
+          <ConfirmDialog
+            open={deleteOpen}
+            onClose={() => (!deleting ? setDeleteOpen(false) : undefined)}
+            onConfirm={() => void confirmDelete()}
+            title={t("deleteConfirmTitle")}
+            body={t("deleteConfirmBody")}
+            highlight={detailForDelete?.name}
+            confirmLabel={t("confirmDelete")}
+            cancelLabel={t("modal.cancel")}
+            isBusy={deleting}
+          />
+        </>
       }
     >
       {({ detail, dateFmt, retry }) =>

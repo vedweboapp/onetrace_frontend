@@ -124,7 +124,16 @@ type ComponentRow = {
   sellingPrice?: string;
   discount?: string;
   discountType?: "percentage" | "fixed";
+  salesTaxCodeId?: string;
   salesTaxRate?: string;
+  /** Optional inline overrides for Labour rows (Base Pay/hr stays read-only). */
+  benefitCost?: string;
+  benefitType?: "percentage" | "fixed";
+  marginCost?: string;
+  marginType?: "percentage" | "fixed";
+  otherCost?: string;
+  otherType?: "percentage" | "fixed";
+  clientCharge?: string;
 };
 
 type AttachmentDraft = {
@@ -409,21 +418,31 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
   const partsRows = React.useMemo(() => rows.filter((r) => rowKind(r) === "parts"), [rows, rowKind]);
   const labourRows = React.useMemo(() => rows.filter((r) => rowKind(r) === "labour"), [rows, rowKind]);
   const activeRows = componentTab === "labour" ? labourRows : partsRows;
-  const partColumns = React.useMemo(
-    () =>
-      compositePartColumns(
-        {
-          name: tModal("partName"),
-          costPrice: tModal("partCostPrice"),
-          sellPrice: tModal("partSellPrice"),
-          markup: tModal("partMarkup"),
-          quantity: tModal("componentQuantity"),
-          installHours: tModal("partInstallHours"),
-        },
-        { nameRequired: true, mode: componentTab },
-      ),
-    [tModal, componentTab],
-  );
+  const partColumns = React.useMemo(() => {
+    if (componentTab === "labour") {
+      return [
+        { id: "name", header: tModal("partName"), required: true, width: "w-[14rem]" },
+        { id: "basePay", header: "Base Pay/hr", width: "w-[8rem]", align: "right" as const },
+        { id: "benefit", header: "Benefit/hr", width: "w-[9.5rem]", align: "right" as const },
+        { id: "margin", header: "Margin/hr", width: "w-[9.5rem]", align: "right" as const },
+        { id: "other", header: "Other/hr", width: "w-[9.5rem]", align: "right" as const },
+        { id: "clientCharge", header: "Client Charge/hr", width: "w-[9rem]", align: "right" as const },
+        { id: "hours", header: tModal("partInstallHours"), width: "w-[6.5rem]", align: "center" as const },
+        { id: "total", header: "Total", width: "w-[8rem]", align: "right" as const },
+      ];
+    }
+    return compositePartColumns(
+      {
+        name: tModal("partName"),
+        costPrice: tModal("partCostPrice"),
+        sellPrice: tModal("partSellPrice"),
+        markup: tModal("partMarkup"),
+        quantity: tModal("componentQuantity"),
+        installHours: tModal("partInstallHours"),
+      },
+      { nameRequired: true, mode: componentTab },
+    );
+  }, [tModal, componentTab]);
 
   const draftReturnTo = React.useMemo(() => {
     const qs = searchParams.toString();
@@ -1235,8 +1254,9 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
           </div>
         ) : (
           <form id="composite-item-form-screen" className="dashboard-form-body" onSubmit={(e) => void submit(e)}>
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="form-fixed-fields flex flex-col gap-6 xl:flex-row xl:items-start">
+              <div className="flex min-w-0 flex-1 flex-col gap-7 xl:max-w-[54rem]">
+              <FormFieldRow cols="2" from="md">
                 <FieldGroup label={tModal("name")} htmlFor={nameId} required>
                   <input
                     id={nameId}
@@ -1329,10 +1349,8 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                     className="w-full"
                   />
                 </FieldGroup>
-              </div>
-              <ItemMediaUploadCard value={media} onChange={setMedia} disabled={submitting} />
-            </div>
-            <FormFieldRow cols="2" from="md" className="gap-4">
+              </FormFieldRow>
+            <FormFieldRow cols="2" from="md">
               <FieldGroup label={tModal("unitType")} htmlFor={unitId}>
                 <CheckmarkSelect
                   id={unitId}
@@ -1364,8 +1382,6 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                   disabled={submitting}
                 />
               </FieldGroup>
-            </FormFieldRow>
-            <FormFieldRow cols="2" from="md" className="gap-4">
               <FieldGroup label={tModal("installationType")}>
                 {installationTypesError ? (
                   <p className="mb-1.5 text-sm text-amber-700 dark:text-amber-300">{installationTypesError}</p>
@@ -1430,10 +1446,15 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                 </FieldGroup>
               </FormFieldRow>
             </FormSubsection>
+              </div>
+              <aside className="order-first w-full max-w-[26rem] shrink-0 xl:sticky xl:top-4 xl:order-none xl:w-[22rem]">
+                <ItemMediaUploadCard value={media} onChange={setMedia} disabled={submitting} />
+              </aside>
+            </div>
             <div className="space-y-2">
               {itemsError ? <p className="text-sm text-amber-700 dark:text-amber-300">{itemsError}</p> : null}
               <LineItemsCard
-                title={componentTab === "labour" ? "Labour" : tModal("components")}
+                title="Parts & Labour"
                 count={
                   componentTab === "labour"
                     ? `${labourRows.filter((r) => r.child_item).length} labour`
@@ -1513,7 +1534,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                   })}
                 </div>
                 <LineItemsTable
-                  minWidth="min-w-[46rem]"
+                  minWidth={componentTab === "labour" ? "min-w-[78rem]" : "min-w-[68rem]"}
                   columns={partColumns}
                 >
                   {activeRows.map((r) => (
@@ -1558,12 +1579,21 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                         const discStr = r.discount ?? "";
                         const discNum = Number(discStr);
                         const itemTaxObj = partItem?.sales_tax_code;
-                        const defaultTaxRate =
-                          itemTaxObj && typeof itemTaxObj === "object" && itemTaxObj.rate != null
-                            ? String(itemTaxObj.rate)
-                            : "";
-                        const taxStr = r.salesTaxRate ?? defaultTaxRate;
-                        const taxNum = Number(taxStr);
+                        const defaultTaxId =
+                          itemTaxObj && typeof itemTaxObj === "object" && itemTaxObj.id != null
+                            ? String(itemTaxObj.id)
+                            : typeof itemTaxObj === "number"
+                              ? String(itemTaxObj)
+                              : "";
+                        const selectedTaxId = r.salesTaxCodeId !== undefined ? r.salesTaxCodeId : defaultTaxId;
+                        const matchedTax = selectedTaxId
+                          ? taxCodes.find((tc) => String(tc.id) === selectedTaxId)
+                          : undefined;
+                        const taxNum = matchedTax
+                          ? Number(matchedTax.rate)
+                          : selectedTaxId && itemTaxObj && typeof itemTaxObj === "object" && itemTaxObj.rate != null
+                            ? Number(itemTaxObj.rate)
+                            : 0;
                         const sub = (Number.isFinite(sellNum) ? sellNum : 0) * qtyNum;
                         const discAmt =
                           Number.isFinite(discNum) && discNum > 0
@@ -1577,7 +1607,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
 
                         return (
                           <>
-                            <LineItemsCell align="right" className="tabular-nums text-slate-600 dark:text-slate-400">
+                            <LineItemsCell align="right" className="whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-400">
                               {hasUnitPrice ? `$ ${unitPrice.toFixed(2)}` : "—"}
                             </LineItemsCell>
                             <LineItemsCell align="right">
@@ -1632,6 +1662,20 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                             </LineItemsCell>
                             <LineItemsCell align="right">
                               <div className="flex h-8 items-stretch">
+                                <NumericInput
+                                  size="sm"
+                                  maxDecimals={2}
+                                  value={discStr}
+                                  disabled={submitting || !partItem}
+                                  aria-label="Discount"
+                                  placeholder="0"
+                                  onChange={(nextDisc) =>
+                                    setRows((prev) =>
+                                      prev.map((x) => (x.id === r.id ? { ...x, discount: nextDisc } : x)),
+                                    )
+                                  }
+                                  className="!h-8 w-full rounded-r-none text-right tabular-nums"
+                                />
                                 <select
                                   aria-label="Discount type"
                                   value={discType}
@@ -1645,69 +1689,267 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       ),
                                     )
                                   }
-                                  className="h-full rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-1.5 text-xs text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  className="h-full shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                                 >
                                   <option value="percentage">%</option>
-                                  <option value="fixed">Fixed</option>
+                                  <option value="fixed">$</option>
                                 </select>
-                                <NumericInput
-                                  size="sm"
-                                  maxDecimals={2}
-                                  value={discStr}
-                                  disabled={submitting || !partItem}
-                                  aria-label="Discount"
-                                  onChange={(nextDisc) =>
-                                    setRows((prev) =>
-                                      prev.map((x) => (x.id === r.id ? { ...x, discount: nextDisc } : x)),
-                                    )
-                                  }
-                                  className="!h-8 w-full rounded-l-none text-right tabular-nums"
-                                />
                               </div>
                             </LineItemsCell>
                             <LineItemsCell align="right">
-                              <div className="relative">
-                                <NumericInput
-                                  maxDecimals={2}
-                                  value={taxStr}
-                                  disabled={submitting || !partItem}
-                                  aria-label="Sales Tax"
-                                  onChange={(nextTax) =>
-                                    setRows((prev) =>
-                                      prev.map((x) => (x.id === r.id ? { ...x, salesTaxRate: nextTax } : x)),
-                                    )
-                                  }
-                                  className="h-8 w-full pr-5 text-right tabular-nums"
-                                />
-                                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">
-                                  %
-                                </span>
-                              </div>
+                              <CheckmarkSelect
+                                listLabel="Sales Tax"
+                                buttonAriaLabel="Sales Tax"
+                                options={salesTaxOptions}
+                                value={selectedTaxId}
+                                onChange={(nextTaxId) =>
+                                  setRows((prev) =>
+                                    prev.map((x) => (x.id === r.id ? { ...x, salesTaxCodeId: nextTaxId } : x)),
+                                  )
+                                }
+                                emptyLabel="Select tax"
+                                disabled={submitting || !partItem}
+                                portaled
+                                searchable
+                                clearable
+                                className="w-full [&_button]:!h-8 [&_button]:!min-h-8 [&_button]:!py-0 [&_button]:text-xs"
+                              />
                             </LineItemsCell>
-                            <LineItemsCell align="right" className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                            <LineItemsCell align="right" className="whitespace-nowrap font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                               {partItem ? `$ ${rowTotal.toFixed(2)}` : "—"}
                             </LineItemsCell>
                           </>
                         );
-                      })() : (
-                        <>
-                          <CompositeLabourPriceCells item={itemById.get(r.child_item)} />
-                          <LineItemsCell align="center">
-                            <NumericInput
-                              maxDecimals={2}
-                              value={r.quantity}
-                              disabled={submitting}
-                              aria-label={tModal("partInstallHours")}
-                              onChange={(next) =>
-                                setRows((prev) =>
-                                  prev.map((x) => (x.id === r.id ? { ...x, quantity: next, hoursAuto: false } : x)),
-                                )
-                              }
-                              className="h-8 w-20 text-center tabular-nums"
-                            />
-                          </LineItemsCell>
-                        </>
-                      )}
+                      })() : (() => {
+                        const labItem = itemById.get(r.child_item);
+                        const basePay = labItem ? Number(labItem.base_pay_per_hour ?? labItem.cost_price) : Number.NaN;
+                        const hasBase = Number.isFinite(basePay);
+                        const baseN = hasBase && basePay >= 0 ? basePay : 0;
+                        const bType: "percentage" | "fixed" =
+                          r.benefitType ?? (labItem?.benefit_cost_per_hour_type === "fixed" ? "fixed" : "percentage");
+                        const bVal =
+                          r.benefitCost ?? (labItem?.benefit_cost_per_hour != null ? String(labItem.benefit_cost_per_hour) : "");
+                        const mType: "percentage" | "fixed" =
+                          r.marginType ?? (labItem?.margin_cost_per_hour_type === "fixed" ? "fixed" : "percentage");
+                        const mVal =
+                          r.marginCost ?? (labItem?.margin_cost_per_hour != null ? String(labItem.margin_cost_per_hour) : "");
+                        const oType: "percentage" | "fixed" =
+                          r.otherType ?? (labItem?.other_charges_per_hour_type === "fixed" ? "fixed" : "percentage");
+                        const oVal =
+                          r.otherCost ?? (labItem?.other_charges_per_hour != null ? String(labItem.other_charges_per_hour) : "");
+                        const recomputeClient = (
+                          bt: "percentage" | "fixed",
+                          bv: string,
+                          mt: "percentage" | "fixed",
+                          mv: string,
+                          ot: "percentage" | "fixed",
+                          ov: string,
+                        ) => {
+                          const add = (t: "percentage" | "fixed", v: string) => {
+                            const n = Number(v);
+                            if (!Number.isFinite(n) || n <= 0) return 0;
+                            return t === "percentage" ? (baseN * n) / 100 : n;
+                          };
+                          const tot = baseN + add(bt, bv) + add(mt, mv) + add(ot, ov);
+                          return tot > 0 ? tot.toFixed(2) : "";
+                        };
+                        const clientStr =
+                          r.clientCharge ??
+                          (labItem?.client_charge_per_hour != null
+                            ? String(labItem.client_charge_per_hour)
+                            : labItem?.selling_price != null
+                              ? String(labItem.selling_price)
+                              : "");
+                        const clientNum = Number(clientStr);
+                        const hrsNum = Math.max(0, Number.parseFloat(r.quantity) || 0);
+                        const labTotal = (Number.isFinite(clientNum) ? clientNum : 0) * hrsNum;
+
+                        return (
+                          <>
+                            <LineItemsCell align="right" className="whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-400">
+                              {hasBase ? `$ ${basePay.toFixed(2)}` : "—"}
+                            </LineItemsCell>
+                            <LineItemsCell align="right">
+                              <div className="flex h-8 items-stretch">
+                                <NumericInput
+                                  size="sm"
+                                  maxDecimals={2}
+                                  value={bVal}
+                                  disabled={submitting || !labItem}
+                                  aria-label="Benefit/hr"
+                                  placeholder="0"
+                                  onChange={(next) =>
+                                    setRows((prev) =>
+                                      prev.map((x) =>
+                                        x.id === r.id
+                                          ? {
+                                              ...x,
+                                              benefitCost: next,
+                                              clientCharge: recomputeClient(bType, next, mType, mVal, oType, oVal),
+                                            }
+                                          : x,
+                                      ),
+                                    )
+                                  }
+                                  className="!h-8 w-full rounded-r-none text-right tabular-nums"
+                                />
+                                <select
+                                  aria-label="Benefit type"
+                                  value={bType}
+                                  disabled={submitting || !labItem}
+                                  onChange={(e) => {
+                                    const nt = e.target.value === "fixed" ? "fixed" : "percentage";
+                                    setRows((prev) =>
+                                      prev.map((x) =>
+                                        x.id === r.id
+                                          ? {
+                                              ...x,
+                                              benefitType: nt,
+                                              clientCharge: recomputeClient(nt, bVal, mType, mVal, oType, oVal),
+                                            }
+                                          : x,
+                                      ),
+                                    );
+                                  }}
+                                  className="h-full shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                >
+                                  <option value="percentage">%</option>
+                                  <option value="fixed">$</option>
+                                </select>
+                              </div>
+                            </LineItemsCell>
+                            <LineItemsCell align="right">
+                              <div className="flex h-8 items-stretch">
+                                <NumericInput
+                                  size="sm"
+                                  maxDecimals={2}
+                                  value={mVal}
+                                  disabled={submitting || !labItem}
+                                  aria-label="Margin/hr"
+                                  placeholder="0"
+                                  onChange={(next) =>
+                                    setRows((prev) =>
+                                      prev.map((x) =>
+                                        x.id === r.id
+                                          ? {
+                                              ...x,
+                                              marginCost: next,
+                                              clientCharge: recomputeClient(bType, bVal, mType, next, oType, oVal),
+                                            }
+                                          : x,
+                                      ),
+                                    )
+                                  }
+                                  className="!h-8 w-full rounded-r-none text-right tabular-nums"
+                                />
+                                <select
+                                  aria-label="Margin type"
+                                  value={mType}
+                                  disabled={submitting || !labItem}
+                                  onChange={(e) => {
+                                    const nt = e.target.value === "fixed" ? "fixed" : "percentage";
+                                    setRows((prev) =>
+                                      prev.map((x) =>
+                                        x.id === r.id
+                                          ? {
+                                              ...x,
+                                              marginType: nt,
+                                              clientCharge: recomputeClient(bType, bVal, nt, mVal, oType, oVal),
+                                            }
+                                          : x,
+                                      ),
+                                    );
+                                  }}
+                                  className="h-full shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                >
+                                  <option value="percentage">%</option>
+                                  <option value="fixed">$</option>
+                                </select>
+                              </div>
+                            </LineItemsCell>
+                            <LineItemsCell align="right">
+                              <div className="flex h-8 items-stretch">
+                                <NumericInput
+                                  size="sm"
+                                  maxDecimals={2}
+                                  value={oVal}
+                                  disabled={submitting || !labItem}
+                                  aria-label="Other/hr"
+                                  placeholder="0"
+                                  onChange={(next) =>
+                                    setRows((prev) =>
+                                      prev.map((x) =>
+                                        x.id === r.id
+                                          ? {
+                                              ...x,
+                                              otherCost: next,
+                                              clientCharge: recomputeClient(bType, bVal, mType, mVal, oType, next),
+                                            }
+                                          : x,
+                                      ),
+                                    )
+                                  }
+                                  className="!h-8 w-full rounded-r-none text-right tabular-nums"
+                                />
+                                <select
+                                  aria-label="Other type"
+                                  value={oType}
+                                  disabled={submitting || !labItem}
+                                  onChange={(e) => {
+                                    const nt = e.target.value === "fixed" ? "fixed" : "percentage";
+                                    setRows((prev) =>
+                                      prev.map((x) =>
+                                        x.id === r.id
+                                          ? {
+                                              ...x,
+                                              otherType: nt,
+                                              clientCharge: recomputeClient(bType, bVal, mType, mVal, nt, oVal),
+                                            }
+                                          : x,
+                                      ),
+                                    );
+                                  }}
+                                  className="h-full shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                >
+                                  <option value="percentage">%</option>
+                                  <option value="fixed">$</option>
+                                </select>
+                              </div>
+                            </LineItemsCell>
+                            <LineItemsCell align="right">
+                              <NumericInput
+                                size="sm"
+                                maxDecimals={2}
+                                value={clientStr}
+                                disabled={submitting || !labItem}
+                                aria-label="Client Charge/hr"
+                                onChange={(next) =>
+                                  setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, clientCharge: next } : x)))
+                                }
+                                className="!h-8 w-full text-right tabular-nums"
+                              />
+                            </LineItemsCell>
+                            <LineItemsCell align="center">
+                              <NumericInput
+                                size="sm"
+                                maxDecimals={2}
+                                value={r.quantity}
+                                disabled={submitting}
+                                aria-label={tModal("partInstallHours")}
+                                onChange={(next) =>
+                                  setRows((prev) =>
+                                    prev.map((x) => (x.id === r.id ? { ...x, quantity: next, hoursAuto: false } : x)),
+                                  )
+                                }
+                                className="!h-8 w-20 text-center tabular-nums"
+                              />
+                            </LineItemsCell>
+                            <LineItemsCell align="right" className="whitespace-nowrap font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                              {labItem ? `$ ${labTotal.toFixed(2)}` : "—"}
+                            </LineItemsCell>
+                          </>
+                        );
+                      })()}
                       <LineItemsRemoveCell
                         label={tModal("removeComponent")}
                         disabled={submitting || (componentTab === "parts" && rows.length <= 1)}
@@ -1739,7 +1981,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                     const isLab = it.item_type === "service";
                     const q = Math.max(0, Number.parseFloat(r.quantity) || 0);
                     if (isLab) {
-                      const rate = Number(it.client_charge_per_hour ?? it.selling_price) || 0;
+                      const rate = Number(r.clientCharge ?? it.client_charge_per_hour ?? it.selling_price) || 0;
                       subTotal += rate * q;
                       continue;
                     }
@@ -1752,9 +1994,19 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                     discountTotal += dAmt;
                     const afterDisc = Math.max(0, lineSub - dAmt);
                     const itemTax = it.sales_tax_code;
-                    const defaultTax =
-                      itemTax && typeof itemTax === "object" && itemTax.rate != null ? Number(itemTax.rate) : 0;
-                    const tRate = r.salesTaxRate !== undefined ? Number(r.salesTaxRate) || 0 : defaultTax;
+                    const defaultTaxId =
+                      itemTax && typeof itemTax === "object" && itemTax.id != null
+                        ? String(itemTax.id)
+                        : typeof itemTax === "number"
+                          ? String(itemTax)
+                          : "";
+                    const selTaxId = r.salesTaxCodeId !== undefined ? r.salesTaxCodeId : defaultTaxId;
+                    const foundTax = selTaxId ? taxCodes.find((tc) => String(tc.id) === selTaxId) : undefined;
+                    const tRate = foundTax
+                      ? Number(foundTax.rate) || 0
+                      : selTaxId && itemTax && typeof itemTax === "object" && itemTax.rate != null
+                        ? Number(itemTax.rate) || 0
+                        : 0;
                     if (tRate > 0) taxTotal += (afterDisc * tRate) / 100;
                   }
                   const extraDiscVal = Number(summaryDiscount) || 0;
@@ -1765,12 +2017,44 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                         : (Math.max(0, subTotal - discountTotal) * extraDiscVal) / 100
                       : 0;
                   const totalDiscount = discountTotal + extraDiscAmt;
-                  const adjNum = Number(summaryAdjustment);
-                  const adjustmentVal = Number.isFinite(adjNum) ? adjNum : 0;
-                  const grandTotal = Math.max(0, subTotal - totalDiscount) + taxTotal + adjustmentVal;
+                  const grandTotal = Math.max(0, subTotal - totalDiscount) + taxTotal;
                   return (
-                    <div className="flex justify-end border-t border-slate-200 bg-white px-4 py-4 dark:border-slate-800 dark:bg-slate-950">
-                      <div className="w-full max-w-md rounded-xl border border-slate-200/80 bg-slate-50/90 p-5 dark:border-slate-800 dark:bg-slate-900/60">
+                    <div className="flex flex-col gap-6 border-t border-slate-200 bg-white px-4 py-4 lg:flex-row lg:items-start lg:justify-between dark:border-slate-800 dark:bg-slate-950">
+                      <div className="form-fixed-fields w-full min-w-0 lg:max-w-[30rem]">
+                        <FormFieldRow cols="1">
+                          <FieldGroup label={tModal("costPrice")} htmlFor={costId} required>
+                            <MoneyInput
+                              id={costId}
+                              type="number"
+                              inputMode="decimal"
+                              value={cost}
+                              onChange={(e) => {
+                                costManualRef.current = true;
+                                setCost(e.target.value);
+                              }}
+                              disabled={submitting}
+                              min={0}
+                              step="0.01"
+                            />
+                          </FieldGroup>
+                          <FieldGroup label={tModal("sellingPrice")} htmlFor={sellId} required>
+                            <MoneyInput
+                              id={sellId}
+                              type="number"
+                              inputMode="decimal"
+                              value={sell}
+                              onChange={(e) => {
+                                sellManualRef.current = true;
+                                setSell(e.target.value);
+                              }}
+                              disabled={submitting}
+                              min={0}
+                              step="0.01"
+                            />
+                          </FieldGroup>
+                        </FormFieldRow>
+                      </div>
+                      <div className="w-full max-w-md shrink-0 rounded-xl border border-slate-200/80 bg-slate-50/90 p-5 lg:ml-auto dark:border-slate-800 dark:bg-slate-900/60">
                         <div className="space-y-3.5 text-sm">
                           <div className="flex items-center justify-between gap-4">
                             <span className="font-semibold text-slate-900 dark:text-slate-100">Sub Total</span>
@@ -1810,25 +2094,6 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3">
-                            <span className="inline-flex items-center rounded-md border border-dashed border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
-                              Adjustment
-                            </span>
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={summaryAdjustment}
-                              disabled={submitting}
-                              placeholder="0.00"
-                              aria-label="Adjustment"
-                              onChange={(e) => setSummaryAdjustment(e.target.value)}
-                              className={cn(surfaceInputClassName, "!h-8 w-full text-right tabular-nums")}
-                            />
-                            <span className="min-w-[4.5rem] text-right tabular-nums text-slate-700 dark:text-slate-200">
-                              $ {adjustmentVal.toFixed(2)}
-                            </span>
-                          </div>
-
                           <div className="flex items-center justify-between gap-4">
                             <span className="text-slate-600 dark:text-slate-300">Tax</span>
                             <span className="tabular-nums text-slate-700 dark:text-slate-200">
@@ -1849,40 +2114,6 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                 })()}
               </LineItemsCard>
               {componentsInvalid ? <FieldErrorText>{tModal("atLeastOneComponentError")}</FieldErrorText> : null}
-            </div>
-            <div className="space-y-3">
-              <FormFieldRow cols="2" from="md" className="gap-4">
-                <FieldGroup label={tModal("costPrice")} htmlFor={costId} required>
-                  <MoneyInput
-                    id={costId}
-                    type="number"
-                    inputMode="decimal"
-                    value={cost}
-                    onChange={(e) => {
-                      costManualRef.current = true;
-                      setCost(e.target.value);
-                    }}
-                    disabled={submitting}
-                    min={0}
-                    step="0.01"
-                  />
-                </FieldGroup>
-                <FieldGroup label={tModal("sellingPrice")} htmlFor={sellId} required>
-                  <MoneyInput
-                    id={sellId}
-                    type="number"
-                    inputMode="decimal"
-                    value={sell}
-                    onChange={(e) => {
-                      sellManualRef.current = true;
-                      setSell(e.target.value);
-                    }}
-                    disabled={submitting}
-                    min={0}
-                    step="0.01"
-                  />
-                </FieldGroup>
-              </FormFieldRow>
             </div>
           </form>
         )}

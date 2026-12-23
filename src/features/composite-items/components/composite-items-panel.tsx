@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, ScanBarcode, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -53,6 +53,8 @@ import {
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
 import { useOrgNumber } from "@/shared/number/use-org-number";
 import { MaterialsCatalogueTabs } from "@/features/items/components/materials-catalogue-tabs";
+import { useBarcodeJobsStore } from "@/features/items/store/barcode-jobs.store";
+import { BarcodePrintTemplateModal } from "@/features/items/components/barcode-print-template-modal";
 import { routes } from "@/shared/config/routes";
 
 function installationTypeCell(row: CompositeItem) {
@@ -84,6 +86,7 @@ export function CompositeItemsPanel({
 }: CompositeItemsPanelProps = {}) {
   const t = useTranslations("Dashboard.compositeItems");
   const tList = useTranslations("Dashboard.list");
+  const tItems = useTranslations("Dashboard.items");
   const tDraft = useTranslations("Dashboard.quotations.draft");
   const [embeddedSelectedIds, setEmbeddedSelectedIds] = React.useState<Set<number>>(() => new Set());
   const { formatMoneyValue: moneyDisplay } = useOrgCurrency();
@@ -138,6 +141,9 @@ export function CompositeItemsPanel({
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deletingItem, setDeletingItem] = React.useState<CompositeItem | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const barcodeStarting = useBarcodeJobsStore((s) => s.starting);
+  const startBarcodeGeneration = useBarcodeJobsStore((s) => s.startGeneration);
+  const [barcodeModalOpen, setBarcodeModalOpen] = React.useState(false);
 
   const [groupOptions, setGroupOptions] = React.useState<{ value: string; label: string }[]>([]);
   const [installationTypeOptions, setInstallationTypeOptions] = React.useState<
@@ -493,8 +499,39 @@ export function CompositeItemsPanel({
           config={mass.config}
           updateFields={mass.updateFields}
           onSuccess={mass.handleMassSuccess}
+          extraActions={
+            <AppButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={barcodeStarting}
+              disabled={barcodeStarting}
+              onClick={() => setBarcodeModalOpen(true)}
+            >
+              <ScanBarcode className="size-3.5" aria-hidden />
+              {tItems("barcode.generate")}
+            </AppButton>
+          }
         />
       ) : null}
+
+      <BarcodePrintTemplateModal
+        open={barcodeModalOpen}
+        itemCount={mass.selectedIds.length}
+        loading={barcodeStarting}
+        onClose={() => setBarcodeModalOpen(false)}
+        onConfirm={(template) => {
+          setBarcodeModalOpen(false);
+          void startBarcodeGeneration(
+            mass.selectedIds,
+            {
+              readyToast: tItems("barcode.readyToast"),
+              failedToast: tItems("barcode.failedToast"),
+            },
+            template,
+          );
+        }}
+      />
 
       <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome, { embedded })}>
         {embedded ? (

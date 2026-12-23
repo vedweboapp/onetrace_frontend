@@ -1,25 +1,23 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Power, PowerOff, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Power, PowerOff, Star, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/core/utils/http.util";
 import { EntityDataTable, entityCol } from "@/shared/components/entity";
 import { getApiErrorDisplayMessage, toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { reportLocalFormSubmitApiError } from "@/shared/form";
-import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
 import { useOrgCurrency } from "@/shared/money/use-org-currency";
-import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 import { getListPageRange } from "@/shared/utils/list-pagination-range.util";
 import {
   AddButton,
   AppButton,
-  AppModal,
   ConfirmDialog,
   DashboardLoadErrorState,
   DataTablePaginationBar,
   DataTableRowActionsMenu,
   FieldGroup,
+  FormFieldRow,
   ListPageEmptyStates,
   ListPageSearchField,
   NumericInput,
@@ -36,16 +34,10 @@ import type {
   LabourChargeType,
   LabourRate,
   LabourRatePagination,
-  LabourRateUnit,
 } from "../types/inventory-settings.types";
-import { SettingsSwitch, SettingsTabIntro } from "./inventory-settings-ui";
+import { SettingsTabIntro } from "./inventory-settings-ui";
 
 const PAGE_SIZE = 20;
-const RATE_UNITS: readonly LabourRateUnit[] = ["per_hour", "fixed"];
-
-function normalizeUnit(raw: LabourRate["rate_unit"]): LabourRateUnit {
-  return raw === "fixed" ? "fixed" : "per_hour";
-}
 
 function normalizeChargeType(raw: unknown): LabourChargeType {
   return raw === "fixed" ? "fixed" : "percentage";
@@ -58,36 +50,73 @@ function numOrNull(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function computeClientCharge(
-  baseRaw: string,
-  bType: LabourChargeType,
-  bRaw: string,
-  mType: LabourChargeType,
-  mRaw: string,
-  oType: LabourChargeType,
-  oRaw: string,
-): string {
+function numStr(raw: string | number | null | undefined): string {
+  if (raw == null || raw === "") return "";
+  const n = Number(raw);
+  return Number.isFinite(n) ? String(n) : "";
+}
+
+type ChargeState = { type: LabourChargeType; value: string };
+
+function computeClientCharge(baseRaw: string, charges: ChargeState[]): string {
   const base = Number(baseRaw);
   const baseN = Number.isFinite(base) && base >= 0 ? base : 0;
-  const addPart = (mode: LabourChargeType, raw: string) => {
-    const v = Number(raw);
-    if (!Number.isFinite(v) || v <= 0) return 0;
-    return mode === "percentage" ? (baseN * v) / 100 : v;
-  };
-  const total =
-    baseN +
-    addPart(bType, bRaw) +
-    addPart(mType, mRaw) +
-    addPart(oType, oRaw);
+  const extra = charges.reduce((sum, c) => {
+    const v = Number(c.value);
+    if (!Number.isFinite(v) || v <= 0) return sum;
+    return sum + (c.type === "percentage" ? (baseN * v) / 100 : v);
+  }, 0);
+  const total = baseN + extra;
   return total > 0 ? total.toFixed(2) : "";
 }
 
-type FormErrors = { name?: string; rate?: string };
+type FormErrors = { name?: string; base_pay_per_hour?: string };
+
+function ChargeField({
+  id,
+  label,
+  charge,
+  disabled,
+  affix,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  charge: ChargeState;
+  disabled: boolean;
+  affix: string;
+  onChange: (next: ChargeState) => void;
+}) {
+  return (
+    <FieldGroup label={label} htmlFor={id}>
+      <div className="flex items-stretch">
+        <select
+          aria-label={`${label} type`}
+          value={charge.type}
+          disabled={disabled}
+          onChange={(e) => onChange({ ...charge, type: normalizeChargeType(e.target.value) })}
+          className="h-[var(--form-control-height,2.5rem)] rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+        >
+          <option value="percentage">Percentage (%)</option>
+          <option value="fixed">Fixed ({affix})</option>
+        </select>
+        <NumericInput
+          id={id}
+          maxDecimals={2}
+          value={charge.value}
+          placeholder="0"
+          onChange={(value) => onChange({ ...charge, value })}
+          disabled={disabled}
+          className="rounded-l-none"
+        />
+      </div>
+    </FieldGroup>
+  );
+}
 
 export function LabourRatesTab({ onChanged }: { onChanged?: () => void }) {
   const t = useTranslations("Dashboard.inventorySettings.labourRates");
   const tList = useTranslations("Dashboard.list");
-  const dateFmt = useDashboardDateFormat();
   const { formatMoneyValue, affix } = useOrgCurrency();
 
   const [search, setSearch] = React.useState("");
@@ -109,18 +138,12 @@ export function LabourRatesTab({ onChanged }: { onChanged?: () => void }) {
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<LabourRate | null>(null);
   const [name, setName] = React.useState("");
-  const [rate, setRate] = React.useState("");
-  const [unit, setUnit] = React.useState<LabourRateUnit>("per_hour");
-  const [benefitType, setBenefitType] = React.useState<LabourChargeType>("percentage");
-  const [benefitCost, setBenefitCost] = React.useState("");
-  const [marginType, setMarginType] = React.useState<LabourChargeType>("percentage");
-  const [marginCost, setMarginCost] = React.useState("");
-  const [otherChargesType, setOtherChargesType] = React.useState<LabourChargeType>("percentage");
-  const [otherChargesCost, setOtherChargesCost] = React.useState("");
+  const [basePay, setBasePay] = React.useState("");
+  const [benefit, setBenefit] = React.useState<ChargeState>({ type: "percentage", value: "" });
+  const [margin, setMargin] = React.useState<ChargeState>({ type: "percentage", value: "" });
+  const [other, setOther] = React.useState<ChargeState>({ type: "percentage", value: "" });
   const [clientCharge, setClientCharge] = React.useState("");
   const [description, setDescription] = React.useState("");
-  const [isDefault, setIsDefault] = React.useState(false);
-  const [isActive, setIsActive] = React.useState(true);
   const [errors, setErrors] = React.useState<FormErrors>({});
   const [saving, setSaving] = React.useState(false);
 
@@ -153,80 +176,84 @@ export function LabourRatesTab({ onChanged }: { onChanged?: () => void }) {
     onChanged?.();
   }, [onChanged]);
 
+  const updateCharges = React.useCallback(
+    (next: { base?: string; benefit?: ChargeState; margin?: ChargeState; other?: ChargeState }) => {
+      const b = next.base ?? basePay;
+      const bn = next.benefit ?? benefit;
+      const mg = next.margin ?? margin;
+      const ot = next.other ?? other;
+      if (next.base !== undefined) setBasePay(next.base);
+      if (next.benefit) setBenefit(next.benefit);
+      if (next.margin) setMargin(next.margin);
+      if (next.other) setOther(next.other);
+      setClientCharge(computeClientCharge(b, [bn, mg, ot]));
+    },
+    [basePay, benefit, margin, other],
+  );
+
   const openCreate = React.useCallback(() => {
     setEditing(null);
     setName("");
-    setRate("");
-    setUnit("per_hour");
-    setBenefitType("percentage");
-    setBenefitCost("");
-    setMarginType("percentage");
-    setMarginCost("");
-    setOtherChargesType("percentage");
-    setOtherChargesCost("");
+    setBasePay("");
+    setBenefit({ type: "percentage", value: "" });
+    setMargin({ type: "percentage", value: "" });
+    setOther({ type: "percentage", value: "" });
     setClientCharge("");
     setDescription("");
-    setIsDefault(items.length === 0);
-    setIsActive(true);
-    setErrors({});
-    setFormOpen(true);
-  }, [items.length]);
-
-  const openEdit = React.useCallback((row: LabourRate) => {
-    setEditing(row);
-    setName(row.name ?? "");
-    const baseVal = row.base_pay_per_hour ?? row.rate;
-    const baseStr = baseVal != null ? String(baseVal) : "";
-    const bType = normalizeChargeType(row.benefit_cost_per_hour_type);
-    const bStr = row.benefit_cost_per_hour != null ? String(row.benefit_cost_per_hour) : "";
-    const mType = normalizeChargeType(row.margin_cost_per_hour_type);
-    const mStr = row.margin_cost_per_hour != null ? String(row.margin_cost_per_hour) : "";
-    const oType = normalizeChargeType(row.other_charges_per_hour_type);
-    const oStr = row.other_charges_per_hour != null ? String(row.other_charges_per_hour) : "";
-    setRate(baseStr);
-    setUnit(normalizeUnit(row.rate_unit));
-    setBenefitType(bType);
-    setBenefitCost(bStr);
-    setMarginType(mType);
-    setMarginCost(mStr);
-    setOtherChargesType(oType);
-    setOtherChargesCost(oStr);
-    setClientCharge(
-      row.client_charge_per_hour != null && String(row.client_charge_per_hour).trim() !== ""
-        ? String(row.client_charge_per_hour)
-        : computeClientCharge(baseStr, bType, bStr, mType, mStr, oType, oStr),
-    );
-    setDescription(row.description ?? "");
-    setIsDefault(Boolean(row.is_default));
-    setIsActive(row.is_active);
     setErrors({});
     setFormOpen(true);
   }, []);
 
-  async function submitForm() {
+  const openEdit = React.useCallback((row: LabourRate) => {
+    const base = numStr(row.base_pay_per_hour ?? row.rate);
+    const bn: ChargeState = {
+      type: normalizeChargeType(row.benefit_cost_per_hour_type),
+      value: numStr(row.benefit_cost_per_hour),
+    };
+    const mg: ChargeState = {
+      type: normalizeChargeType(row.margin_cost_per_hour_type),
+      value: numStr(row.margin_cost_per_hour),
+    };
+    const ot: ChargeState = {
+      type: normalizeChargeType(row.other_charges_per_hour_type),
+      value: numStr(row.other_charges_per_hour),
+    };
+    setEditing(row);
+    setName(row.name ?? "");
+    setBasePay(base);
+    setBenefit(bn);
+    setMargin(mg);
+    setOther(ot);
+    const saved = numStr(row.client_charge_per_hour);
+    setClientCharge(saved ? Number(saved).toFixed(2) : computeClientCharge(base, [bn, mg, ot]));
+    setDescription(row.description ?? "");
+    setErrors({});
+    setFormOpen(true);
+  }, []);
+
+  async function submitForm(e?: React.FormEvent) {
+    e?.preventDefault();
     const next: FormErrors = {};
     const trimmedName = name.trim();
-    const rateNum = Number(rate);
+    const baseNum = Number(basePay);
     if (!trimmedName) next.name = t("validationName");
-    if (rate.trim() === "" || !Number.isFinite(rateNum) || rateNum < 0) next.rate = t("validationRate");
+    if (basePay.trim() === "" || !Number.isFinite(baseNum) || baseNum < 0) {
+      next.base_pay_per_hour = "Enter a valid base rate per hour.";
+    }
     setErrors(next);
-    if (next.name || next.rate) return;
+    if (next.name || next.base_pay_per_hour) return;
 
     const body = {
       name: trimmedName,
-      rate: rateNum,
-      rate_unit: "per_hour" as LabourRateUnit,
-      base_pay_per_hour: rateNum,
-      benefit_cost_per_hour_type: benefitType,
-      benefit_cost_per_hour: numOrNull(benefitCost),
-      margin_cost_per_hour_type: marginType,
-      margin_cost_per_hour: numOrNull(marginCost),
-      other_charges_per_hour_type: otherChargesType,
-      other_charges_per_hour: numOrNull(otherChargesCost),
+      base_pay_per_hour: baseNum,
+      benefit_cost_per_hour_type: benefit.type,
+      benefit_cost_per_hour: numOrNull(benefit.value),
+      margin_cost_per_hour_type: margin.type,
+      margin_cost_per_hour: numOrNull(margin.value),
+      other_charges_per_hour_type: other.type,
+      other_charges_per_hour: numOrNull(other.value),
       client_charge_per_hour: numOrNull(clientCharge),
       description: description.trim() || null,
-      is_default: isDefault && isActive,
-      is_active: isActive,
     };
 
     setSaving(true);
@@ -317,46 +344,197 @@ export function LabourRatesTab({ onChanged }: { onChanged?: () => void }) {
 
   const columns = React.useMemo(() => {
     const c = entityCol<LabourRate>();
+    const dash = <span className="text-slate-400">—</span>;
+    const fmtMoney = (val?: string | number | null) => {
+      const s = numStr(val);
+      return s ? formatMoneyValue(Number(s)) : dash;
+    };
+    const fmtCharge = (val?: string | number | null, type?: LabourChargeType | null) => {
+      const s = numStr(val);
+      if (!s) return dash;
+      return normalizeChargeType(type) === "fixed" ? formatMoneyValue(Number(s)) : `${Number(s)}%`;
+    };
     return [
       c.custom("name", t("table.name"), (row) => (
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 font-medium text-slate-900 dark:text-slate-100">
-            {row.name}
-            {row.is_default ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-                <Star className="size-3 fill-current" aria-hidden />
-                {t("defaultBadge")}
-              </span>
-            ) : null}
-          </span>
+          <span className="font-medium text-slate-900 dark:text-slate-100">{row.name}</span>
           {row.description ? (
             <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{row.description}</span>
           ) : null}
         </div>
       )),
-      c.custom("rate", t("table.rate"), (row) => (
+      c.custom("base_pay_per_hour", "Base Rate/hr", (row) => (
         <span className="tabular-nums font-medium text-slate-800 dark:text-slate-100">
-          {formatMoneyValue(row.rate)}
-          <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
-            {t(`unitsShort.${normalizeUnit(row.rate_unit)}`)}
-          </span>
+          {fmtMoney(row.base_pay_per_hour ?? row.rate)}
         </span>
       )),
-      c.status("is_active", t("table.status"), (r) => r.is_active, t("status.active"), t("status.inactive")),
-      c.custom(
-        "created",
-        t("table.created"),
-        (row) => (
-          <span className="text-slate-500 dark:text-slate-400">{formatFlexibleApiDate(row.created_at, dateFmt)}</span>
-        ),
-        { responsive: "sm" },
-      ),
+      c.custom("benefit", "Benefit/hr", (row) => (
+        <span className="tabular-nums text-slate-700 dark:text-slate-300">
+          {fmtCharge(row.benefit_cost_per_hour, row.benefit_cost_per_hour_type)}
+        </span>
+      )),
+      c.custom("margin", "Margin/hr", (row) => (
+        <span className="tabular-nums text-slate-700 dark:text-slate-300">
+          {fmtCharge(row.margin_cost_per_hour, row.margin_cost_per_hour_type)}
+        </span>
+      )),
+      c.custom("other", "Other/hr", (row) => (
+        <span className="tabular-nums text-slate-700 dark:text-slate-300">
+          {fmtCharge(row.other_charges_per_hour, row.other_charges_per_hour_type)}
+        </span>
+      )),
+      c.custom("client_charge", "Client Charge/hr", (row) => (
+        <span className="tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+          {fmtMoney(row.client_charge_per_hour)}
+        </span>
+      )),
       c.actions("actions", t("table.actions"), rowMenu),
     ];
-  }, [t, formatMoneyValue, dateFmt, rowMenu]);
+  }, [t, formatMoneyValue, rowMenu]);
 
   const pageRange = getListPageRange(pagination);
   const hasSearch = Boolean(search.trim());
+
+  if (formOpen) {
+    const invalidCls = "border-red-500 focus:border-red-500 focus:ring-red-500/20";
+    return (
+      <form className="space-y-5" onSubmit={(e) => void submitForm(e)} noValidate>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              aria-label={t("modal.cancel")}
+              disabled={saving}
+              onClick={() => setFormOpen(false)}
+              className="inline-flex size-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <ArrowLeft className="size-4" aria-hidden />
+            </button>
+            <h2 className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">
+              {editing ? t("modal.editTitle") : t("modal.createTitle")}
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <AppButton type="button" variant="secondary" size="sm" disabled={saving} onClick={() => setFormOpen(false)}>
+              {t("modal.cancel")}
+            </AppButton>
+            <AppButton type="submit" variant="primary" size="sm" loading={saving}>
+              {t("modal.save")}
+            </AppButton>
+          </div>
+        </div>
+
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-950">
+          <FormFieldRow cols="2" from="md">
+            <FieldGroup label={t("modal.name")} htmlFor="labour-rate-name" required>
+              <input
+                id="labour-rate-name"
+                value={name}
+                placeholder={t("modal.namePlaceholder")}
+                disabled={saving}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
+                }}
+                className={cn(surfaceInputClassName, errors.name && invalidCls)}
+                autoComplete="off"
+              />
+              {errors.name ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.name}</p> : null}
+            </FieldGroup>
+
+            <FieldGroup label="Base Rate Per Hour" htmlFor="labour-rate-base" required>
+              <div className="relative min-w-0">
+                <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-sm font-medium text-slate-400">
+                  {affix}
+                </span>
+                <NumericInput
+                  id="labour-rate-base"
+                  maxDecimals={2}
+                  value={basePay}
+                  placeholder="0.00"
+                  disabled={saving}
+                  invalid={Boolean(errors.base_pay_per_hour)}
+                  onChange={(value) => {
+                    updateCharges({ base: value });
+                    if (errors.base_pay_per_hour) setErrors((p) => ({ ...p, base_pay_per_hour: undefined }));
+                  }}
+                  className="pl-10 pr-12"
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+                  / hr
+                </span>
+              </div>
+              {errors.base_pay_per_hour ? (
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.base_pay_per_hour}</p>
+              ) : null}
+            </FieldGroup>
+          </FormFieldRow>
+
+          <FormFieldRow cols="2" from="md">
+            <ChargeField
+              id="labour-rate-benefit"
+              label="Benefit Cost Per Hour"
+              charge={benefit}
+              disabled={saving}
+              affix={affix}
+              onChange={(next) => updateCharges({ benefit: next })}
+            />
+            <ChargeField
+              id="labour-rate-margin"
+              label="Margin Cost Per Hour"
+              charge={margin}
+              disabled={saving}
+              affix={affix}
+              onChange={(next) => updateCharges({ margin: next })}
+            />
+          </FormFieldRow>
+
+          <FormFieldRow cols="2" from="md">
+            <ChargeField
+              id="labour-rate-other"
+              label="Other Charges Per Hour"
+              charge={other}
+              disabled={saving}
+              affix={affix}
+              onChange={(next) => updateCharges({ other: next })}
+            />
+            <FieldGroup label="Client Charge Per Hour" htmlFor="labour-rate-client-charge">
+              <div className="relative min-w-0">
+                <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-sm font-medium text-slate-400">
+                  {affix}
+                </span>
+                <NumericInput
+                  id="labour-rate-client-charge"
+                  maxDecimals={2}
+                  trimTrailingZeros={false}
+                  value={clientCharge}
+                  placeholder="0.00"
+                  disabled={saving}
+                  onChange={setClientCharge}
+                  className="pl-10 pr-12"
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+                  / hr
+                </span>
+              </div>
+            </FieldGroup>
+          </FormFieldRow>
+
+          <FieldGroup label={t("modal.description")} htmlFor="labour-rate-description">
+            <textarea
+              id="labour-rate-description"
+              rows={3}
+              value={description}
+              placeholder={t("modal.descriptionPlaceholder")}
+              disabled={saving}
+              onChange={(e) => setDescription(e.target.value)}
+              className={cn(surfaceInputClassName, "h-auto resize-y py-2")}
+            />
+          </FieldGroup>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -414,302 +592,6 @@ export function LabourRatesTab({ onChanged }: { onChanged?: () => void }) {
           </>
         )}
       </div>
-
-      <AppModal
-        open={formOpen}
-        onClose={() => (!saving ? setFormOpen(false) : undefined)}
-        title={editing ? t("modal.editTitle") : t("modal.createTitle")}
-        titleId="labour-rate-form-title"
-        closeOnBackdrop={!saving}
-        isBusy={saving}
-        footer={
-          <>
-            <AppButton type="button" variant="secondary" size="sm" disabled={saving} onClick={() => setFormOpen(false)}>
-              {t("modal.cancel")}
-            </AppButton>
-            <AppButton type="button" variant="primary" size="sm" loading={saving} onClick={() => void submitForm()}>
-              {t("modal.save")}
-            </AppButton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <FieldGroup
-            label={
-              <span>
-                {t("modal.name")} <span className="text-red-500">*</span>
-              </span>
-            }
-            htmlFor="labour-rate-name"
-          >
-            <input
-              id="labour-rate-name"
-              value={name}
-              placeholder={t("modal.namePlaceholder")}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
-              }}
-              className={cn(surfaceInputClassName, errors.name && "border-red-500 focus:border-red-500 focus:ring-red-500/20")}
-              autoComplete="off"
-            />
-            {errors.name ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.name}</p> : null}
-          </FieldGroup>
-
-          <FieldGroup
-            label={
-              <span>
-                Base Rate Per Hour <span className="text-red-500">*</span>
-              </span>
-            }
-            htmlFor="labour-rate-rate"
-          >
-            <div className="relative min-w-0">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400">
-                {affix}
-              </span>
-              <input
-                id="labour-rate-rate"
-                type="number"
-                min={0}
-                step="0.01"
-                value={rate}
-                placeholder="0.00"
-                onChange={(e) => {
-                  const nextVal = e.target.value;
-                  setRate(nextVal);
-                  setClientCharge(
-                    computeClientCharge(
-                      nextVal,
-                      benefitType,
-                      benefitCost,
-                      marginType,
-                      marginCost,
-                      otherChargesType,
-                      otherChargesCost,
-                    ),
-                  );
-                  if (errors.rate) setErrors((p) => ({ ...p, rate: undefined }));
-                }}
-                className={cn(
-                  surfaceInputClassName,
-                  "pl-10 pr-12 tabular-nums",
-                  errors.rate && "border-red-500 focus:border-red-500 focus:ring-red-500/20",
-                )}
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
-                / hr
-              </span>
-            </div>
-            {errors.rate ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.rate}</p> : null}
-          </FieldGroup>
-
-          <FieldGroup label="Benefit Cost Per Hour" htmlFor="labour-rate-benefit-cost">
-            <div className="flex items-stretch">
-              <select
-                aria-label="Benefit Cost Per Hour type"
-                value={benefitType}
-                disabled={saving}
-                onChange={(e) => {
-                  const nextType: LabourChargeType = e.target.value === "fixed" ? "fixed" : "percentage";
-                  setBenefitType(nextType);
-                  setClientCharge(
-                    computeClientCharge(
-                      rate,
-                      nextType,
-                      benefitCost,
-                      marginType,
-                      marginCost,
-                      otherChargesType,
-                      otherChargesCost,
-                    ),
-                  );
-                }}
-                className="h-9 rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-              >
-                <option value="percentage">Percentage</option>
-                <option value="fixed">Fixed</option>
-              </select>
-              <NumericInput
-                id="labour-rate-benefit-cost"
-                maxDecimals={2}
-                value={benefitCost}
-                onChange={(nextVal) => {
-                  setBenefitCost(nextVal);
-                  setClientCharge(
-                    computeClientCharge(
-                      rate,
-                      benefitType,
-                      nextVal,
-                      marginType,
-                      marginCost,
-                      otherChargesType,
-                      otherChargesCost,
-                    ),
-                  );
-                }}
-                disabled={saving}
-                className="rounded-l-none"
-              />
-            </div>
-          </FieldGroup>
-
-          <FieldGroup label="Margin Cost Per Hour" htmlFor="labour-rate-margin-cost">
-            <div className="flex items-stretch">
-              <select
-                aria-label="Margin Cost Per Hour type"
-                value={marginType}
-                disabled={saving}
-                onChange={(e) => {
-                  const nextType: LabourChargeType = e.target.value === "fixed" ? "fixed" : "percentage";
-                  setMarginType(nextType);
-                  setClientCharge(
-                    computeClientCharge(
-                      rate,
-                      benefitType,
-                      benefitCost,
-                      nextType,
-                      marginCost,
-                      otherChargesType,
-                      otherChargesCost,
-                    ),
-                  );
-                }}
-                className="h-9 rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-              >
-                <option value="percentage">Percentage</option>
-                <option value="fixed">Fixed</option>
-              </select>
-              <NumericInput
-                id="labour-rate-margin-cost"
-                maxDecimals={2}
-                value={marginCost}
-                onChange={(nextVal) => {
-                  setMarginCost(nextVal);
-                  setClientCharge(
-                    computeClientCharge(
-                      rate,
-                      benefitType,
-                      benefitCost,
-                      marginType,
-                      nextVal,
-                      otherChargesType,
-                      otherChargesCost,
-                    ),
-                  );
-                }}
-                disabled={saving}
-                className="rounded-l-none"
-              />
-            </div>
-          </FieldGroup>
-
-          <FieldGroup label="Other Charges Per Hour" htmlFor="labour-rate-other-cost">
-            <div className="flex items-stretch">
-              <select
-                aria-label="Other Charges Per Hour type"
-                value={otherChargesType}
-                disabled={saving}
-                onChange={(e) => {
-                  const nextType: LabourChargeType = e.target.value === "fixed" ? "fixed" : "percentage";
-                  setOtherChargesType(nextType);
-                  setClientCharge(
-                    computeClientCharge(
-                      rate,
-                      benefitType,
-                      benefitCost,
-                      marginType,
-                      marginCost,
-                      nextType,
-                      otherChargesCost,
-                    ),
-                  );
-                }}
-                className="h-9 rounded-l-md border border-r-0 border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-              >
-                <option value="percentage">Percentage</option>
-                <option value="fixed">Fixed</option>
-              </select>
-              <NumericInput
-                id="labour-rate-other-cost"
-                maxDecimals={2}
-                value={otherChargesCost}
-                onChange={(nextVal) => {
-                  setOtherChargesCost(nextVal);
-                  setClientCharge(
-                    computeClientCharge(
-                      rate,
-                      benefitType,
-                      benefitCost,
-                      marginType,
-                      marginCost,
-                      otherChargesType,
-                      nextVal,
-                    ),
-                  );
-                }}
-                disabled={saving}
-                className="rounded-l-none"
-              />
-            </div>
-          </FieldGroup>
-
-          <FieldGroup label="Client Charge Per Hour" htmlFor="labour-rate-client-charge">
-            <div className="relative min-w-0">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400">
-                {affix}
-              </span>
-              <input
-                id="labour-rate-client-charge"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="0.01"
-                value={clientCharge}
-                placeholder="0.00"
-                disabled={saving}
-                onChange={(e) => setClientCharge(e.target.value)}
-                className={cn(surfaceInputClassName, "pl-10 tabular-nums")}
-              />
-            </div>
-          </FieldGroup>
-
-          <FieldGroup label={t("modal.description")} htmlFor="labour-rate-description">
-            <textarea
-              id="labour-rate-description"
-              rows={3}
-              value={description}
-              placeholder={t("modal.descriptionPlaceholder")}
-              onChange={(e) => setDescription(e.target.value)}
-              className={cn(surfaceInputClassName, "h-auto resize-y py-2")}
-            />
-          </FieldGroup>
-
-          <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 px-4 dark:divide-slate-800 dark:border-slate-800">
-            <div className="flex items-center justify-between gap-4 py-3">
-              <div>
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t("modal.default")}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{t("modal.defaultHint")}</p>
-              </div>
-              <SettingsSwitch
-                checked={isDefault && isActive}
-                disabled={!isActive}
-                onChange={setIsDefault}
-                ariaLabel={t("modal.default")}
-              />
-            </div>
-            {editing ? (
-              <div className="flex items-center justify-between gap-4 py-3">
-                <div>
-                  <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{t("modal.active")}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{t("modal.activeHint")}</p>
-                </div>
-                <SettingsSwitch checked={isActive} onChange={setIsActive} ariaLabel={t("modal.active")} />
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </AppModal>
 
       <ConfirmDialog
         open={deleteTarget !== null}

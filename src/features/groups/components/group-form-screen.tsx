@@ -476,7 +476,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
               ) : null}
               <LineItemsCard
                 className={compositeLoadError ? "mt-2" : undefined}
-                title={partTab === "labour" ? "Labour" : "Parts"}
+                title="Parts & Labour"
                 count={
                   partTab === "labour"
                     ? `${labourRows.filter((r) => r.item).length} labour`
@@ -541,11 +541,11 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                   })}
                 </div>
                 <LineItemsTable
-                  minWidth={partTab === "labour" ? "min-w-[60rem]" : "min-w-[44rem]"}
+                  minWidth={partTab === "labour" ? "min-w-[68rem]" : "min-w-[44rem]"}
                   columns={
                     partTab === "labour"
                       ? [
-                          { id: "item", header: "Name" },
+                          { id: "item", header: "Name", width: "w-[14rem]" },
                           { id: "basePay", header: "Base Pay/hr", width: "w-[7.5rem]", align: "right" },
                           { id: "benefit", header: "Benefit/hr", width: "w-[6.5rem]", align: "right" },
                           { id: "margin", header: "Margin/hr", width: "w-[6.5rem]", align: "right" },
