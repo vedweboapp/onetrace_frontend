@@ -2,10 +2,9 @@
 
 import * as React from "react";
 import { Copy } from "lucide-react";
-import { useRouter } from "@/i18n/navigation";
-import { routes } from "@/shared/config/routes";
 import { fetchTaxesPage } from "@/features/taxes/api/tax.api";
 import type { Tax } from "@/features/taxes/types/tax.types";
+import { TaxCodeFormModal } from "@/features/taxes/components/tax-code-form-modal";
 import { CheckmarkSelect, type CheckmarkSelectOption } from "@/shared/ui";
 import type { QuotationDraftLine } from "@/features/quotations/types/quotation-draft.types";
 import { aggregateDraftCompositeLines } from "@/features/quotations/utils/quotation-draft-composite-aggregate.util";
@@ -229,8 +228,8 @@ export function QuotationDraftCompositeLines({
     );
   }, 0);
 
-  const router = useRouter();
   const [taxCodes, setTaxCodes] = React.useState<Tax[]>([]);
+  const [taxModalOpen, setTaxModalOpen] = React.useState(false);
   React.useEffect(() => {
     let cancelled = false;
     fetchTaxesPage(1, 100, { is_active: true, dropdown: true })
@@ -265,7 +264,6 @@ export function QuotationDraftCompositeLines({
 
   const columns: LineItemsColumn[] = [
     { id: "desc", header: labels.description ?? "Name" },
-    { id: "time", header: labels.time ?? "Time", width: "w-[5rem]", align: "right" },
     { id: "cost", header: "Unit Price", width: "w-[7rem]", align: "right" },
     { id: "markup", header: labels.markup ?? "Markup", width: "w-[5.5rem]", align: "right" },
     { id: "sell", header: "Selling Price", width: "w-[7rem]", align: "right" },
@@ -283,7 +281,7 @@ export function QuotationDraftCompositeLines({
         columns={columns}
         removable={!readOnly}
         actionsWidth={onDuplicateLine ? "w-[4.5rem]" : "w-11"}
-        minWidth="min-w-[78rem]"
+        minWidth="min-w-[72rem]"
       >
         {aggregated.map((row) => {
           const firstIndex = row.lineIndices[0] ?? 0;
@@ -319,21 +317,6 @@ export function QuotationDraftCompositeLines({
                   </button>
                 ) : (
                   <span className="block truncate">{row.displayName}</span>
-                )}
-              </LineItemsCell>
-
-              <LineItemsCell>
-                {pricingEditable ? (
-                  <LineDecimalInput
-                    value={row.installationHours}
-                    disabled={saving}
-                    ariaLabel={labels.time ?? "Time"}
-                    onCommit={(hours) => onPricingChange?.(row.lineIndices, { installation_hours: hours })}
-                  />
-                ) : (
-                  <span className={readCell}>
-                    {row.installationHours > 0 ? formatDecimal(row.installationHours) : "—"}
-                  </span>
                 )}
               </LineItemsCell>
 
@@ -393,8 +376,8 @@ export function QuotationDraftCompositeLines({
 
               <LineItemsCell>
                 {pricingEditable ? (
-                  <div className="flex h-8 items-stretch">
-                    <div className="min-w-0 flex-1 [&_input]:!h-8 [&_input]:!min-h-8 [&_input]:rounded-r-none [&_input]:!px-2 [&_input]:!text-xs">
+                  <div className="flex h-8 items-stretch overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-950">
+                    <div className="min-w-0 flex-1 [&_input]:!h-8 [&_input]:!min-h-0 [&_input]:!rounded-none [&_input]:!border-0 [&_input]:bg-transparent [&_input]:!px-2 [&_input]:!text-xs [&_input]:focus:!ring-0">
                       <LineDecimalInput
                         value={discountVal}
                         disabled={saving}
@@ -411,7 +394,7 @@ export function QuotationDraftCompositeLines({
                           discount_type: e.target.value === "fixed" ? "fixed" : "percentage",
                         })
                       }
-                      className="h-8 shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      className="h-full shrink-0 border-l border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                     >
                       <option value="percentage">%</option>
                       <option value="fixed">$</option>
@@ -466,7 +449,7 @@ export function QuotationDraftCompositeLines({
                     searchable
                     clearable
                     size="sm"
-                    onAdd={() => router.push(routes.dashboard.settingsTaxes)}
+                    onAdd={() => setTaxModalOpen(true)}
                     addLabel="Add tax code"
                     addAriaLabel="Add tax code"
                     className="w-full"
@@ -505,6 +488,14 @@ export function QuotationDraftCompositeLines({
         })}
       </LineItemsTable>
       {totalLabel ? <LineItemsTotalBar label={totalLabel} amount={formatMoneyDisplay(total, locale)} /> : null}
+      <TaxCodeFormModal
+        open={taxModalOpen}
+        defaultTaxType="sales"
+        onClose={() => setTaxModalOpen(false)}
+        onSaved={(created) => {
+          setTaxCodes((prev) => [...prev, created]);
+        }}
+      />
     </LineItemsCard>
   );
 }
