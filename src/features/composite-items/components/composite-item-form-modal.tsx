@@ -382,7 +382,7 @@ export function CompositeItemFormModal({
       if (initMatch.quantity !== c.quantity) return false;
     }
     return true;
-  }
+  }//
 
   function buildComponents(): (ItemComponentRef & { id?: number })[] | null {
     const out: (ItemComponentRef & { id?: number })[] = [];
