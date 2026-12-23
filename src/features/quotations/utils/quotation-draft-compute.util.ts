@@ -76,7 +76,6 @@ export function draftSectionPricingSummary(section: {
   let materialSell = 0;
   let discountTotal = 0;
   let lineTaxTotal = 0;
-  let hasExplicitLineTax = false;
   for (const pin of pins) {
     const qty = finite(pin.quantity);
     materialCost += finite(pin.cost_price) * qty;
@@ -89,7 +88,6 @@ export function draftSectionPricingSummary(section: {
     const afterDisc = Math.max(0, pinSub - discAmt);
     discountTotal += discAmt;
     if (typeof p.sales_tax_rate === "number" && Number.isFinite(p.sales_tax_rate) && p.sales_tax_rate > 0) {
-      hasExplicitLineTax = true;
       lineTaxTotal += (afterDisc * p.sales_tax_rate) / 100;
     }
   }
@@ -105,9 +103,7 @@ export function draftSectionPricingSummary(section: {
   const subTotal = roundQuoteMoney(materialSell + labourSell);
   const roundedDiscount = roundQuoteMoney(discountTotal);
   const netSubTotal = roundQuoteMoney(Math.max(0, subTotal - roundedDiscount));
-  const vat = hasExplicitLineTax
-    ? roundQuoteMoney(lineTaxTotal)
-    : roundQuoteMoney(netSubTotal * QUOTE_VAT_RATE);
+  const vat = roundQuoteMoney(lineTaxTotal);
   const grossProfit = roundQuoteMoney(netSubTotal - materialCost - labourCost);
   return {
     materialCost: roundQuoteMoney(materialCost),

@@ -23,6 +23,7 @@ import { QuotationDraftSectionServices, serviceFromItem } from "@/features/quota
 import { toastSuccess } from "@/shared/feedback/app-toast";
 import { QuotationSectionItemsTab } from "@/features/quotations/components/quotation-section-items-tab";
 import type { Item } from "@/features/items/types/item.types";
+import { fetchItem } from "@/features/items/api/item.api";
 import { resolveItemType } from "@/features/items/utils/item-type.util";
 import { fetchTaxesPage } from "@/features/taxes/api/tax.api";
 import type { Tax } from "@/features/taxes/types/tax.types";
@@ -262,7 +263,32 @@ export function QuotationSectionPartsLabourPanel({
               const foundTax = taxCodesRef.current.find((tc) => tc.id === taxId);
               if (foundTax) salesTaxRate = Number(foundTax.rate) || 0;
             }
-            next = [...next, lineFromAdd({ ...payload, quantity: qty, salesTaxRate })];
+            const newLine = lineFromAdd({ ...payload, quantity: qty, salesTaxRate });
+            next = [...next, newLine];
+            if (salesTaxRate <= 0 && !payload.isComposite && payload.itemId > 0) {
+              const lineId = newLine.id;
+              const targetItemId = payload.itemId;
+              void fetchItem(targetItemId)
+                .then((full) => {
+                  const rawTax = full.sales_tax_code;
+                  if (rawTax == null) return;
+                  let rate = 0;
+                  if (typeof rawTax === "object" && rawTax.rate != null) {
+                    rate = Number(rawTax.rate) || 0;
+                  } else {
+                    const tid = typeof rawTax === "number" ? rawTax : rawTax.id;
+                    const found = taxCodesRef.current.find((tc) => tc.id === tid);
+                    if (found) rate = Number(found.rate) || 0;
+                  }
+                  if (rate <= 0) return;
+                  onPinsChangeRef.current(
+                    pinsRef.current.map((l) =>
+                      l.id === lineId && (l.sales_tax_rate ?? 0) <= 0 ? { ...l, sales_tax_rate: rate } : l,
+                    ),
+                  );
+                })
+                .catch(() => {});
+            }
           }
         }
         onPinsChangeRef.current(next);

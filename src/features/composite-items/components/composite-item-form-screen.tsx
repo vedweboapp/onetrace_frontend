@@ -1788,7 +1788,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                               {hasBase ? `$ ${basePay.toFixed(2)}` : "—"}
                             </LineItemsCell>
                             <LineItemsCell align="right">
-                              <div className="flex h-8 items-stretch">
+                              <div className="flex h-8 items-stretch overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-950">
                                 <NumericInput
                                   size="sm"
                                   maxDecimals={2}
@@ -1809,7 +1809,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       ),
                                     )
                                   }
-                                  className="!h-8 w-full rounded-r-none text-right tabular-nums"
+                                  className="!h-8 !min-h-0 w-full !rounded-none !border-0 bg-transparent !px-2 text-right !text-xs tabular-nums focus:!ring-0"
                                 />
                                 <select
                                   aria-label="Benefit type"
@@ -1829,7 +1829,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       ),
                                     );
                                   }}
-                                  className="h-full shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  className="h-full shrink-0 border-l border-slate-200 bg-slate-50 px-1.5 text-xs font-medium text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                                 >
                                   <option value="percentage">%</option>
                                   <option value="fixed">$</option>
@@ -1837,7 +1837,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                               </div>
                             </LineItemsCell>
                             <LineItemsCell align="right">
-                              <div className="flex h-8 items-stretch">
+                              <div className="flex h-8 items-stretch overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-950">
                                 <NumericInput
                                   size="sm"
                                   maxDecimals={2}
@@ -1858,7 +1858,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       ),
                                     )
                                   }
-                                  className="!h-8 w-full rounded-r-none text-right tabular-nums"
+                                  className="!h-8 !min-h-0 w-full !rounded-none !border-0 bg-transparent !px-2 text-right !text-xs tabular-nums focus:!ring-0"
                                 />
                                 <select
                                   aria-label="Margin type"
@@ -1878,7 +1878,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       ),
                                     );
                                   }}
-                                  className="h-full shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  className="h-full shrink-0 border-l border-slate-200 bg-slate-50 px-1.5 text-xs font-medium text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                                 >
                                   <option value="percentage">%</option>
                                   <option value="fixed">$</option>
@@ -1886,7 +1886,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                               </div>
                             </LineItemsCell>
                             <LineItemsCell align="right">
-                              <div className="flex h-8 items-stretch">
+                              <div className="flex h-8 items-stretch overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-950">
                                 <NumericInput
                                   size="sm"
                                   maxDecimals={2}
@@ -1907,7 +1907,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       ),
                                     )
                                   }
-                                  className="!h-8 w-full rounded-r-none text-right tabular-nums"
+                                  className="!h-8 !min-h-0 w-full !rounded-none !border-0 bg-transparent !px-2 text-right !text-xs tabular-nums focus:!ring-0"
                                 />
                                 <select
                                   aria-label="Other type"
@@ -1927,7 +1927,7 @@ export function CompositeItemFormScreen({ mode, itemId }: Props) {
                                       ),
                                     );
                                   }}
-                                  className="h-full shrink-0 rounded-r-md border border-l-0 border-slate-200 bg-slate-50 px-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[color:var(--dash-accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  className="h-full shrink-0 border-l border-slate-200 bg-slate-50 px-1.5 text-xs font-medium text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                                 >
                                   <option value="percentage">%</option>
                                   <option value="fixed">$</option>
