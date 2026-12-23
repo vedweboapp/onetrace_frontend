@@ -78,7 +78,7 @@ export function AppTabs({
         "flex overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         module
           ? "gap-0 border-b border-slate-200 dark:border-slate-800"
-          : "gap-0.5 border-b border-slate-200 dark:border-slate-800",
+          : "gap-1 border-b border-slate-200 dark:border-slate-800",
         className,
       )}
     >
@@ -102,7 +102,7 @@ export function AppTabs({
               "rounded-t-md focus-visible:bg-slate-50 dark:focus-visible:bg-slate-900/60",
               module
                 ? "px-4 py-2.5 text-[13px] font-semibold tracking-tight"
-                : "px-3.5 py-2.5 text-[13px] font-semibold tracking-tight first:pl-0",
+                : "px-3 py-2.5 text-[13px] font-semibold tracking-tight",
               selected
                 ? "text-[color:var(--dash-accent,#111111)]"
                 : cn(
@@ -114,8 +114,7 @@ export function AppTabs({
             {tab.label}
             <span
               className={cn(
-                "pointer-events-none absolute inset-x-0 -bottom-px h-[2px] transition-opacity",
-                !module && "inset-x-2 rounded-full",
+                "pointer-events-none absolute inset-x-0 bottom-0 h-[2px] transition-opacity",
                 "bg-[color:var(--dash-accent,#111111)]",
                 selected ? "opacity-100" : "opacity-0",
               )}

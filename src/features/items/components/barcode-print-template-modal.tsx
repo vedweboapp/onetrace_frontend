@@ -32,8 +32,15 @@ export function BarcodePrintTemplateModal({
   onConfirm: (template: BarcodeLabelTemplate) => void;
 }) {
   const templates = useBarcodeTemplatesStore((s) => s.templates);
+  const loadTemplates = useBarcodeTemplatesStore((s) => s.loadTemplates);
   const defaultTpl = React.useMemo(() => getDefaultBarcodeTemplate(templates), [templates]);
   const [selectedId, setSelectedId] = React.useState<string>(defaultTpl.id);
+
+  React.useEffect(() => {
+    if (open) {
+      void loadTemplates(true);
+    }
+  }, [open, loadTemplates]);
 
   React.useEffect(() => {
     if (open) setSelectedId(defaultTpl.id);
