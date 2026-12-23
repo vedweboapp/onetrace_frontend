@@ -8,6 +8,7 @@ import { deleteItem, fetchItem, updateItemAttachments } from "@/features/items/a
 import { ITEM_PATHS } from "@/features/items/api/item.paths";
 import { ItemDetailBody } from "@/features/items/components/item-detail-body";
 import { useBarcodeJobsStore } from "@/features/items/store/barcode-jobs.store";
+import { BarcodePrintTemplateModal } from "@/features/items/components/barcode-print-template-modal";
 import type { Item } from "@/features/items/types/item.types";
 import { isServiceItem } from "@/features/items/utils/item-type.util";
 import { ItemAttachmentsTab } from "./item-attachments-tab";
@@ -48,6 +49,8 @@ export function ItemDetailScreen({ itemId }: Props) {
   const [deleting, setDeleting] = React.useState(false);
   const barcodeStarting = useBarcodeJobsStore((s) => s.starting);
   const startBarcodeGeneration = useBarcodeJobsStore((s) => s.startGeneration);
+  const [barcodeModalOpen, setBarcodeModalOpen] = React.useState(false);
+  const [barcodeTargetId, setBarcodeTargetId] = React.useState<number | null>(null);
   const [detailForDelete, setDetailForDelete] = React.useState<Item | null>(null);
 
   async function confirmDelete() {
@@ -175,12 +178,10 @@ export function ItemDetailScreen({ itemId }: Props) {
               size="sm"
               loading={barcodeStarting}
               disabled={barcodeStarting}
-              onClick={() =>
-                void startBarcodeGeneration([detail.id], {
-                  readyToast: t("barcode.readyToast"),
-                  failedToast: t("barcode.failedToast"),
-                })
-              }
+              onClick={() => {
+                setBarcodeTargetId(detail.id);
+                setBarcodeModalOpen(true);
+              }}
             >
               <ScanBarcode className="size-3.5" aria-hidden />
               {t("barcode.generateSingle")}
@@ -199,7 +200,26 @@ export function ItemDetailScreen({ itemId }: Props) {
         </div>
       )}
       footer={
-        <ConfirmDialog
+        <>
+          <BarcodePrintTemplateModal
+            open={barcodeModalOpen}
+            itemCount={1}
+            loading={barcodeStarting}
+            onClose={() => setBarcodeModalOpen(false)}
+            onConfirm={(template) => {
+              setBarcodeModalOpen(false);
+              if (barcodeTargetId == null) return;
+              void startBarcodeGeneration(
+                [barcodeTargetId],
+                {
+                  readyToast: t("barcode.readyToast"),
+                  failedToast: t("barcode.failedToast"),
+                },
+                template,
+              );
+            }}
+          />
+          <ConfirmDialog
           open={deleteOpen}
           onClose={() => (!deleting ? setDeleteOpen(false) : undefined)}
           onConfirm={() => void confirmDelete()}
@@ -210,6 +230,7 @@ export function ItemDetailScreen({ itemId }: Props) {
           cancelLabel={t("cancel")}
           isBusy={deleting}
         />
+        </>
       }
     >
       {({ detail, dateFmt, retry }) =>

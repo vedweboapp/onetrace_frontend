@@ -45,6 +45,24 @@ export function buildItemWriteBody(
     if (value === undefined) continue;
     // Attachments are sent via dedicated FormData keys below, not as JSON on the body.
     if (key === "attachments") continue;
+    if (key === "front_view" || key === "rear_view") {
+      if (value instanceof File) {
+        fd.append(key, value, value.name);
+      } else if (value === null) {
+        fd.append(key, "");
+      }
+      continue;
+    }
+    if (key === "other_images") {
+      if (Array.isArray(value)) {
+        for (const entry of value) {
+          if (entry instanceof File) {
+            fd.append("other_images", entry, entry.name);
+          }
+        }
+      }
+      continue;
+    }
     appendScalar(fd, key, value);
   }
 

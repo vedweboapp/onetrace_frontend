@@ -6339,12 +6339,14 @@
         "fields": {
           "name": "Item Name",
           "id": "Item ID",
-          "sku": "SKU"
+          "sku": "SKU",
+          "upc": "UPC"
         },
         "fieldHints": {
           "name": "Display name of the item",
           "id": "System-generated item identifier",
-          "sku": "Stock keeping unit"
+          "sku": "Stock keeping unit",
+          "upc": "Universal product code (12-digit barcode number)"
         },
         "uniqueAria": "Make {field} unique",
         "lockedByBarcode": "Required because this field is used for barcodes",

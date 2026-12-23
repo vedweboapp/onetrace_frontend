@@ -85,7 +85,9 @@ export function GroupFormScreen({ mode, groupId }: Props) {
   const pendingCompositeRowRef = React.useRef<string | null>(null);
 
   const nameId = React.useId();
+  const descriptionId = React.useId();
   const [name, setName] = React.useState("");
+  const [description, setDescription] = React.useState("");
   const [parent, setParent] = React.useState("");
   const [rows, setRows] = React.useState<CompositeRow[]>([{ id: nextRowId(), item: "", abbreviation: "" }]);
   const [compositeOptions, setCompositeOptions] = React.useState<Item[]>([]);
@@ -142,11 +144,15 @@ export function GroupFormScreen({ mode, groupId }: Props) {
     return qs ? `${pathname}?${qs}` : pathname;
   }, [pathname, searchParams]);
 
-  const getFormDraft = React.useCallback(() => ({ name, parent, rows }), [name, parent, rows]);
+  const getFormDraft = React.useCallback(
+    () => ({ name, description, parent, rows }),
+    [name, description, parent, rows],
+  );
 
   const restoreFormDraft = React.useCallback((draft: unknown) => {
-    const saved = draft as { name?: string; parent?: string; rows?: CompositeRow[] };
+    const saved = draft as { name?: string; description?: string; parent?: string; rows?: CompositeRow[] };
     if (typeof saved.name === "string") setName(saved.name);
+    if (typeof saved.description === "string") setDescription(saved.description);
     if (typeof saved.parent === "string") setParent(saved.parent);
     if (Array.isArray(saved.rows) && saved.rows.length > 0) setRows(saved.rows);
   }, []);
@@ -268,6 +274,7 @@ export function GroupFormScreen({ mode, groupId }: Props) {
         const group = await fetchGroup(groupId);
         if (!cancelled) {
           setName(group.name ?? "");
+          setDescription(group.description ?? "");
           setParent(resolveParentGroupId(group.parent));
           const nextRows =
             group.items && group.items.length > 0
@@ -338,11 +345,13 @@ export function GroupFormScreen({ mode, groupId }: Props) {
         isEdit && groupId
           ? await updateGroup(groupId, {
               name: name.trim(),
+              description: description.trim(),
               items: compositeItems,
               ...buildGroupParentPayload(parent, "update"),
             })
           : await createGroup({
               name: name.trim(),
+              ...(description.trim() ? { description: description.trim() } : {}),
               items: compositeItems,
               ...buildGroupParentPayload(parent, "create"),
             } satisfies GroupCreatePayload);
@@ -450,6 +459,17 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                 ) : null}
               </FieldGroup>
             </FormFieldRow>
+            <FieldGroup label="Description" htmlFor={descriptionId}>
+              <textarea
+                id={descriptionId}
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                disabled={submitting}
+                placeholder="Enter description"
+                className={cn(surfaceInputClassName, "min-h-[5.5rem] resize-y py-2")}
+              />
+            </FieldGroup>
             <div>
               {compositeLoadError ? (
                 <p className="text-sm text-amber-700 dark:text-amber-300">{compositeLoadError}</p>

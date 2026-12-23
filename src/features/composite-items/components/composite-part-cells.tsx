@@ -50,16 +50,26 @@ export function compositePartColumns(
       { id: "hours", header: labels.installHours, width: "w-[7rem]", align: "center" },
     ];
   }
+  if (mode === "parts") {
+    return [
+      { id: "name", header: labels.name, required: opts?.nameRequired },
+      { id: "cost", header: "Unit Price", width: "w-[7rem]", align: "right" },
+      { id: "markup", header: labels.markup, width: "w-[5.5rem]", align: "right" },
+      { id: "sell", header: "Selling Price", width: "w-[7rem]", align: "right" },
+      { id: "qty", header: labels.quantity, width: "w-[7.5rem]", align: "center" },
+      { id: "discount", header: "Discount", width: "w-[8.5rem]", align: "right" },
+      { id: "tax", header: "Sales Tax", width: "w-[5.5rem]", align: "right" },
+      { id: "total", header: "Total", width: "w-[7rem]", align: "right" },
+    ];
+  }
   const cols: LineItemsColumn[] = [
     { id: "name", header: labels.name, required: opts?.nameRequired },
-    { id: "cost", header: labels.costPrice, width: "w-[7.5rem]", align: "right" },
-    { id: "sell", header: labels.sellPrice, width: "w-[7.5rem]", align: "right" },
+    { id: "cost", header: "Unit Price", width: "w-[7.5rem]", align: "right" },
     { id: "markup", header: labels.markup, width: "w-[6rem]", align: "right" },
+    { id: "sell", header: "Selling Price", width: "w-[7.5rem]", align: "right" },
   ];
-  if (mode === "all" || mode === "parts") {
-    cols.push({ id: "qty", header: labels.quantity, width: "w-[8rem]", align: "center" });
-  }
   if (mode === "all") {
+    cols.push({ id: "qty", header: labels.quantity, width: "w-[8rem]", align: "center" });
     cols.push({ id: "hours", header: labels.installHours, width: "w-[7rem]", align: "right" });
   }
   return cols;

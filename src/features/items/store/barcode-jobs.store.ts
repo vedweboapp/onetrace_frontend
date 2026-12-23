@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { generateItemBarcodes } from "../api/item-barcode.api";
+import type { BarcodeLabelTemplate } from "../store/barcode-templates.store";
 import { downloadBarcodeSheetPdf } from "../utils/barcode-sheet.util";
 
 type BarcodeToastLabels = {
@@ -10,13 +11,17 @@ type BarcodeToastLabels = {
 
 type BarcodeJobsState = {
   starting: boolean;
-  startGeneration: (itemIds: number[], labels: BarcodeToastLabels) => Promise<void>;
+  startGeneration: (
+    itemIds: number[],
+    labels: BarcodeToastLabels,
+    template?: BarcodeLabelTemplate,
+  ) => Promise<void>;
 };
 
 export const useBarcodeJobsStore = create<BarcodeJobsState>((set, get) => ({
   starting: false,
 
-  startGeneration: async (itemIds, labels) => {
+  startGeneration: async (itemIds, labels, template) => {
     if (itemIds.length === 0 || get().starting) return;
     set({ starting: true });
     const previewWindow = typeof window !== "undefined" ? window.open("", "_blank") : null;
@@ -31,7 +36,7 @@ export const useBarcodeJobsStore = create<BarcodeJobsState>((set, get) => ({
     }
     try {
       const barcodes = await generateItemBarcodes(itemIds);
-      await downloadBarcodeSheetPdf(barcodes, previewWindow);
+      await downloadBarcodeSheetPdf(barcodes, previewWindow, template);
       toastSuccess(labels.readyToast);
     } catch (err) {
       if (previewWindow && !previewWindow.closed) {

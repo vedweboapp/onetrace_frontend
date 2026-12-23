@@ -100,6 +100,12 @@ export type Item = {
   dimension_unit?: DimensionUnit | string | null;
   weight?: string | number | null;
   weight_unit?: WeightUnit | string | null;
+  upc?: string | null;
+  purchase_tax_code?: number | { id: number; code?: string | null; name?: string | null; rate?: string | number | null } | null;
+  sales_tax_code?: number | { id: number; code?: string | null; name?: string | null; rate?: string | number | null } | null;
+  front_view?: string | null;
+  rear_view?: string | null;
+  other_images?: Array<string | { id?: number; url?: string; image?: string; file?: string; file_url?: string }> | null;
   attachments?: ItemAttachment[] | null;
   /** Linked vendor ids (write/read). */
   vendor_ids?: number[] | null;
@@ -158,6 +164,12 @@ export type ItemVendorRef = {
 export type ItemCreatePayload = {
   name: string;
   sku: string;
+  upc?: string | null;
+  purchase_tax_code?: number | null;
+  sales_tax_code?: number | null;
+  front_view?: File | string | null;
+  rear_view?: File | string | null;
+  other_images?: File[] | null;
   item_type?: ItemType;
   is_composite: boolean;
   quantity: number;

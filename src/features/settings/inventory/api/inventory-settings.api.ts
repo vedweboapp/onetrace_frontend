@@ -22,6 +22,7 @@ export const INVENTORY_UNIQUE_FIELDS: readonly InventoryUniqueField[] = [
   "name",
   "id",
   "sku",
+  "upc",
 ];
 
 export const BARCODE_FORMATS: readonly BarcodeFormat[] = ["code128", "ean13", "upca", "qr"];
@@ -85,7 +86,7 @@ export function toInventorySettingsWritePayload(settings: InventorySettings): In
     notify_reorder_level: normalized.enable_stock_tracking ? normalized.notify_reorder_level : false,
     enable_barcode: normalized.enable_barcode,
     barcode_field: normalized.enable_barcode ? normalized.barcode_field : null,
-    barcode_format: "code128",
+    barcode_format: normalized.barcode_format,
     default_dimension_unit: normalized.default_dimension_unit,
     default_weight_unit: normalized.default_weight_unit,
     default_labour_rate: normalized.default_labour_rate ?? null,
@@ -188,6 +189,30 @@ function toLabourRateWritePayload(
   if (typeof body.name === "string") out.name = body.name.trim();
   if (body.rate !== undefined && body.rate !== null) out.rate = Number(body.rate);
   if (typeof body.rate_unit === "string") out.rate_unit = body.rate_unit;
+  if (body.base_pay_per_hour !== undefined) {
+    out.base_pay_per_hour = body.base_pay_per_hour != null ? Number(body.base_pay_per_hour) : null;
+  }
+  if (body.benefit_cost_per_hour_type !== undefined) {
+    out.benefit_cost_per_hour_type = body.benefit_cost_per_hour_type ?? null;
+  }
+  if (body.benefit_cost_per_hour !== undefined) {
+    out.benefit_cost_per_hour = body.benefit_cost_per_hour != null ? Number(body.benefit_cost_per_hour) : null;
+  }
+  if (body.margin_cost_per_hour_type !== undefined) {
+    out.margin_cost_per_hour_type = body.margin_cost_per_hour_type ?? null;
+  }
+  if (body.margin_cost_per_hour !== undefined) {
+    out.margin_cost_per_hour = body.margin_cost_per_hour != null ? Number(body.margin_cost_per_hour) : null;
+  }
+  if (body.other_charges_per_hour_type !== undefined) {
+    out.other_charges_per_hour_type = body.other_charges_per_hour_type ?? null;
+  }
+  if (body.other_charges_per_hour !== undefined) {
+    out.other_charges_per_hour = body.other_charges_per_hour != null ? Number(body.other_charges_per_hour) : null;
+  }
+  if (body.client_charge_per_hour !== undefined) {
+    out.client_charge_per_hour = body.client_charge_per_hour != null ? Number(body.client_charge_per_hour) : null;
+  }
   if (body.description !== undefined) {
     out.description = typeof body.description === "string" ? body.description.trim() || null : null;
   }

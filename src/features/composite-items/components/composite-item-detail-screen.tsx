@@ -118,16 +118,7 @@ export function CompositeItemDetailScreen({ itemId }: Props) {
           fields={[
             { key: "name", label: t("table.name"), value: detailCardText(detail.name) },
             { key: "sku", label: t("modal.sku"), value: detailCardText(detail.sku) },
-            {
-              key: "group",
-              label: t("table.group"),
-              value: detailCardRefName(detail.group),
-            },
-            {
-              key: "components",
-              label: t("table.componentCount"),
-              value: detailCardText(detail.components?.length ?? 0),
-            },
+            { key: "upc", label: "UPC", value: detailCardText(detail.upc) },
             {
               key: "sell",
               label: tItems("table.prices"),

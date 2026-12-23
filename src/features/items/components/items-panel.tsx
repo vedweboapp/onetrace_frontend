@@ -9,6 +9,7 @@ import { fetchAllItemIds, fetchItemsPage } from "@/features/items/api/item.api";
 import type { Item } from "@/features/items/types/item.types";
 import { isServiceItem, resolveItemType } from "@/features/items/utils/item-type.util";
 import { useBarcodeJobsStore } from "@/features/items/store/barcode-jobs.store";
+import { BarcodePrintTemplateModal } from "@/features/items/components/barcode-print-template-modal";
 import { toastError, toastSuccess, toastApiError, getApiErrorDisplayMessage } from "@/shared/feedback/app-toast";
 import { ListPageActionGroup, ModuleImportControl } from "@/shared/import";
 import { EntityDataTable, entityCol } from "@/shared/components/entity";
@@ -148,6 +149,7 @@ export function ItemsPanel() {
 
   const barcodeStarting = useBarcodeJobsStore((s) => s.starting);
   const startBarcodeGeneration = useBarcodeJobsStore((s) => s.startGeneration);
+  const [barcodeModalOpen, setBarcodeModalOpen] = React.useState(false);
 
   const canGenerateBarcodes = React.useMemo(() => {
     if (mass.selectedIds.length === 0 || itemTypeFilter === "service") return false;
@@ -160,11 +162,8 @@ export function ItemsPanel() {
 
   const handleGenerateBarcodes = React.useCallback(() => {
     if (!canGenerateBarcodes) return;
-    void startBarcodeGeneration(mass.selectedIds, {
-      readyToast: t("barcode.readyToast"),
-      failedToast: t("barcode.failedToast"),
-    });
-  }, [canGenerateBarcodes, mass.selectedIds, startBarcodeGeneration, t]);
+    setBarcodeModalOpen(true);
+  }, [canGenerateBarcodes]);
 
   const massSel = React.useMemo(() => massSelectionColumn(mass, items.length), [mass, items.length]);
 
@@ -377,6 +376,24 @@ export function ItemsPanel() {
           }
         />
       ) : null}
+
+      <BarcodePrintTemplateModal
+        open={barcodeModalOpen}
+        itemCount={mass.selectedIds.length}
+        loading={barcodeStarting}
+        onClose={() => setBarcodeModalOpen(false)}
+        onConfirm={(template) => {
+          setBarcodeModalOpen(false);
+          void startBarcodeGeneration(
+            mass.selectedIds,
+            {
+              readyToast: t("barcode.readyToast"),
+              failedToast: t("barcode.failedToast"),
+            },
+            template,
+          );
+        }}
+      />
 
       <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome)}>
         {loadError ? (
