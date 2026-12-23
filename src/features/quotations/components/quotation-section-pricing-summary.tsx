@@ -63,7 +63,7 @@ export function QuotationBillableSummary({ section, locale }: { section: Section
               </span>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <span className="text-slate-600 dark:text-slate-300">{t("summaryVat")}</span>
+              <span className="text-slate-600 dark:text-slate-300">Tax</span>
               <span className="tabular-nums text-slate-700 dark:text-slate-200">{money(s.vat)}</span>
             </div>
             <div className="flex items-center justify-between gap-4 border-t border-slate-200 pt-3 dark:border-slate-700">
@@ -92,7 +92,7 @@ export function QuotationSectionPriceSummary({ section, locale }: { section: Sec
     { label: t("summaryLabourMarkup"), value: money(s.labourMarkup) },
     { label: t("summarySubTotal"), value: money(s.subTotal), shaded: true },
     { label: "Discount", value: s.discountTotal > 0 ? `- ${money(s.discountTotal)}` : money(0), shaded: true },
-    { label: t("summaryVat"), value: money(s.vat), shaded: true },
+    { label: "Tax", value: money(s.vat), shaded: true },
     { label: t("summaryTotal"), value: money(s.total), shaded: true, strong: true },
     { label: t("summaryGrossProfit"), value: money(s.grossProfit) },
     { label: t("summaryGrossMargin"), value: `${s.grossMargin.toFixed(2)}%` },
