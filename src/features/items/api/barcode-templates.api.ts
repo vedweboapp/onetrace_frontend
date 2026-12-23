@@ -1,5 +1,5 @@
-import { api } from "@/core/api/axios";
-import { unwrapApiData, type ApiEnvelope } from "@/core/api/api-response.util";
+import api from "@/core/api/axios";
+import { assertApiSuccess, type ApiEnvelope } from "@/core/types/api.types";
 import { INVENTORY_SETTINGS_PATHS } from "@/features/settings/inventory/api/inventory-settings.paths";
 import type { BarcodeLabelTemplate, BarcodePageSize } from "@/features/items/store/barcode-templates.store";
 
@@ -70,8 +70,8 @@ export async function fetchLabelTemplates(): Promise<BarcodeLabelTemplate[]> {
   const { data } = await api.get<ApiEnvelope<LabelTemplateApiRecord[]>>(
     INVENTORY_SETTINGS_PATHS.labelTemplates,
   );
-  const raw = unwrapApiData(data);
-  const list = Array.isArray(raw) ? raw : [];
+  assertApiSuccess(data);
+  const list = Array.isArray(data.data) ? data.data : [];
   return list.map(fromApiLabelTemplate);
 }
 
@@ -82,7 +82,8 @@ export async function createLabelTemplateApi(
     INVENTORY_SETTINGS_PATHS.labelTemplates,
     toApiLabelTemplatePayload(input),
   );
-  return fromApiLabelTemplate(unwrapApiData(data));
+  assertApiSuccess(data);
+  return fromApiLabelTemplate(data.data);
 }
 
 export async function updateLabelTemplateApi(
@@ -93,7 +94,8 @@ export async function updateLabelTemplateApi(
     INVENTORY_SETTINGS_PATHS.labelTemplate(id),
     toApiLabelTemplatePayload(patch),
   );
-  return fromApiLabelTemplate(unwrapApiData(data));
+  assertApiSuccess(data);
+  return fromApiLabelTemplate(data.data);
 }
 
 export async function deleteLabelTemplateApi(id: string): Promise<void> {
