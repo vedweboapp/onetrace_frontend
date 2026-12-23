@@ -43,7 +43,7 @@ export function InventoryQuotationsTab({ value, onChange, onManageLabourRates, l
     () =>
       rates.map((r) => ({
         value: String(r.id),
-        label: `${r.name} · ${formatMoneyValue(r.rate)} ${tRates(`unitsShort.${r.rate_unit === "per_day" || r.rate_unit === "fixed" ? r.rate_unit : "per_hour"}`)}`,
+        label: `${r.name} · ${formatMoneyValue(r.base_pay_per_hour ?? r.rate)} ${tRates("unitsShort.per_hour")}`,
       })),
     [rates, formatMoneyValue, tRates],
   );

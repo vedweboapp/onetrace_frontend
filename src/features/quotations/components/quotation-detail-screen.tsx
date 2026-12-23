@@ -180,11 +180,12 @@ export function QuotationDetailScreen({ quotationId }: Props) {
   const jobsResolved = detailForSite != null && !jobsLoading;
   const showJobTabs = hasJobs || (wantsJobRelatedTab && !jobsResolved);
 
-  // Full-screen tools stay as tabs (Scope & pricing, Schedule); everything else is a related list.
+  // Full-screen tools stay as tabs (Scope & pricing, Supplier Quotations, Schedule); everything else is a related list.
   const detailTabs = React.useMemo<AppTabItem[]>(() => {
     const tabs: AppTabItem[] = [
       { id: "details", label: tCommon("relatedList.overview") },
       { id: "pricing", label: t("formTabs.pricing") },
+      { id: "vendors", label: t("formTabs.vendorQuotations") },
     ];
     if (showJobTabs) tabs.push({ id: "schedule", label: t("relatedTabs.schedule") });
     tabs.push({ id: "timeline", label: tAudit("tabTimeline") });
@@ -192,7 +193,7 @@ export function QuotationDetailScreen({ quotationId }: Props) {
   }, [showJobTabs, t, tAudit, tCommon]);
 
   const related = React.useMemo<RelatedListNavItem[]>(() => {
-    const items: RelatedListNavItem[] = [{ id: "vendors", label: t("formTabs.vendorQuotations") }];
+    const items: RelatedListNavItem[] = [];
     if (showJobTabs) {
       items.push({
         id: "jobs",
@@ -617,16 +618,6 @@ export function QuotationDetailScreen({ quotationId }: Props) {
 
         const renderRelated = (id: string): React.ReactNode => {
           switch (id) {
-            case "vendors":
-              return (
-                <QuotationVendorQuotationsTab
-                  quotationId={detail.id}
-                  quoteName={detail.quote_name}
-                  detail={detail}
-                  onGoToPricingTab={() => handleTabChange("pricing")}
-                  onSent={retry}
-                />
-              );
             case "jobs":
               return isProjectQuote ? (
                 <QuotationJobsTableTab quotationId={detail.id} jobCategory={jobCategory} />
@@ -668,6 +659,25 @@ export function QuotationDetailScreen({ quotationId }: Props) {
               return null;
           }
         };
+
+        if (activeTab === "vendors") {
+          return (
+            <div
+              role="tabpanel"
+              id="quotation-detail-tab-vendors"
+              aria-labelledby="quotation-detail-tab-trigger-vendors"
+              className={entityDetailTabPanelClassName}
+            >
+              <QuotationVendorQuotationsTab
+                quotationId={detail.id}
+                quoteName={detail.quote_name}
+                detail={detail}
+                onGoToPricingTab={() => handleTabChange("pricing")}
+                onSent={retry}
+              />
+            </div>
+          );
+        }
 
         if (activeTab === "schedule") {
           return (

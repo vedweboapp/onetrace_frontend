@@ -55,7 +55,7 @@ function serviceFromItem(
   fallbackMarkup = 0,
 ): QuotationDraftServiceLine {
   const rawCost = parseItemNumber(row.cost_price);
-  const cost = rawCost > 0 ? rawCost : parseItemNumber(fallbackRate?.rate);
+  const cost = rawCost > 0 ? rawCost : parseItemNumber(fallbackRate?.base_pay_per_hour ?? fallbackRate?.rate);
   const itemMarkup = resolveItemDefaultMarkup(row);
   const defaultMarkup = itemMarkup > 0 ? itemMarkup : fallbackMarkup;
   const sell =
@@ -192,7 +192,7 @@ export function QuotationDraftSectionServices({
 
   function addDefaultLabourLine() {
     if (!defaultLabourRate) return;
-    const rate = parseItemNumber(defaultLabourRate.rate);
+    const rate = parseItemNumber(defaultLabourRate.base_pay_per_hour ?? defaultLabourRate.rate);
     const markup = defaultQuoteMarkup;
     const sell = serviceLineSellPrice(rate, markup);
     onChangeRef.current([
@@ -389,7 +389,7 @@ export function QuotationDraftSectionServices({
           </LineItemsAddButton>
           {defaultLabourRate ? (
             <LineItemsAddButton disabled={saving} onClick={addDefaultLabourLine}>
-              {`+ ${defaultLabourRate.name} (${formatMoneyDisplay(parseItemNumber(defaultLabourRate.rate), loc)}/hr)`}
+              {`+ ${defaultLabourRate.name} (${formatMoneyDisplay(parseItemNumber(defaultLabourRate.base_pay_per_hour ?? defaultLabourRate.rate), loc)}/hr)`}
             </LineItemsAddButton>
           ) : null}
         </LineItemsAddBar>
@@ -425,7 +425,7 @@ export function QuotationDraftSectionServices({
           </LineItemsAddButton>
           {defaultLabourRate ? (
             <LineItemsAddButton disabled={saving} onClick={addDefaultLabourLine}>
-              {`+ ${defaultLabourRate.name} (${formatMoneyDisplay(parseItemNumber(defaultLabourRate.rate), loc)}/hr)`}
+              {`+ ${defaultLabourRate.name} (${formatMoneyDisplay(parseItemNumber(defaultLabourRate.base_pay_per_hour ?? defaultLabourRate.rate), loc)}/hr)`}
             </LineItemsAddButton>
           ) : null}
         </LineItemsAddBar>
