@@ -125,6 +125,7 @@ export function GroupDetailBody({
   const [addingPart, setAddingPart] = React.useState(false);
   const [draftPartIds, setDraftPartIds] = React.useState<string[]>([]);
   const [draftLabourIds, setDraftLabourIds] = React.useState<string[]>([]);
+  const [draftEntries, setDraftEntries] = React.useState<Record<string, { itemId: string; abbreviation: string }>>({});
   const draftSeqRef = React.useRef(1);
   const [selectedLinkedIds, setSelectedLinkedIds] = React.useState<Set<number>>(() => new Set());
 
@@ -229,14 +230,15 @@ export function GroupDetailBody({
   );
 
   const handlePickPart = React.useCallback(
-    async (pick: ItemSourcePick) => {
+    async (pick: ItemSourcePick, customAbbreviation?: string) => {
       if (addingPart || linkedItemIds.has(pick.itemId)) return;
+      const custom = normalizeGroupAbbreviation(customAbbreviation ?? "");
       const words = pick.name.trim().split(/\s+/).filter(Boolean);
       const rawAbbr =
         words.length >= 2
           ? words.map((w) => w[0] ?? "").join("")
           : pick.name.replace(/[^a-zA-Z0-9]/g, "").slice(0, 3);
-      const abbreviation = normalizeGroupAbbreviation(rawAbbr) || "IT";
+      const abbreviation = custom || normalizeGroupAbbreviation(rawAbbr) || "IT";
 
       setAddingPart(true);
       try {
@@ -597,56 +599,116 @@ export function GroupDetailBody({
                     {(partsLinkedItems.length === 0 && draftPartIds.length === 0
                       ? ["initial-draft"]
                       : draftPartIds
-                    ).map((draftId) => (
+                    ).map((draftId) => {
+                      const draft = draftEntries[draftId] ?? { itemId: "", abbreviation: "" };
+                      const idNum = Number(draft.itemId);
+                      const compOpt = Number.isFinite(idNum) && idNum > 0 ? compositeById.get(idNum) : undefined;
+                      const itemOpt = Number.isFinite(idNum) && idNum > 0 ? itemById.get(idNum) : undefined;
+                      const costN = Number(compOpt?.cost_price ?? itemOpt?.cost_price);
+                      const sellN = Number(compOpt?.selling_price ?? itemOpt?.selling_price);
+                      const hasCost = Number.isFinite(costN) && (compOpt?.cost_price != null || itemOpt?.cost_price != null);
+                      const hasSell = Number.isFinite(sellN) && (compOpt?.selling_price != null || itemOpt?.selling_price != null);
+                      const markupPct = hasCost && hasSell && costN > 0 ? Math.round(((sellN - costN) / costN) * 100) : null;
+                      const canSave = Number.isFinite(idNum) && idNum > 0 && draft.abbreviation.trim().length > 0;
+                      const commitPart = () => {
+                        if (!canSave) return;
+                        setDraftPartIds((prev) => prev.filter((id) => id !== draftId));
+                        setDraftEntries((prev) => {
+                          const { [draftId]: _, ...rest } = prev;
+                          return rest;
+                        });
+                        void handlePickPart(
+                          {
+                            itemId: idNum,
+                            name: compOpt?.name ?? itemOpt?.name ?? `#${idNum}`,
+                            item: itemOpt ?? null,
+                            source: compOpt ? "prebuild" : "item",
+                          },
+                          draft.abbreviation,
+                        );
+                      };
+                      return (
                       <LineItemsRow key={draftId}>
                         <LineItemsCell>
                           <CheckmarkSelect
                             listLabel="Name"
-                            value=""
+                            value={draft.itemId}
                             emptyLabel="Select item"
                             disabled={addingPart}
                             options={compositeSelectOptions}
+                            portaled
+                            searchable
+                            onAdd={() => router.push(`${routes.dashboard.items}/create`)}
+                            addLabel="Add new item"
+                            addAriaLabel="Add new item"
                             onChange={(nextVal) => {
-                              const idNum = Number(nextVal);
-                              if (!Number.isFinite(idNum) || idNum <= 0) return;
-                              const compOpt = compositeById.get(idNum);
-                              const itemOpt = itemById.get(idNum);
-                              setDraftPartIds((prev) => prev.filter((id) => id !== draftId));
-                              void handlePickPart({
-                                itemId: idNum,
-                                name: compOpt?.name ?? itemOpt?.name ?? `#${idNum}`,
-                                item: itemOpt ?? null,
-                                source: compOpt ? "prebuild" : "item",
-                              });
+                              setDraftEntries((prev) => ({
+                                ...prev,
+                                [draftId]: { itemId: nextVal, abbreviation: prev[draftId]?.abbreviation ?? "" },
+                              }));
                             }}
                           />
                         </LineItemsCell>
-                        <LineItemsCell align="center" className="tabular-nums text-slate-400">
-                          —
+                        <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-400">
+                          {hasCost ? moneyDisplay(costN) : "—"}
                         </LineItemsCell>
-                        <LineItemsCell align="center" className="tabular-nums text-slate-400">
-                          —
+                        <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-400">
+                          {hasSell ? moneyDisplay(sellN) : "—"}
                         </LineItemsCell>
-                        <LineItemsCell align="center" className="tabular-nums text-slate-400">
-                          —
+                        <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-400">
+                          {markupPct != null ? `${markupPct}%` : "—"}
                         </LineItemsCell>
                         <LineItemsCell>
-                          <input
-                            type="text"
-                            disabled
-                            placeholder="e.g. HM"
-                            className={cn(surfaceInputClassName, "w-full")}
-                          />
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={draft.abbreviation}
+                              maxLength={GROUP_ABBREVIATION_MAX_LENGTH}
+                              disabled={addingPart || !draft.itemId}
+                              placeholder="e.g. HM"
+                              onChange={(e) => {
+                                const val = normalizeGroupAbbreviation(e.target.value);
+                                setDraftEntries((prev) => ({
+                                  ...prev,
+                                  [draftId]: { itemId: prev[draftId]?.itemId ?? "", abbreviation: val },
+                                }));
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  commitPart();
+                                }
+                              }}
+                              className={cn(surfaceInputClassName, "h-8 w-full text-sm")}
+                            />
+                            {draft.itemId ? (
+                              <AppButton
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                disabled={addingPart || !canSave}
+                                onClick={commitPart}
+                                className="!h-8 shrink-0 !px-2.5 text-xs"
+                              >
+                                {tActions("save")}
+                              </AppButton>
+                            ) : null}
+                          </div>
                         </LineItemsCell>
                         <LineItemsRemoveCell
                           label={t("modal.removeCompositeItem")}
                           disabled={addingPart || (partsLinkedItems.length === 0 && draftPartIds.length <= 1)}
-                          onRemove={() =>
-                            setDraftPartIds((prev) => prev.filter((id) => id !== draftId))
-                          }
+                          onRemove={() => {
+                            setDraftPartIds((prev) => prev.filter((id) => id !== draftId));
+                            setDraftEntries((prev) => {
+                              const { [draftId]: _, ...rest } = prev;
+                              return rest;
+                            });
+                          }}
                         />
                       </LineItemsRow>
-                    ))}
+                      );
+                    })}
                   </LineItemsTable>
                   <LineItemsAddBar>
                     <LineItemsAddButton
@@ -715,50 +777,106 @@ export function GroupDetailBody({
                     {(labourLinkedItems.length === 0 && draftLabourIds.length === 0
                       ? ["initial-labour-draft"]
                       : draftLabourIds
-                    ).map((draftId) => (
+                    ).map((draftId) => {
+                      const draft = draftEntries[draftId] ?? { itemId: "", abbreviation: "" };
+                      const idNum = Number(draft.itemId);
+                      const opt = Number.isFinite(idNum) && idNum > 0 ? itemById.get(idNum) : undefined;
+                      const hrs = opt ? parseItemNumber(opt.installation_hours) : null;
+                      const canSave = Number.isFinite(idNum) && idNum > 0 && draft.abbreviation.trim().length > 0;
+                      const commitLabour = () => {
+                        if (!canSave) return;
+                        setDraftLabourIds((prev) => prev.filter((id) => id !== draftId));
+                        setDraftEntries((prev) => {
+                          const { [draftId]: _, ...rest } = prev;
+                          return rest;
+                        });
+                        void handlePickPart(
+                          {
+                            itemId: idNum,
+                            name: opt?.name ?? `#${idNum}`,
+                            item: opt ?? null,
+                            source: "item",
+                          },
+                          draft.abbreviation,
+                        );
+                      };
+                      return (
                       <LineItemsRow key={draftId}>
                         <LineItemsCell>
                           <CheckmarkSelect
                             listLabel="Labour"
-                            value=""
+                            value={draft.itemId}
                             emptyLabel="Select labour"
                             disabled={addingPart}
                             options={labourSelectOptions}
+                            portaled
+                            searchable
+                            onAdd={() => router.push(`${routes.dashboard.items}/create?item_type=service`)}
+                            addLabel="Add new labour"
+                            addAriaLabel="Add new labour"
                             onChange={(nextVal) => {
-                              const idNum = Number(nextVal);
-                              if (!Number.isFinite(idNum) || idNum <= 0) return;
-                              const opt = itemById.get(idNum);
-                              setDraftLabourIds((prev) => prev.filter((id) => id !== draftId));
-                              void handlePickPart({
-                                itemId: idNum,
-                                name: opt?.name ?? `#${idNum}`,
-                                item: opt ?? null,
-                                source: "item",
-                              });
+                              setDraftEntries((prev) => ({
+                                ...prev,
+                                [draftId]: { itemId: nextVal, abbreviation: prev[draftId]?.abbreviation ?? "" },
+                              }));
                             }}
                           />
                         </LineItemsCell>
-                        <CompositeLabourPriceCells item={null} />
-                        <LineItemsCell align="center" className="tabular-nums text-slate-400">
-                          —
+                        <CompositeLabourPriceCells item={opt ?? null} />
+                        <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-400">
+                          {hrs != null ? hrs : "—"}
                         </LineItemsCell>
                         <LineItemsCell>
-                          <input
-                            type="text"
-                            disabled
-                            placeholder="e.g. LA"
-                            className={cn(surfaceInputClassName, "w-full")}
-                          />
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={draft.abbreviation}
+                              maxLength={GROUP_ABBREVIATION_MAX_LENGTH}
+                              disabled={addingPart || !draft.itemId}
+                              placeholder="e.g. LA"
+                              onChange={(e) => {
+                                const val = normalizeGroupAbbreviation(e.target.value);
+                                setDraftEntries((prev) => ({
+                                  ...prev,
+                                  [draftId]: { itemId: prev[draftId]?.itemId ?? "", abbreviation: val },
+                                }));
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  commitLabour();
+                                }
+                              }}
+                              className={cn(surfaceInputClassName, "h-8 w-full text-sm")}
+                            />
+                            {draft.itemId ? (
+                              <AppButton
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                disabled={addingPart || !canSave}
+                                onClick={commitLabour}
+                                className="!h-8 shrink-0 !px-2.5 text-xs"
+                              >
+                                {tActions("save")}
+                              </AppButton>
+                            ) : null}
+                          </div>
                         </LineItemsCell>
                         <LineItemsRemoveCell
                           label={t("modal.removeCompositeItem")}
                           disabled={addingPart || (labourLinkedItems.length === 0 && draftLabourIds.length <= 1)}
-                          onRemove={() =>
-                            setDraftLabourIds((prev) => prev.filter((id) => id !== draftId))
-                          }
+                          onRemove={() => {
+                            setDraftLabourIds((prev) => prev.filter((id) => id !== draftId));
+                            setDraftEntries((prev) => {
+                              const { [draftId]: _, ...rest } = prev;
+                              return rest;
+                            });
+                          }}
                         />
                       </LineItemsRow>
-                    ))}
+                      );
+                    })}
                   </LineItemsTable>
                   <LineItemsAddBar>
                     <LineItemsAddButton

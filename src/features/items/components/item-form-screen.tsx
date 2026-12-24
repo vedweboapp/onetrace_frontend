@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { fetchLabourRate, fetchLabourRatesPage } from "@/features/settings/inventory/api/inventory-settings.api";
 import { fetchTaxesPage } from "@/features/taxes/api/tax.api";
 import type { Tax } from "@/features/taxes/types/tax.types";
+import { TaxCodeFormModal } from "@/features/taxes/components/tax-code-form-modal";
+import { LabourRateFormModal } from "@/features/settings/inventory/components/labour-rate-form-modal";
 import {
   ItemMediaUploadCard,
   createEmptyItemMediaDraft,
@@ -491,6 +493,19 @@ export function ItemFormScreen({ mode, itemId }: Props) {
     getFormDraft: !isEdit ? getFormDraft : undefined,
   });
 
+  const [taxModalOpen, setTaxModalOpen] = React.useState(false);
+  const [labourRateModalOpen, setLabourRateModalOpen] = React.useState(false);
+
+  const taxQuickCreate = useSettingsQuickAdd({
+    onOpen: () => setTaxModalOpen(true),
+    addLabel: "Add tax code",
+  });
+
+  const labourRateQuickCreate = useSettingsQuickAdd({
+    onOpen: () => setLabourRateModalOpen(true),
+    addLabel: "Add labour rate",
+  });
+
   useQuickCreateReturn({
     restoreFormDraft: !isEdit ? restoreFormDraft : undefined,
     onReloadOptions: reloadVendors,
@@ -806,6 +821,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       portaled
                       searchable
                       clearable
+                      onAdd={taxQuickCreate.onAdd}
+                      addLabel={taxQuickCreate.addLabel}
+                      addAriaLabel={taxQuickCreate.addAriaLabel}
                       className="w-full"
                     />
                   </FieldGroup>
@@ -823,6 +841,9 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                       portaled
                       searchable
                       clearable
+                      onAdd={taxQuickCreate.onAdd}
+                      addLabel={taxQuickCreate.addLabel}
+                      addAriaLabel={taxQuickCreate.addAriaLabel}
                       className="w-full"
                     />
                   </FieldGroup>
@@ -898,12 +919,15 @@ export function ItemFormScreen({ mode, itemId }: Props) {
                         buttonAriaLabel="Labour Rate"
                         options={labourRateOptions}
                         value={selectedLabourRateId}
-                        emptyLabel="Select labour rate (optional)"
-                        disabled={submitting}
-                        portaled
-                        searchable
-                        clearable
-                        className="w-full"
+                    emptyLabel="Select labour rate (optional)"
+                    disabled={submitting}
+                    portaled
+                    searchable
+                    clearable
+                    onAdd={labourRateQuickCreate.onAdd}
+                    addLabel={labourRateQuickCreate.addLabel}
+                    addAriaLabel={labourRateQuickCreate.addAriaLabel}
+                    className="w-full"
                         onChange={(nextId) => {
                           setSelectedLabourRateId(nextId);
                           const applyLabourRate = (picked: LabourRate) => {
@@ -1323,6 +1347,28 @@ export function ItemFormScreen({ mode, itemId }: Props) {
         open={unitTypeModalOpen}
         onClose={() => setUnitTypeModalOpen(false)}
         onSaved={handleUnitTypeCreated}
+      />
+      <TaxCodeFormModal
+        open={taxModalOpen}
+        onClose={() => setTaxModalOpen(false)}
+        onSaved={(created) => {
+          setTaxCodes((prev) => [...prev, created]);
+        }}
+      />
+      <LabourRateFormModal
+        open={labourRateModalOpen}
+        onClose={() => setLabourRateModalOpen(false)}
+        onSaved={(created) => {
+          setLabourRates((prev) => [...prev, created]);
+          setSelectedLabourRateId(String(created.id));
+          if (created.base_pay_per_hour != null) setCost(String(created.base_pay_per_hour));
+          if (created.benefit_cost_per_hour_type) setBenefitType(created.benefit_cost_per_hour_type);
+          if (created.benefit_cost_per_hour != null) setBenefitCost(String(created.benefit_cost_per_hour));
+          if (created.margin_cost_per_hour_type) setMarginType(created.margin_cost_per_hour_type);
+          if (created.margin_cost_per_hour != null) setMarginCost(String(created.margin_cost_per_hour));
+          if (created.other_charges_per_hour_type) setOtherChargesType(created.other_charges_per_hour_type);
+          if (created.other_charges_per_hour != null) setOtherChargesCost(String(created.other_charges_per_hour));
+        }}
       />
     </div>
   );

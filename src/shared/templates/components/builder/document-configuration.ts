@@ -76,6 +76,16 @@ export const DEFAULT_DOCUMENT_CONFIGURATION: DocumentConfiguration = {
   backgroundColor: "#ffffff",
 };
 
+export const TEMPLATE_PAGE_LAYOUT = {
+  marginTop: 48,
+  marginBottom: 48,
+  marginLeft: 64,
+  marginRight: 64,
+  contentMarginTop: 10,
+  contentMarginBottom: 36,
+} as const;
+export const TEMPLATE_PAGE_GAP = 28;
+
 const DOCUMENT_CONFIGURATION_MARKER =
   /<!--\s*template-document-config:v1\s+([\s\S]*?)\s*-->/i;
 const DOCUMENT_CONFIGURATION_MARKER_GLOBAL =
@@ -166,6 +176,129 @@ export function toPageConfigurationPayload(
     height: configuration.pageHeight,
     background_color: configuration.backgroundColor,
   };
+}
+
+export function serializeTemplateHtml(
+  html: string,
+  documentConfiguration: DocumentConfiguration,
+): string {
+  if (!html) return html;
+
+  const existingPages = extractTemplatePageWrappers(html.trim());
+  const pageContents = existingPages.length
+    ? existingPages.map((page) =>
+        stripTemplatePageContentWrapper(page.content),
+      )
+    : [html.trim()];
+  const pageRepeatFlags = existingPages.map((page) => page.canRepeat);
+  return serializeTemplatePages(
+    pageContents,
+    documentConfiguration,
+    pageRepeatFlags,
+  );
+}
+
+export function serializeTemplatePages(
+  pages: string[],
+  documentConfiguration: DocumentConfiguration,
+  pageRepeatFlags: boolean[] = [],
+): string {
+  const pageCount = Math.max(1, pages.length);
+  const pageHtml = Array.from({ length: pageCount }, (_, index) => {
+    const isLastPage = index === pageCount - 1;
+    const pageBreakStyle = isLastPage
+      ? "break-after: auto; page-break-after: auto;"
+      : "break-after: page; page-break-after: always;";
+    const pagePaddingTop =
+      TEMPLATE_PAGE_LAYOUT.marginTop + TEMPLATE_PAGE_LAYOUT.contentMarginTop;
+    const pagePaddingBottom =
+      TEMPLATE_PAGE_LAYOUT.marginBottom + TEMPLATE_PAGE_LAYOUT.contentMarginBottom;
+    const canRepeat = pageRepeatFlags[index] !== false;
+    return `<div class="template-page-content" can-repeat="${canRepeat ? "" : "false"}" style="width: ${documentConfiguration.pageWidth}px; max-width: 100%; min-height: ${documentConfiguration.pageHeight}px; height: auto; padding: ${pagePaddingTop}px ${TEMPLATE_PAGE_LAYOUT.marginRight}px ${pagePaddingBottom}px ${TEMPLATE_PAGE_LAYOUT.marginLeft}px; background-color: ${documentConfiguration.backgroundColor}; box-sizing: border-box; ${pageBreakStyle}">${pages[index] ?? ""}</div>`;
+  });
+  const pageSeparator = `<div class="rm-pagination-gap" aria-hidden="true" style="display: block; width: ${documentConfiguration.pageWidth}px; max-width: 100%; height: ${TEMPLATE_PAGE_GAP}px; box-sizing: border-box; background-color: #e2e8f0; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.06);"></div>`;
+
+  return pageHtml
+    .map((page, index) =>
+      index < pageCount - 1 ? `${page}${pageSeparator}` : page,
+    )
+    .join("");
+}
+
+export function stripTemplatePageContentWrapper(html: string): string {
+  if (!html) return html;
+
+  const trimmedHtml = html.trim();
+  const pageContents = extractTemplatePageWrappers(trimmedHtml);
+  if (pageContents.length) {
+    return pageContents
+      .map((page) => stripTemplatePageContentWrapper(page.content))
+      .join("");
+  }
+
+  return trimmedHtml;
+}
+
+export function readTemplatePageRepeatFlags(html: string): boolean[] | null {
+  const pages = extractTemplatePageWrappers(html.trim());
+  return pages.length ? pages.map((page) => page.canRepeat) : null;
+}
+
+interface TemplatePageWrapper {
+  content: string;
+  canRepeat: boolean;
+}
+
+function extractTemplatePageWrappers(html: string): TemplatePageWrapper[] {
+  const pageContents: TemplatePageWrapper[] = [];
+  let remainingHtml = html.trim();
+  let existingWrapper =
+    /^<div\b[^>]*class=["'][^"']*\btemplate-page-content\b[^"']*["'][^>]*>/i.exec(
+      remainingHtml,
+    );
+  while (existingWrapper) {
+    const divTags = /<\/?div\b[^>]*>/gi;
+    divTags.lastIndex = existingWrapper[0].length;
+    let depth = 1;
+    let matchedPageEnd = false;
+    let tag: RegExpExecArray | null;
+    while ((tag = divTags.exec(remainingHtml))) {
+      if (/^<\/div/i.test(tag[0])) {
+        depth -= 1;
+        if (depth === 0) {
+          const canRepeatAttribute = existingWrapper[0].match(
+            /\bcan-repeat(?:\s*=\s*(["'])(.*?)\1)?/i,
+          );
+          const canRepeatValue = canRepeatAttribute?.[2]?.toLowerCase();
+          pageContents.push({
+            content: remainingHtml.slice(existingWrapper[0].length, tag.index),
+            canRepeat: canRepeatValue !== "false" && canRepeatValue !== "0",
+          });
+          remainingHtml = remainingHtml.slice(divTags.lastIndex).trim();
+          matchedPageEnd = true;
+          break;
+        }
+      } else if (!/\/\s*>$/.test(tag[0])) {
+        depth += 1;
+      }
+    }
+    if (!matchedPageEnd) return [];
+    remainingHtml = remainingHtml
+      .replace(
+        /^<div\b(?=[^>]*\bclass=["'][^"']*\brm-pagination-gap\b[^"']*["'])[^>]*>\s*<\/div>\s*/i,
+        "",
+      )
+      .trim();
+    existingWrapper =
+      /^<div\b[^>]*class=["'][^"']*\btemplate-page-content\b[^"']*["'][^>]*>/i.exec(
+        remainingHtml,
+      );
+  }
+
+  if (pageContents.length && remainingHtml) {
+    pageContents[pageContents.length - 1].content += remainingHtml;
+  }
+  return pageContents;
 }
 
 export function millimetersToPixels(millimeters: number): number {

@@ -19,10 +19,14 @@ import {
   type CompositeLineLabels,
   type CompositeLinePricingPatch,
 } from "@/features/quotations/components/quotation-draft-composite-lines";
-import { QuotationDraftSectionServices } from "@/features/quotations/components/quotation-draft-section-services";
+import { QuotationDraftSectionServices, serviceFromItem } from "@/features/quotations/components/quotation-draft-section-services";
 import { toastSuccess } from "@/shared/feedback/app-toast";
 import { QuotationSectionItemsTab } from "@/features/quotations/components/quotation-section-items-tab";
 import type { Item } from "@/features/items/types/item.types";
+import { fetchItem } from "@/features/items/api/item.api";
+import { resolveItemType } from "@/features/items/utils/item-type.util";
+import { fetchTaxesPage } from "@/features/taxes/api/tax.api";
+import type { Tax } from "@/features/taxes/types/tax.types";
 import { QuotationAddPartSearch } from "@/features/quotations/components/quotation-add-part-search";
 import { QuotationBillableSummary } from "@/features/quotations/components/quotation-section-pricing-summary";
 import { newQuotationDraftId } from "@/features/quotations/utils/quotation-draft-id.util";
@@ -64,6 +68,10 @@ type PartAdd = {
   defaultMarkup?: number;
   installationHours?: number;
   isComposite?: boolean;
+  isService?: boolean;
+  item?: Item;
+  salesTaxId?: number | null;
+  salesTaxRate?: number;
   groupId?: number | null;
   groupName?: string | null;
 };
@@ -78,6 +86,7 @@ function lineFromAdd(payload: {
   defaultMarkup?: number;
   installationHours?: number;
   isComposite?: boolean;
+  salesTaxRate?: number;
   groupId?: number | null;
   groupName?: string | null;
 }): QuotationDraftLine {
@@ -110,6 +119,10 @@ function lineFromAdd(payload: {
     default_markup: defaultMarkup,
     installation_hours: hours,
     is_composite: Boolean(payload.isComposite),
+    sales_tax_rate:
+      typeof payload.salesTaxRate === "number" && Number.isFinite(payload.salesTaxRate)
+        ? Math.max(0, payload.salesTaxRate)
+        : 0,
     group_id: payload.groupId ?? null,
     group_name: payload.groupName ?? null,
     pin_count: 1,
@@ -139,6 +152,23 @@ export function QuotationSectionPartsLabourPanel({
   pinsRef.current = pins;
   const onPinsChangeRef = React.useRef(onPinsChange);
   onPinsChangeRef.current = onPinsChange;
+  const servicesRef = React.useRef(services);
+  servicesRef.current = services;
+  const onServicesChangeRef = React.useRef(onServicesChange);
+  onServicesChangeRef.current = onServicesChange;
+  const taxCodesRef = React.useRef<Tax[]>([]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetchTaxesPage(1, 200, { is_active: true })
+      .then((res) => {
+        if (!cancelled) taxCodesRef.current = res.items;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   React.useEffect(() => {
     setTab(tabFromUrl);
@@ -182,21 +212,88 @@ export function QuotationSectionPartsLabourPanel({
   const addParts = React.useCallback(
     (payloads: Array<PartAdd & { quantity?: number }>) => {
       if (payloads.length === 0) return;
-      let next = [...pinsRef.current];
+      const servicePayloads: Array<PartAdd & { quantity?: number }> = [];
+      const partPayloads: Array<PartAdd & { quantity?: number }> = [];
       for (const payload of payloads) {
-        const qty = payload.quantity && payload.quantity > 0 ? payload.quantity : 1;
-        const existing = next.findIndex(
-          (line) => line.composite_item_id === payload.itemId && (line.pin_count ?? 1) <= 1,
-        );
-        if (existing >= 0) {
-          next = next.map((line, i) =>
-            i === existing ? { ...line, quantity: (Number(line.quantity) || 0) + qty } : line,
-          );
-        } else {
-          next = [...next, lineFromAdd({ ...payload, quantity: qty })];
-        }
+        const isSvc =
+          Boolean(payload.isService) ||
+          (payload.item != null && resolveItemType(payload.item.item_type) === "service");
+        if (isSvc) servicePayloads.push(payload);
+        else partPayloads.push(payload);
       }
-      onPinsChangeRef.current(next);
+
+      if (servicePayloads.length > 0) {
+        const addedServices: QuotationDraftServiceLine[] = servicePayloads.map((payload) => {
+          if (payload.item) return serviceFromItem(payload.item);
+          return {
+            id: newQuotationDraftId("svc"),
+            item_id: payload.itemId,
+            item_name: payload.name,
+            cost_price: payload.costPrice ?? 0,
+            markup_percentage: payload.markupPercentage ?? 0,
+            default_markup: payload.defaultMarkup ?? 0,
+            selling_price: payload.unitPrice ?? 0,
+            time_hours: payload.installationHours && payload.installationHours > 0 ? payload.installationHours : 1,
+          };
+        });
+        onServicesChangeRef.current([...servicesRef.current, ...addedServices]);
+      }
+
+      if (partPayloads.length > 0) {
+        let next = [...pinsRef.current];
+        for (const payload of partPayloads) {
+          const qty = payload.quantity && payload.quantity > 0 ? payload.quantity : 1;
+          const existing = next.findIndex(
+            (line) => line.composite_item_id === payload.itemId && (line.pin_count ?? 1) <= 1,
+          );
+          if (existing >= 0) {
+            next = next.map((line, i) =>
+              i === existing ? { ...line, quantity: (Number(line.quantity) || 0) + qty } : line,
+            );
+          } else {
+            let salesTaxRate = payload.salesTaxRate ?? 0;
+            const rawItemTax = payload.item?.sales_tax_code;
+            const itemTaxId =
+              rawItemTax == null ? null : typeof rawItemTax === "number" ? rawItemTax : rawItemTax.id ?? null;
+            if (salesTaxRate <= 0 && rawItemTax && typeof rawItemTax === "object" && rawItemTax.rate != null) {
+              salesTaxRate = Number(rawItemTax.rate) || 0;
+            }
+            const taxId = payload.salesTaxId ?? itemTaxId;
+            if (salesTaxRate <= 0 && taxId != null) {
+              const foundTax = taxCodesRef.current.find((tc) => tc.id === taxId);
+              if (foundTax) salesTaxRate = Number(foundTax.rate) || 0;
+            }
+            const newLine = lineFromAdd({ ...payload, quantity: qty, salesTaxRate });
+            next = [...next, newLine];
+            if (salesTaxRate <= 0 && !payload.isComposite && payload.itemId > 0) {
+              const lineId = newLine.id;
+              const targetItemId = payload.itemId;
+              void fetchItem(targetItemId)
+                .then((full) => {
+                  const rawTax = full.sales_tax_code;
+                  if (rawTax == null) return;
+                  let rate = 0;
+                  if (typeof rawTax === "object" && rawTax.rate != null) {
+                    rate = Number(rawTax.rate) || 0;
+                  } else {
+                    const tid = typeof rawTax === "number" ? rawTax : rawTax.id;
+                    const found = taxCodesRef.current.find((tc) => tc.id === tid);
+                    if (found) rate = Number(found.rate) || 0;
+                  }
+                  if (rate <= 0) return;
+                  onPinsChangeRef.current(
+                    pinsRef.current.map((l) =>
+                      l.id === lineId && (l.sales_tax_rate ?? 0) <= 0 ? { ...l, sales_tax_rate: rate } : l,
+                    ),
+                  );
+                })
+                .catch(() => {});
+            }
+          }
+        }
+        onPinsChangeRef.current(next);
+      }
+
       if (payloads.length === 1) {
         toastSuccess(t("partsLabourAddedToast", { name: payloads[0].name }));
       } else {

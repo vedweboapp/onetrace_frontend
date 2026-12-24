@@ -552,14 +552,14 @@ export function GroupFormScreen({ mode, groupId }: Props) {
                           { id: "other", header: "Other/hr", width: "w-[6.5rem]", align: "right" },
                           { id: "clientCharge", header: "Client Charge/hr", width: "w-[8.5rem]", align: "right" },
                           { id: "hours", header: "Install Hrs", width: "w-[6.5rem]", align: "center" },
-                          { id: "abbr", header: tModal("abbreviation"), width: "w-[11rem]" },
+                          { id: "abbr", header: <>{tModal("abbreviation")} <span className="text-red-500">*</span></>, width: "w-[11rem]" },
                         ]
                       : [
                           { id: "item", header: "Name" },
                           { id: "cost", header: "Cost price", width: "w-[7.5rem]", align: "center" },
                           { id: "sell", header: "Sell price", width: "w-[7.5rem]", align: "center" },
                           { id: "markup", header: "Markup", width: "w-[6rem]", align: "center" },
-                          { id: "abbr", header: tModal("abbreviation"), width: "w-[11rem]" },
+                          { id: "abbr", header: <>{tModal("abbreviation")} <span className="text-red-500">*</span></>, width: "w-[11rem]" },
                         ]
                   }
                 >

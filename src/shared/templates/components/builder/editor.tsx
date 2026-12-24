@@ -29,7 +29,7 @@ import { ImageLayoutExtension } from "./image-layout-extension";
 import { SubformTableExtension } from "./subform-table-extension";
 import { RulesBlockExtension } from "./rules-block-extension";
 import { TakeoffPinSnapsBlockExtension } from "./takeoff-pin-snaps-block-extension";
-import { PaginationPlus, PAGE_SIZES } from "tiptap-pagination-plus";
+import { PaginationPlus } from "tiptap-pagination-plus";
 import { ImageUploaderModal } from "./image-uploader-modal";
 import { PinsListModal } from "./pins-list-modal";
 import { HeaderModal } from "./header-modal";
@@ -37,6 +37,10 @@ import { FooterModal } from "./footer-modal";
 import { DocumentConfigurationModal } from "./document-configuration-modal";
 import {
   DEFAULT_DOCUMENT_CONFIGURATION,
+  serializeTemplatePages,
+  serializeTemplateHtml,
+  TEMPLATE_PAGE_LAYOUT,
+  TEMPLATE_PAGE_GAP,
   type DocumentConfiguration,
 } from "./document-configuration";
 import {
@@ -90,6 +94,7 @@ import {
   PanelBottom,
   Printer,
   Settings2,
+  Repeat2,
 } from "lucide-react";
 
 // ── Table Grid Picker ──────────────────────────────────────────────────────────
@@ -1426,17 +1431,25 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles({
       .template-doc-editor {
         width: ${documentConfiguration.pageWidth}px;
       }
+      .template-page-content {
+        width: ${documentConfiguration.pageWidth}px;
+        max-width: 100%;
+        min-height: ${documentConfiguration.pageHeight}px;
+        height: auto;
+        background-color: ${documentConfiguration.backgroundColor};
+        box-sizing: border-box;
+      }
       .template-doc-editor .ProseMirror {
         outline: none;
         font-family: ${DEFAULT_FONT_FAMILY};
       }
       .template-doc-editor .ProseMirror.rm-with-pagination {
         outline: none;
-        background-color: #ffffff;
+        background-color: ${documentConfiguration.backgroundColor};
         box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
         border: 1px solid #cbd5e1;
         box-sizing: border-box;
-        min-height: 1123px;
+        min-height: ${documentConfiguration.pageHeight}px;
         print-color-adjust: exact;
         -webkit-print-color-adjust: exact;
       }
@@ -1483,6 +1496,11 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles({
         }
         .template-doc-editor {
           width: 100% !important;
+        }
+        .template-page-content {
+          width: 100% !important;
+          min-height: unset !important;
+          height: auto !important;
         }
         .template-doc-editor .ProseMirror.rm-with-pagination {
           box-shadow: none !important;
@@ -2415,6 +2433,77 @@ interface TemplateEditorProps {
   onSectionWithLabelChange?: (withLabelKeys: Set<string>) => void;
   documentConfiguration?: DocumentConfiguration;
   onDocumentConfigurationChange?: (configuration: DocumentConfiguration) => void;
+  pageRepeatFlags?: boolean[];
+}
+
+function PageRepeatControls({
+  editor,
+  pageRepeatFlags,
+  pageHeight,
+  onToggle,
+}: {
+  editor: Editor;
+  pageRepeatFlags: boolean[];
+  pageHeight: number;
+  onToggle: (pageIndex: number, canRepeat: boolean) => void;
+}) {
+  const [pageCount, setPageCount] = useState(1);
+
+  useEffect(() => {
+    let animationFrame: number | null = null;
+    const updatePageCount = () => {
+      if (animationFrame !== null) return;
+      animationFrame = requestAnimationFrame(() => {
+        animationFrame = null;
+        if (editor.isDestroyed) return;
+        const count = editor.view.dom.querySelectorAll(
+          "[data-rm-pagination] > .rm-page-break",
+        ).length;
+        setPageCount(Math.max(1, count));
+      });
+    };
+
+    const observer = new MutationObserver(updatePageCount);
+    observer.observe(editor.view.dom, { childList: true, subtree: true });
+    editor.on("update", updatePageCount);
+    updatePageCount();
+
+    return () => {
+      observer.disconnect();
+      editor.off("update", updatePageCount);
+      if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+    };
+  }, [editor]);
+
+  return (
+    <>
+      {Array.from({ length: pageCount }, (_, pageIndex) => {
+        const canRepeat = pageRepeatFlags[pageIndex] !== false;
+        return (
+          <button
+            key={pageIndex}
+            type="button"
+            title={`Page ${pageIndex + 1}: ${canRepeat ? "repeat enabled" : "repeat disabled"}`}
+            aria-label={`Toggle repeat for page ${pageIndex + 1}`}
+            aria-pressed={canRepeat}
+            onClick={() => onToggle(pageIndex, !canRepeat)}
+            className={cn(
+              "absolute right-[-80px] z-50 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-medium shadow-sm transition-colors",
+              canRepeat
+                ? "border-teal-700 bg-teal-600 text-white hover:bg-teal-700"
+                : "border-slate-300 bg-white text-slate-500 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300",
+            )}
+            style={{
+              top: `${pageIndex * (pageHeight + TEMPLATE_PAGE_GAP) + 8}px`,
+            }}
+          >
+            <Repeat2 size={15} />
+            <span>Repeat</span>
+          </button>
+        );
+      })}
+    </>
+  );
 }
 
 export function preserveSpacesInHtml(html: string): string {
@@ -2508,6 +2597,57 @@ export function preserveSpacesInHtml(html: string): string {
   });
 
   return out;
+}
+
+function serializeEditorPages(
+  editor: Editor,
+  documentConfiguration: DocumentConfiguration,
+  pageRepeatFlags: boolean[],
+): string {
+  const htmlRoot = document.createElement("div");
+  htmlRoot.innerHTML = preserveSpacesInHtml(editor.getHTML());
+  const serializedNodes = Array.from(htmlRoot.children);
+  if (serializedNodes.length !== editor.state.doc.childCount) {
+    return serializeTemplateHtml(htmlRoot.innerHTML, documentConfiguration);
+  }
+
+  const pageBreaks = Array.from(
+    editor.view.dom.querySelectorAll<HTMLElement>(
+      "[data-rm-pagination] > .rm-page-break",
+    ),
+  );
+  const pageBoundaries = pageBreaks
+    .slice(0, -1)
+    .map((page) => page.querySelector<HTMLElement>(".breaker"))
+    .filter((breaker): breaker is HTMLElement => Boolean(breaker))
+    .map((breaker) => breaker.getBoundingClientRect().bottom);
+  const pages = Array.from({ length: pageBoundaries.length + 1 }, () => "");
+  let nodeIndex = 0;
+  let isPageMappingValid = true;
+
+  editor.state.doc.forEach((_node, position) => {
+    const nodeDom = editor.view.nodeDOM(position);
+    if (!nodeDom || nodeDom.nodeType !== Node.ELEMENT_NODE) {
+      isPageMappingValid = false;
+      return;
+    }
+
+    const nodeTop = (nodeDom as HTMLElement).getBoundingClientRect().top;
+    const pageIndex = pageBoundaries.filter((boundary) => nodeTop >= boundary).length;
+    pages[Math.min(pageIndex, pages.length - 1)] +=
+      serializedNodes[nodeIndex].outerHTML;
+    nodeIndex += 1;
+  });
+
+  if (!isPageMappingValid || nodeIndex !== serializedNodes.length) {
+    return serializeTemplateHtml(htmlRoot.innerHTML, documentConfiguration);
+  }
+
+  return serializeTemplatePages(
+    pages,
+    documentConfiguration,
+    pageRepeatFlags,
+  );
 }
 
 const CustomTable = Table.extend({
@@ -2757,6 +2897,7 @@ export default function TemplateDocEditor({
   onSectionWithLabelChange,
   documentConfiguration = DEFAULT_DOCUMENT_CONFIGURATION,
   onDocumentConfigurationChange,
+  pageRepeatFlags = [],
 }: TemplateEditorProps) {
   const uploadedFilesRef = useRef<Map<string, File>>(new Map());
   const imageSelectionRef = useRef<Selection | null>(null);
@@ -2814,10 +2955,14 @@ export default function TemplateDocEditor({
     }
     const target = ed || editor;
     if (target) {
-      const html = preserveSpacesInHtml(target.getHTML());
+      const html = serializeEditorPages(
+        target,
+        documentConfiguration,
+        pageRepeatFlags,
+      );
       onChangeRef.current?.(html, Array.from(uploadedFilesRef.current.values()));
     }
-  }, []);
+  }, [documentConfiguration, pageRepeatFlags]);
 
   const editor = useEditor({
     extensions: [
@@ -2858,13 +3003,10 @@ export default function TemplateDocEditor({
       GenericDivExtension,
       Placeholder.configure({ placeholder }),
       PaginationPlus.configure({
-        pageWidth: PAGE_SIZES.A4.pageWidth,
-        pageHeight: PAGE_SIZES.A4.pageHeight,
-        marginTop: 48,
-        marginBottom: 48,
-        marginLeft: 64,
-        marginRight: 64,
-        pageGap: 28,
+        pageWidth: documentConfiguration.pageWidth,
+        pageHeight: documentConfiguration.pageHeight,
+        ...TEMPLATE_PAGE_LAYOUT,
+        pageGap: TEMPLATE_PAGE_GAP,
         pageGapBorderSize: 1,
         pageGapBorderColor: "#cbd5e1",
         pageBreakBackground: "#e2e8f0",
@@ -2884,7 +3026,11 @@ export default function TemplateDocEditor({
         clearTimeout(updateTimerRef.current);
       }
       updateTimerRef.current = setTimeout(() => {
-        const html = preserveSpacesInHtml(ed.getHTML());
+        const html = serializeEditorPages(
+          ed,
+          documentConfiguration,
+          pageRepeatFlags,
+        );
         onChangeRef.current?.(html, Array.from(uploadedFilesRef.current.values()));
         syncGlobalHeaderState(ed);
         syncGlobalFooterState(ed);
@@ -2897,7 +3043,11 @@ export default function TemplateDocEditor({
             clearTimeout(updateTimerRef.current);
             updateTimerRef.current = null;
             if (editor) {
-              const html = preserveSpacesInHtml(editor.getHTML());
+              const html = serializeEditorPages(
+                editor,
+                documentConfiguration,
+                pageRepeatFlags,
+              );
               onChangeRef.current?.(html, Array.from(uploadedFilesRef.current.values()));
             }
           }
@@ -3084,6 +3234,30 @@ export default function TemplateDocEditor({
       },
     },
   });
+
+  const handlePageRepeatToggle = useCallback(
+    (pageIndex: number, canRepeat: boolean) => {
+      if (!editor) return;
+      const pageCount = Math.max(
+        1,
+        editor.view.dom.querySelectorAll(
+          "[data-rm-pagination] > .rm-page-break",
+        ).length,
+      );
+      const nextFlags = Array.from({ length: pageCount }, (_, index) =>
+        index === pageIndex
+          ? canRepeat
+          : pageRepeatFlags[index] !== false,
+      );
+      const html = serializeEditorPages(
+        editor,
+        documentConfiguration,
+        nextFlags,
+      );
+      onChangeRef.current?.(html, Array.from(uploadedFilesRef.current.values()));
+    },
+    [editor, documentConfiguration, pageRepeatFlags],
+  );
 
   // Sync external value changes (e.g. initial load), avoiding cursor resets while typing
   const lastLoadedValueRef = useRef(value);
@@ -3325,6 +3499,14 @@ export default function TemplateDocEditor({
               style={{ width: `${documentConfiguration.pageWidth}px` }}
             >
               <TableFloatingActions editor={editor} />
+              {editor && !readOnly && (
+                <PageRepeatControls
+                  editor={editor}
+                  pageRepeatFlags={pageRepeatFlags}
+                  pageHeight={documentConfiguration.pageHeight}
+                  onToggle={handlePageRepeatToggle}
+                />
+              )}
               <EditorContent editor={editor} />
             </div>
           </div>

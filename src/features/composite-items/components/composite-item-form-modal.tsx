@@ -325,7 +325,7 @@ export function CompositeItemFormModal({
   }, [open, mode, item]);
 
   React.useEffect(() => {
-    let cancelled = false;
+    let cancelled = false; 
     if (!open) return;
     (async () => {
       setItemsError(null);
@@ -335,7 +335,7 @@ export function CompositeItemFormModal({
           fetchItemsPage(1, 20, { isComposite: false, dropdown: true }),
           fetchInstallationTypesPage(1, 20, { is_active: true, dropdown: true }),
         ]);
-        if (!cancelled) {
+        if (!cancelled) { 
           setItemOptions(itemsRes.items);
           setInstallationTypeOptions(
             installationTypesRes.items.map((row) => ({
@@ -382,7 +382,7 @@ export function CompositeItemFormModal({
       if (initMatch.quantity !== c.quantity) return false;
     }
     return true;
-  }
+  }//
 
   function buildComponents(): (ItemComponentRef & { id?: number })[] | null {
     const out: (ItemComponentRef & { id?: number })[] = [];

@@ -158,14 +158,14 @@ export function EntityAttachmentsFilesTable({
         <span className="tabular-nums text-[11px] text-slate-400">{files.length}</span>
       </div>
       <div className="overflow-x-auto">
-        <table className="min-w-full text-left text-[13px]">
+        <table className="w-full min-w-[38rem] table-fixed text-left text-[13px]">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.06em] text-slate-500 dark:bg-slate-900 dark:text-slate-400">
             <tr className="border-b border-slate-100 dark:border-slate-800">
-              <th className="px-4 py-2.5 font-semibold">{t("colName")}</th>
-              <th className="hidden px-4 py-2.5 font-semibold sm:table-cell">{t("colSize")}</th>
-              <th className="hidden px-4 py-2.5 font-semibold md:table-cell">{t("colCreatedAt")}</th>
-              <th className="hidden px-4 py-2.5 font-semibold lg:table-cell">{t("colCreatedBy")}</th>
-              <th className="w-36 px-2 py-2">
+              <th className="w-[46%] px-4 py-2.5 font-semibold">{t("colName")}</th>
+              <th className="hidden w-[11%] px-4 py-2.5 font-semibold whitespace-nowrap sm:table-cell">{t("colSize")}</th>
+              <th className="hidden w-[15%] px-4 py-2.5 font-semibold whitespace-nowrap md:table-cell">{t("colCreatedAt")}</th>
+              <th className="hidden w-[18%] px-4 py-2.5 font-semibold whitespace-nowrap lg:table-cell">{t("colCreatedBy")}</th>
+              <th className="w-[10%] min-w-[7.5rem] px-2 py-2">
                 <span className="sr-only">{t("colActions")}</span>
               </th>
             </tr>
@@ -197,14 +197,14 @@ export function EntityAttachmentsFilesTable({
                   )}
                 >
                   <td className="px-4 py-3">
-                    <div className="inline-flex min-w-0 max-w-full items-center gap-2">
-                      <span className="shrink-0">{getFileIcon(file.content_type_value, name)}</span>
+                    <div className="flex w-full min-w-0 flex-nowrap items-center gap-2.5">
+                      <span className="flex shrink-0 items-center">{getFileIcon(file.content_type_value, name)}</span>
                       <a
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"
                         draggable={false}
-                        className="min-w-0 truncate font-medium text-slate-800 hover:underline dark:text-slate-100"
+                        className="min-w-0 flex-1 truncate font-medium text-slate-800 hover:underline dark:text-slate-100"
                         title={name}
                       >
                         {name}
