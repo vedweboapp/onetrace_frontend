@@ -44,6 +44,13 @@ function canonicalFromValue(value: string | number | undefined): string {
   return typeof value === "string" ? value : "";
 }
 
+/** `value` is canonical (`1234.5`), so it must not be read with the org grouping separators. */
+function parseCanonical(canonical: string, numberFormat: Parameters<typeof parseGroupedNumber>[1]): number {
+  const trimmed = canonical.trim();
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+  return parseGroupedNumber(trimmed, numberFormat);
+}
+
 /**
  * Number-only input using Company Settings → numberFormat.
  * No spinner arrows, no mouse-wheel / arrow increment.
@@ -82,7 +89,7 @@ export function NumericInput({
   const display = React.useMemo(() => {
     if (focused && !readOnly) return draft;
     if (!canonical.trim()) return "";
-    const n = parseGroupedNumber(canonical, numberFormat);
+    const n = parseCanonical(canonical, numberFormat);
     if (!Number.isFinite(n)) return canonical;
     return formatGroupedNumber(n, decimals, numberFormat, { trimTrailingZeros });
   }, [focused, readOnly, draft, canonical, numberFormat, decimals, trimTrailingZeros]);
@@ -142,7 +149,7 @@ export function NumericInput({
       onFocus={(e) => {
         if (!readOnly) {
           setFocused(true);
-          const n = parseGroupedNumber(canonical, numberFormat);
+          const n = parseCanonical(canonical, numberFormat);
           setDraft(
             Number.isFinite(n)
               ? formatGroupedNumber(n, decimals, numberFormat, { trimTrailingZeros })
@@ -160,7 +167,7 @@ export function NumericInput({
       }}
       onBlur={(e) => {
         setFocused(false);
-        const n = parseGroupedNumber(draft || canonical, numberFormat);
+        const n = draft ? parseGroupedNumber(draft, numberFormat) : parseCanonical(canonical, numberFormat);
         if (Number.isFinite(n)) onChange?.(toCanonicalNumberString(n));
         onBlur?.(e);
       }}

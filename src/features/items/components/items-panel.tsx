@@ -7,8 +7,9 @@ import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { fetchAllItemIds, fetchItemsPage } from "@/features/items/api/item.api";
 import type { Item } from "@/features/items/types/item.types";
-import { isServiceItem, resolveItemType } from "@/features/items/utils/item-type.util";
+import { resolveItemType } from "@/features/items/utils/item-type.util";
 import { useBarcodeJobsStore } from "@/features/items/store/barcode-jobs.store";
+import { BarcodePrintTemplateModal } from "@/features/items/components/barcode-print-template-modal";
 import { toastError, toastSuccess, toastApiError, getApiErrorDisplayMessage } from "@/shared/feedback/app-toast";
 import { ListPageActionGroup, ModuleImportControl } from "@/shared/import";
 import { EntityDataTable, entityCol } from "@/shared/components/entity";
@@ -148,24 +149,14 @@ export function ItemsPanel() {
 
   const barcodeStarting = useBarcodeJobsStore((s) => s.starting);
   const startBarcodeGeneration = useBarcodeJobsStore((s) => s.startGeneration);
+  const [barcodeModalOpen, setBarcodeModalOpen] = React.useState(false);
 
-  const canGenerateBarcodes = React.useMemo(() => {
-    if (mass.selectedIds.length === 0 || itemTypeFilter === "service") return false;
-    if (itemTypeFilter === "goods") return true;
-    const selectedSet = new Set(mass.selectedIds);
-    const pageSelected = items.filter((row) => selectedSet.has(row.id));
-    if (pageSelected.length === 0) return false;
-    return pageSelected.every((row) => !isServiceItem(row));
-  }, [mass.selectedIds, itemTypeFilter, items]);
+  const canGenerateBarcodes = mass.selectedIds.length > 0;
 
   const handleGenerateBarcodes = React.useCallback(() => {
     if (!canGenerateBarcodes) return;
-    void startBarcodeGeneration(mass.selectedIds, {
-      readyToast: t("barcode.readyToast"),
-      startedToast: t("barcode.startedToast"),
-      failedToast: t("barcode.failedToast"),
-    });
-  }, [canGenerateBarcodes, mass.selectedIds, startBarcodeGeneration, t]);
+    setBarcodeModalOpen(true);
+  }, [canGenerateBarcodes]);
 
   const massSel = React.useMemo(() => massSelectionColumn(mass, items.length), [mass, items.length]);
 
@@ -255,46 +246,21 @@ export function ItemsPanel() {
         (r) => (resolveItemType(r.item_type) === "service" ? t("modal.itemTypeService") : t("modal.itemTypeGoods")),
         { cellClassName: "text-slate-600 dark:text-slate-400" },
       ),
-      c.mono("sku", t("table.sku"), (r) => (resolveItemType(r.item_type) === "service" ? "—" : r.sku || "—"), {
-        cellClassName: "text-slate-600 dark:text-slate-400",
-      }),
-      c.tabular(
-        "qty",
-        t("table.quantity"),
-        (r) => (resolveItemType(r.item_type) === "service" ? "—" : formatQuantity(r.quantity)),
-        {
-          cellClassName: "text-slate-600 dark:text-slate-400",
-        },
-      ),
-      c.tabular("cost", t("modal.costPrice"), (r) => moneyDisplay(r.cost_price), {
-        cellClassName: "text-slate-600 dark:text-slate-400",
-      }),
-      c.tabular("sell", t("modal.sellingPrice"), (r) => moneyDisplay(r.selling_price), {
-        cellClassName: "text-slate-600 dark:text-slate-400",
-      }),
       c.date("created", t("table.created"), (r) => r.created_at, dateFmt, {
         responsive: "lg",
         cellClassName: "text-slate-600 dark:text-slate-400",
       }),
-      // c.actions("actions", t("table.actions"), (row) => (
-      //   <DataTableRowActionsMenu
-      //     menuAriaLabel={tList("openRowActions")}
-      //     items={[
-      //       { id: "edit", label: t("edit"), icon: Pencil, onSelect: () => openEdit(row) },
-      //       {
-      //         id: "delete",
-      //         label: t("delete"),
-      //         icon: Trash2,
-      //         tone: "danger",
-      //         onSelect: () => {
-      //           setDeleteTarget(row);
-      //         },
-      //       },
-      //     ]}
-      //   />
-      // )),
+      c.text(
+        "createdBy",
+        "Created By",
+        (r) => r.created_by?.username || r.created_by?.email || "—",
+        {
+          responsive: "lg",
+          cellClassName: "text-slate-600 dark:text-slate-400",
+        },
+      ),
     ];
-  }, [t, tList, dateFmt, massSel.tableColumn, formatQuantity, moneyDisplay]);
+  }, [t, dateFmt, massSel.tableColumn]);
 
   return (
     <div className={listPageRootClassName()}>
@@ -379,6 +345,24 @@ export function ItemsPanel() {
         />
       ) : null}
 
+      <BarcodePrintTemplateModal
+        open={barcodeModalOpen}
+        itemCount={mass.selectedIds.length}
+        loading={barcodeStarting}
+        onClose={() => setBarcodeModalOpen(false)}
+        onConfirm={(template) => {
+          setBarcodeModalOpen(false);
+          void startBarcodeGeneration(
+            mass.selectedIds,
+            {
+              readyToast: t("barcode.readyToast"),
+              failedToast: t("barcode.failedToast"),
+            },
+            template,
+          );
+        }}
+      />
+
       <SurfaceShell className={listPageSurfaceShellClassName(hideListChrome)}>
         {loadError ? (
           <DashboardLoadErrorState
@@ -421,8 +405,16 @@ export function ItemsPanel() {
                   className={highlightClassName(row.id)}
                   leading={massSel.cardLeading(row)}
                   title={row.name}
-                  subtitle={row.sku ? <span className="font-mono text-xs">{row.sku}</span> : undefined}
-                  description={`Qty: ${formatQuantity(row.quantity)} · Cost: ${moneyDisplay(row.cost_price)} · Sell: ${moneyDisplay(row.selling_price)}`}
+                  subtitle={
+                    resolveItemType(row.item_type) === "service"
+                      ? t("modal.itemTypeService")
+                      : t("modal.itemTypeGoods")
+                  }
+                  description={
+                    row.created_by?.username || row.created_by?.email
+                      ? `Created By: ${row.created_by.username || row.created_by.email}`
+                      : undefined
+                  }
                   footer={
                     <div className="flex w-full justify-end">
                       <span className="text-xs text-slate-500 dark:text-slate-400">

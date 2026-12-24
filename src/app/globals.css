@@ -359,6 +359,28 @@ html[data-font-size] thead.data-table-head,
   }
 }
 
+/* Fields beside a media card (Item / Prebuild): fixed input widths, spare space stays on the right. */
+.form-fixed-fields {
+  --form-label-col: calc(8.5rem * var(--dash-type-scale, 1));
+}
+
+.form-fixed-fields .form-field-row {
+  max-width: 54rem;
+  column-gap: 1.5rem;
+}
+
+@container form-fields (min-width: 46rem) {
+  .form-fixed-fields .form-field-row[data-cols="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@container form-fields (max-width: 45.99rem) {
+  .form-fixed-fields .field-group:not(.detail-field) {
+    max-width: 34rem;
+  }
+}
+
 /* Personal profile contact: emails | phones side-by-side only when wide enough. */
 @container form-fields (min-width: 42rem) {
   .profile-contact-columns {
@@ -464,6 +486,12 @@ html[data-font-size] thead.data-table-head,
 .dash-appearance-scope .field-group {
   width: 100%;
   min-width: 0;
+}
+
+/* Wide screens: loose fields (description, notes, pickers) stop at the same readable width as
+   a two-column FormFieldRow instead of stretching across the monitor (Zoho-style). */
+:is(.dashboard-form-body, .settings-aligned-fields) .field-group:not(.detail-field) {
+  max-width: 64rem;
 }
 
 /* Default + left: fixed label col, Zoho right-aligned labels, control fills the rest. */
@@ -1185,17 +1213,96 @@ html[data-form-label="right"] .app-modal .field-group:not(.detail-field) > .fiel
   font-size: 0.75rem !important;
 }
 
-/* Related-list tables: one row height, header style and viewport-aware height everywhere. */
+/* Related-list loading: compact single-row shimmer (no tall spinner + 3-bar jump). */
+.related-section-body [data-tab-loading] {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0.625rem;
+  height: auto !important;
+  min-height: 0 !important;
+  flex: none !important;
+  padding: 0.625rem 1rem !important;
+}
+.related-section-body:not(:has([data-tab-shell])) [data-tab-loading] {
+  padding: 0.125rem 0 !important;
+}
+.related-section-body [data-tab-loading-spinner] {
+  width: 0.875rem !important;
+  height: 0.875rem !important;
+  flex-shrink: 0;
+}
+.related-section-body [data-tab-loading-bars] {
+  margin-top: 0 !important;
+  max-width: 10rem !important;
+  display: flex;
+  align-items: center;
+}
+.related-section-body [data-tab-loading-bars] > div {
+  margin: 0 !important;
+  height: 0.5rem !important;
+}
+.related-section-body [data-tab-loading-bars] > div:not(:first-child) {
+  display: none !important;
+}
+
+/* Related-list tables: one row height, single-line cells with ellipsis, horizontal scroll. */
 .related-section-body:has([data-related-table]) {
   padding: 0 !important;
 }
 .related-section-body thead th {
   padding-top: 0.5rem;
   padding-bottom: 0.5rem;
+  white-space: nowrap;
 }
 .related-section-body tbody > tr > td:not([colspan]) {
   padding-top: 0.5rem;
   padding-bottom: 0.5rem;
+  white-space: nowrap;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.related-section-body tbody > tr > td:last-child:not([colspan]) {
+  max-width: none;
+  overflow: visible;
+}
+.related-section-body table:not(.table-fixed) > tbody > tr > td:not(:last-child):not([colspan]) > :is(span, div, a, p) {
+  display: block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.related-section-body table:not(.table-fixed) > tbody > tr > td:not(:last-child):not([colspan]) > :is(span, div, a, p):has(> svg, > button, > input) {
+  display: flex;
+}
+.related-section-body table.table-fixed > tbody > tr > td {
+  max-width: none;
+}
+/* Columns size to their content (with a comfortable minimum) and only the last column takes the
+   spare width, so hover actions sit right after the data. The table never grows past its content,
+   so a horizontal scrollbar appears only when the columns genuinely don't fit. */
+.related-section-body table:not(.table-fixed) {
+  width: 100%;
+  min-width: max-content;
+}
+.related-section-body table:not(.table-fixed) > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+  width: 1px;
+}
+.related-section-body table:not(.table-fixed) > :is(thead, tbody) > tr > :is(th, td):not([colspan]):last-child {
+  width: auto;
+}
+.related-section-body table:not(.table-fixed) > thead > tr > th:not(:last-child):not(:empty):not(:has(input)) {
+  min-width: 8rem;
+  padding-right: 1.5rem;
+}
+.related-section-body table:not(.table-fixed) > thead > tr > th:first-child:not(:empty):not(:has(input)),
+.related-section-body table:not(.table-fixed) > thead > tr > th:is(:empty, :has(input)):first-child + th {
+  min-width: 12rem;
+}
+.related-section-body table:not(.table-fixed) > tbody > tr > td:not([colspan]):not(:last-child) {
+  padding-right: 1.5rem;
 }
 .related-section-body th:first-child,
 .related-section-body td:first-child:not([colspan]) {

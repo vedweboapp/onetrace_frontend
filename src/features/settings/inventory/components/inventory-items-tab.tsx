@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/core/utils/http.util";
 import { BARCODE_FORMATS, INVENTORY_UNIQUE_FIELDS } from "../api/inventory-settings.api";
 import type { InventorySettings, InventoryUniqueField } from "../types/inventory-settings.types";
+import { BarcodeTemplatesSection } from "./barcode-templates-section";
 import {
   BarcodePreview,
   SettingsChoiceGroup,
@@ -26,6 +27,7 @@ const SAMPLE_VALUES: Record<InventoryUniqueField, string> = {
   name: "STEEL-BOLT",
   id: "10024",
   sku: "SKU-10024",
+  upc: "012345678905",
 };
 
 const DIMENSION_UNITS = ["cm", "mm", "m", "in", "ft"] as const;
@@ -33,7 +35,7 @@ const WEIGHT_UNITS = ["kg", "g", "lb"] as const;
 const DECIMAL_PLACES = [0, 1, 2, 3, 4] as const;
 
 const NUMERIC_ONLY_FORMATS = new Set(["ean13", "upca"]);
-const NUMERIC_FIELDS = new Set<InventoryUniqueField>(["id"]);
+const NUMERIC_FIELDS = new Set<InventoryUniqueField>(["id", "upc"]);
 
 export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
   const t = useTranslations("Dashboard.inventorySettings.items");
@@ -110,6 +112,8 @@ export function InventoryItemsTab({ value, onChange, barcodeError }: Props) {
           </SettingsRow>
         ) : null}
       </SettingsSection>
+
+      {value.enable_barcode ? <BarcodeTemplatesSection /> : null}
 
       <SettingsSection title={t("fieldsSection")} description={t("fieldsSectionHint")}>
         <div className="-mx-5 overflow-x-auto">

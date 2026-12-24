@@ -46,12 +46,30 @@ export function QuotationBillableSummary({ section, locale }: { section: Section
           <SummaryPair label={t("summaryMaterialMarkup")} value={money(s.materialMarkup)} />
           <SummaryPair label={t("summaryLabourMarkup")} value={money(s.labourMarkup)} />
         </div>
-        <div className="rounded-lg bg-slate-100 px-4 py-2 dark:bg-slate-900">
-          <SummaryPair label={t("summarySubTotal")} value={money(s.subTotal)} />
-          <SummaryPair label={t("summaryVat")} value={money(s.vat)} />
-          <div className="mt-1 flex items-center justify-between gap-4 border-t border-slate-200 pt-2 text-sm dark:border-slate-700">
-            <span className="font-semibold text-slate-900 dark:text-slate-100">{t("summaryTotal")}</span>
-            <span className="text-base font-bold tabular-nums text-slate-900 dark:text-slate-50">{money(s.total)}</span>
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/90 p-4 dark:border-slate-800 dark:bg-slate-900/60">
+          <div className="space-y-2.5 text-sm">
+            <div className="flex items-center justify-between gap-4">
+              <span className="font-semibold text-slate-900 dark:text-slate-100">{t("summarySubTotal")}</span>
+              <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {money(s.subTotal)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-slate-600 dark:text-slate-300">Discount</span>
+              <span className="tabular-nums text-slate-700 dark:text-slate-200">
+                {s.discountTotal > 0 ? `- ${money(s.discountTotal)}` : money(0)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-slate-600 dark:text-slate-300">{t("summaryVat")}</span>
+              <span className="tabular-nums text-slate-700 dark:text-slate-200">{money(s.vat)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t border-slate-200 pt-3 dark:border-slate-700">
+              <span className="text-base font-bold text-slate-900 dark:text-slate-50">{t("summaryTotal")}</span>
+              <span className="text-base font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                {money(s.total)}
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -71,6 +89,7 @@ export function QuotationSectionPriceSummary({ section, locale }: { section: Sec
     { label: t("summaryMaterialMarkup"), value: money(s.materialMarkup) },
     { label: t("summaryLabourMarkup"), value: money(s.labourMarkup) },
     { label: t("summarySubTotal"), value: money(s.subTotal), shaded: true },
+    { label: "Discount", value: s.discountTotal > 0 ? `- ${money(s.discountTotal)}` : money(0), shaded: true },
     { label: t("summaryVat"), value: money(s.vat), shaded: true },
     { label: t("summaryTotal"), value: money(s.total), shaded: true, strong: true },
     { label: t("summaryGrossProfit"), value: money(s.grossProfit) },

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { FolderTree, Package } from "lucide-react";
+import { InlineEditCell } from "@/shared/components/layout/inline-edit-cell";
 import { useTranslations } from "next-intl";
 import {
   DetailEntityLink,
@@ -10,13 +11,20 @@ import {
   entityNameLinkClassName,
 } from "@/shared/components/entity";
 import { fetchCompositeItemsPage } from "@/features/composite-items/api/composite-item.api";
+import { CompositeLabourPriceCells } from "@/features/composite-items/components/composite-part-cells";
 import type { CompositeItem } from "@/features/composite-items/types/composite-item.types";
+import { fetchItem, fetchItemsPage } from "@/features/items/api/item.api";
+import type { Item } from "@/features/items/types/item.types";
+import { parseItemNumber } from "@/features/items/utils/item-pricing.util";
 import { createGroup, updateGroup } from "@/features/groups/api/group.api";
 import { quotationDraftLineCatalogPricing } from "@/features/quotations/utils/quotation-draft-line-catalog.util";
 import { ItemSourceSearch, type ItemSourcePick } from "@/features/items/components/item-source-search";
 import { GroupAddSubgroupModal } from "@/features/groups/components/group-add-subgroup-modal";
 import type { Group, GroupItemRef, GroupSubgroup } from "@/features/groups/types/group.types";
-import { normalizeGroupAbbreviation } from "@/features/groups/utils/group-composite-rows.util";
+import {
+  GROUP_ABBREVIATION_MAX_LENGTH,
+  normalizeGroupAbbreviation,
+} from "@/features/groups/utils/group-composite-rows.util";
 import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { pushGroupNavTrail } from "@/features/groups/utils/group-breadcrumb.util";
 import { useRouter } from "@/i18n/navigation";
@@ -107,12 +115,16 @@ export function GroupDetailBody({
   const linkedItems = detail.items ?? [];
   const subgroups = detail.subgroups ?? [];
   const [compositeById, setCompositeById] = React.useState<Map<number, CompositeItem>>(new Map());
+  const [itemById, setItemById] = React.useState<Map<number, Item>>(new Map());
+  const detailedItemIdsRef = React.useRef<Set<number>>(new Set());
+  const [partTab, setPartTab] = React.useState<"parts" | "labour">("parts");
   const [addSubgroupOpen, setAddSubgroupOpen] = React.useState(false);
   const [subgroupDraftOpen, setSubgroupDraftOpen] = React.useState(false);
   const [subgroupName, setSubgroupName] = React.useState("");
   const [addingSubgroup, setAddingSubgroup] = React.useState(false);
   const [addingPart, setAddingPart] = React.useState(false);
   const [draftPartIds, setDraftPartIds] = React.useState<string[]>([]);
+  const [draftLabourIds, setDraftLabourIds] = React.useState<string[]>([]);
   const draftSeqRef = React.useRef(1);
   const [selectedLinkedIds, setSelectedLinkedIds] = React.useState<Set<number>>(() => new Set());
 
@@ -130,9 +142,20 @@ export function GroupDetailBody({
     let cancelled = false;
     (async () => {
       try {
-        const { items } = await fetchCompositeItemsPage(1, 100, { dropdown: true });
+        const [compRes, itemsRes] = await Promise.all([
+          fetchCompositeItemsPage(1, 100, { dropdown: true }),
+          fetchItemsPage(1, 100, { isComposite: false, dropdown: true }),
+        ]);
         if (cancelled) return;
-        setCompositeById(new Map(items.map((it) => [it.id, it])));
+        setCompositeById(new Map(compRes.items.map((it) => [it.id, it])));
+        setItemById((prev) => {
+          const next = new Map(prev);
+          for (const it of itemsRes.items) {
+            const existing = next.get(it.id);
+            next.set(it.id, existing ? { ...it, ...existing } : it);
+          }
+          return next;
+        });
       } catch {
         if (!cancelled) setCompositeById(new Map());
       }
@@ -141,6 +164,29 @@ export function GroupDetailBody({
       cancelled = true;
     };
   }, [detail.id, linkedItems.length]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    for (const entry of linkedItems) {
+      if (compositeById.has(entry.item) || detailedItemIdsRef.current.has(entry.item)) continue;
+      detailedItemIdsRef.current.add(entry.item);
+      void fetchItem(entry.item)
+        .then((full) => {
+          if (cancelled) return;
+          setItemById((prev) => {
+            const next = new Map(prev);
+            next.set(full.id, { ...prev.get(full.id), ...full });
+            return next;
+          });
+        })
+        .catch(() => {
+          // Keep summary item data if detail fetch fails.
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedItems, compositeById]);
 
   const handleAddSubgroup = React.useCallback(async () => {
     const trimmed = subgroupName.trim();
@@ -236,17 +282,57 @@ export function GroupDetailBody({
     [addingPart, detail.id, linkedItems, onSaved, t],
   );
 
-  const compositeSelectOptions = React.useMemo(
+  const handleUpdateAbbreviation = React.useCallback(
+    async (itemId: number, abbreviation: string) => {
+      const items: GroupItemRef[] = linkedItems.map((entry) => ({
+        item: entry.item,
+        abbreviation: entry.item === itemId ? abbreviation : entry.abbreviation,
+      }));
+      try {
+        await updateGroup(detail.id, { items });
+        toastSuccess(t("modal.updatedToast"));
+        onSaved?.();
+      } catch (error) {
+        toastApiError(error, t("modal.compositeLoadError"));
+        throw error;
+      }
+    },
+    [detail.id, linkedItems, onSaved, t],
+  );
+
+  const partsLinkedItems = React.useMemo(
+    () => linkedItems.filter((entry) => itemById.get(entry.item)?.item_type !== "service"),
+    [linkedItems, itemById],
+  );
+
+  const labourLinkedItems = React.useMemo(
+    () => linkedItems.filter((entry) => itemById.get(entry.item)?.item_type === "service"),
+    [linkedItems, itemById],
+  );
+
+  const compositeSelectOptions = React.useMemo(() => {
+    const compOpts = Array.from(compositeById.values())
+      .filter((it) => !linkedItemIds.has(it.id))
+      .map((it) => ({ value: String(it.id), label: it.name }));
+    const goodsOpts = Array.from(itemById.values())
+      .filter((it) => it.item_type !== "service" && !compositeById.has(it.id) && !linkedItemIds.has(it.id))
+      .map((it) => ({ value: String(it.id), label: it.name }));
+    return [...compOpts, ...goodsOpts];
+  }, [compositeById, itemById, linkedItemIds]);
+
+  const labourSelectOptions = React.useMemo(
     () =>
-      Array.from(compositeById.values())
-        .filter((it) => !linkedItemIds.has(it.id))
+      Array.from(itemById.values())
+        .filter((it) => it.item_type === "service" && !linkedItemIds.has(it.id))
         .map((it) => ({ value: String(it.id), label: it.name })),
-    [compositeById, linkedItemIds],
+    [itemById, linkedItemIds],
   );
 
   const addItemSearch = (
     <ItemSourceSearch
-      sources={["prebuild", "item"]}
+      sources={partTab === "labour" ? ["item"] : ["prebuild", "item"]}
+      itemType={partTab === "labour" ? "service" : "goods"}
+      placeholder={partTab === "labour" ? "Search labour" : "Search item or prebuild"}
       excludeIds={linkedItemIds}
       disabled={addingPart}
       onPick={(pick) => void handlePickPart(pick)}
@@ -271,12 +357,19 @@ export function GroupDetailBody({
             >
               <span className="break-words">{detail.name}</span>
             </DetailEditableField>
-            <DetailMetricCard label={t("table.itemCount")}>
-              <span className="tabular-nums">{linkedItems.length}</span>
-            </DetailMetricCard>
-            <DetailMetricCard label={t("detail.subgroupCount")}>
-              <span className="tabular-nums">{subgroups.length}</span>
-            </DetailMetricCard>
+            <DetailEditableField
+              label="Description"
+              value={detail.description ?? ""}
+              kind="text"
+              editAriaLabel={tActions("edit")}
+              onSave={(next) => patchField({ description: next.trim() })}
+            >
+              {detail.description?.trim() ? (
+                <span className="whitespace-pre-wrap break-words">{detail.description}</span>
+              ) : (
+                <span className="text-slate-400">—</span>
+              )}
+            </DetailEditableField>
           </DetailMetricsGrid>
         </DetailPanelCard>
         )}
@@ -399,128 +492,286 @@ export function GroupDetailBody({
         {!embedded ? (
           <DetailRelatedSection
             id="parts"
-            title={t("detail.sectionItems")}
+            title="Parts & Labour"
             icon={Package}
             count={linkedItems.length}
             actions={addItemSearch}
           >
             <LineItemsCard>
-              <LineItemsTable
-                minWidth="min-w-[44rem]"
-                columns={[
-                  { id: "item", header: "Name" },
-                  { id: "cost", header: "Cost price", width: "w-[7.5rem]", align: "center" },
-                  { id: "sell", header: "Sell price", width: "w-[7.5rem]", align: "center" },
-                  { id: "markup", header: "Markup", width: "w-[6.5rem]", align: "center" },
-                  { id: "abbr", header: "Abbreviation", width: "w-[9rem]" },
-                ]}
-              >
-                {linkedItems.map((entry, index) => {
-                  const composite = compositeById.get(entry.item);
-                  const itemName = entry.item_name ?? composite?.name ?? "—";
-                  const costVal = composite?.cost_price != null ? Number(composite.cost_price) : null;
-                  const sellPrice =
-                    entry.item_selling_price ?? entry.selling_price ?? composite?.selling_price;
-                  const sellVal = sellPrice != null ? Number(sellPrice) : null;
-                  const markupVal =
-                    costVal != null && sellVal != null && costVal > 0
-                      ? ((sellVal - costVal) / costVal) * 100
-                      : null;
+              <div className="flex items-center gap-1 border-b border-slate-200 bg-slate-50/60 px-4 pt-2 dark:border-slate-800 dark:bg-slate-900/40">
+                {(
+                  [
+                    { id: "parts", label: t("detail.sectionItems"), count: partsLinkedItems.length },
+                    { id: "labour", label: "Labour", count: labourLinkedItems.length },
+                  ] as const
+                ).map((tab) => {
+                  const active = partTab === tab.id;
                   return (
-                    <LineItemsRow key={`${entry.id ?? index}-${entry.item}`}>
-                      <LineItemsCell>
-                        <DetailEntityLink
-                          href={`${routes.dashboard.compositeItems}/${entry.item}`}
-                          className="block truncate text-sm font-medium text-blue-600 underline-offset-2 hover:underline"
-                        >
-                          {itemName}
-                        </DetailEntityLink>
-                      </LineItemsCell>
-                      <LineItemsCell align="center" className="tabular-nums text-slate-700 dark:text-slate-200">
-                        {costVal != null && Number.isFinite(costVal) ? moneyDisplay(costVal) : "—"}
-                      </LineItemsCell>
-                      <LineItemsCell align="center" className="tabular-nums text-slate-700 dark:text-slate-200">
-                        {sellVal != null && Number.isFinite(sellVal) ? moneyDisplay(sellVal) : "—"}
-                      </LineItemsCell>
-                      <LineItemsCell align="center" className="tabular-nums text-slate-700 dark:text-slate-200">
-                        {markupVal != null && Number.isFinite(markupVal) ? `${markupVal.toFixed(1)}%` : "—"}
-                      </LineItemsCell>
-                      <LineItemsCell>
-                        <span className="text-sm text-slate-700 dark:text-slate-200">
-                          {entry.abbreviation?.trim() || "—"}
-                        </span>
-                      </LineItemsCell>
-                      <LineItemsRemoveCell
-                        label={t("modal.removeCompositeItem")}
-                        disabled={addingPart}
-                        onRemove={() => void handleRemovePart(entry.item)}
-                      />
-                    </LineItemsRow>
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setPartTab(tab.id)}
+                      className={
+                        active
+                          ? "relative -mb-px inline-flex items-center gap-1.5 border-b-2 border-[color:var(--dash-accent)] px-3 py-2 text-xs font-semibold text-[color:var(--dash-accent)]"
+                          : "relative -mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                      }
+                    >
+                      <span>{tab.label}</span>
+                      <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {tab.count}
+                      </span>
+                    </button>
                   );
                 })}
-                {(linkedItems.length === 0 && draftPartIds.length === 0
-                  ? ["initial-draft"]
-                  : draftPartIds
-                ).map((draftId) => (
-                  <LineItemsRow key={draftId}>
-                    <LineItemsCell>
-                      <CheckmarkSelect
-                        listLabel="Name"
-                        value=""
-                        emptyLabel="Select item"
-                        disabled={addingPart}
-                        options={compositeSelectOptions}
-                        onChange={(nextVal) => {
-                          const idNum = Number(nextVal);
-                          if (!Number.isFinite(idNum) || idNum <= 0) return;
-                          const opt = compositeById.get(idNum);
-                          setDraftPartIds((prev) => prev.filter((id) => id !== draftId));
-                          void handlePickPart({
-                            itemId: idNum,
-                            name: opt?.name ?? `#${idNum}`,
-                            item: null,
-                            source: "prebuild",
-                          });
-                        }}
-                      />
-                    </LineItemsCell>
-                    <LineItemsCell align="center" className="tabular-nums text-slate-400">
-                      —
-                    </LineItemsCell>
-                    <LineItemsCell align="center" className="tabular-nums text-slate-400">
-                      —
-                    </LineItemsCell>
-                    <LineItemsCell align="center" className="tabular-nums text-slate-400">
-                      —
-                    </LineItemsCell>
-                    <LineItemsCell>
-                      <input
-                        type="text"
-                        disabled
-                        placeholder="e.g. HM"
-                        className={cn(surfaceInputClassName, "w-full")}
-                      />
-                    </LineItemsCell>
-                    <LineItemsRemoveCell
-                      label={t("modal.removeCompositeItem")}
-                      disabled={addingPart || (linkedItems.length === 0 && draftPartIds.length <= 1)}
-                      onRemove={() =>
-                        setDraftPartIds((prev) => prev.filter((id) => id !== draftId))
+              </div>
+              {partTab === "parts" ? (
+                <>
+                  <LineItemsTable
+                    minWidth="min-w-[44rem]"
+                    columns={[
+                      { id: "item", header: "Name" },
+                      { id: "cost", header: "Cost price", width: "w-[7.5rem]", align: "center" },
+                      { id: "sell", header: "Sell price", width: "w-[7.5rem]", align: "center" },
+                      { id: "markup", header: "Markup", width: "w-[6.5rem]", align: "center" },
+                      { id: "abbr", header: "Abbreviation", width: "w-[9rem]" },
+                    ]}
+                  >
+                    {partsLinkedItems.map((entry, index) => {
+                      const composite = compositeById.get(entry.item);
+                      const regularItem = itemById.get(entry.item);
+                      const itemName = entry.item_name ?? composite?.name ?? regularItem?.name ?? "—";
+                      const rawCost = composite?.cost_price ?? regularItem?.cost_price;
+                      const costVal = rawCost != null ? Number(rawCost) : null;
+                      const sellPrice =
+                        entry.item_selling_price ??
+                        entry.selling_price ??
+                        composite?.selling_price ??
+                        regularItem?.selling_price;
+                      const sellVal = sellPrice != null ? Number(sellPrice) : null;
+                      const markupVal =
+                        costVal != null && sellVal != null && costVal > 0
+                          ? ((sellVal - costVal) / costVal) * 100
+                          : null;
+                      const detailHref = composite
+                        ? `${routes.dashboard.compositeItems}/${entry.item}`
+                        : `${routes.dashboard.items}/${entry.item}`;
+                      return (
+                        <LineItemsRow key={`${entry.id ?? index}-${entry.item}`}>
+                          <LineItemsCell>
+                            <DetailEntityLink
+                              href={detailHref}
+                              className="block truncate text-sm font-medium text-blue-600 underline-offset-2 hover:underline"
+                            >
+                              {itemName}
+                            </DetailEntityLink>
+                          </LineItemsCell>
+                          <LineItemsCell align="center" className="tabular-nums text-slate-700 dark:text-slate-200">
+                            {costVal != null && Number.isFinite(costVal) ? moneyDisplay(costVal) : "—"}
+                          </LineItemsCell>
+                          <LineItemsCell align="center" className="tabular-nums text-slate-700 dark:text-slate-200">
+                            {sellVal != null && Number.isFinite(sellVal) ? moneyDisplay(sellVal) : "—"}
+                          </LineItemsCell>
+                          <LineItemsCell align="center" className="tabular-nums text-slate-700 dark:text-slate-200">
+                            {markupVal != null && Number.isFinite(markupVal) ? `${markupVal.toFixed(1)}%` : "—"}
+                          </LineItemsCell>
+                          <LineItemsCell>
+                            <InlineEditCell
+                              value={entry.abbreviation?.trim() ?? ""}
+                              disabled={addingPart}
+                              editLabel={tActions("edit")}
+                              maxLength={GROUP_ABBREVIATION_MAX_LENGTH}
+                              normalize={normalizeGroupAbbreviation}
+                              inputClassName="uppercase"
+                              onSave={(next) => handleUpdateAbbreviation(entry.item, next)}
+                            />
+                          </LineItemsCell>
+                          <LineItemsRemoveCell
+                            label={t("modal.removeCompositeItem")}
+                            disabled={addingPart}
+                            onRemove={() => void handleRemovePart(entry.item)}
+                          />
+                        </LineItemsRow>
+                      );
+                    })}
+                    {(partsLinkedItems.length === 0 && draftPartIds.length === 0
+                      ? ["initial-draft"]
+                      : draftPartIds
+                    ).map((draftId) => (
+                      <LineItemsRow key={draftId}>
+                        <LineItemsCell>
+                          <CheckmarkSelect
+                            listLabel="Name"
+                            value=""
+                            emptyLabel="Select item"
+                            disabled={addingPart}
+                            options={compositeSelectOptions}
+                            onChange={(nextVal) => {
+                              const idNum = Number(nextVal);
+                              if (!Number.isFinite(idNum) || idNum <= 0) return;
+                              const compOpt = compositeById.get(idNum);
+                              const itemOpt = itemById.get(idNum);
+                              setDraftPartIds((prev) => prev.filter((id) => id !== draftId));
+                              void handlePickPart({
+                                itemId: idNum,
+                                name: compOpt?.name ?? itemOpt?.name ?? `#${idNum}`,
+                                item: itemOpt ?? null,
+                                source: compOpt ? "prebuild" : "item",
+                              });
+                            }}
+                          />
+                        </LineItemsCell>
+                        <LineItemsCell align="center" className="tabular-nums text-slate-400">
+                          —
+                        </LineItemsCell>
+                        <LineItemsCell align="center" className="tabular-nums text-slate-400">
+                          —
+                        </LineItemsCell>
+                        <LineItemsCell align="center" className="tabular-nums text-slate-400">
+                          —
+                        </LineItemsCell>
+                        <LineItemsCell>
+                          <input
+                            type="text"
+                            disabled
+                            placeholder="e.g. HM"
+                            className={cn(surfaceInputClassName, "w-full")}
+                          />
+                        </LineItemsCell>
+                        <LineItemsRemoveCell
+                          label={t("modal.removeCompositeItem")}
+                          disabled={addingPart || (partsLinkedItems.length === 0 && draftPartIds.length <= 1)}
+                          onRemove={() =>
+                            setDraftPartIds((prev) => prev.filter((id) => id !== draftId))
+                          }
+                        />
+                      </LineItemsRow>
+                    ))}
+                  </LineItemsTable>
+                  <LineItemsAddBar>
+                    <LineItemsAddButton
+                      disabled={addingPart}
+                      onClick={() =>
+                        setDraftPartIds((prev) => [...prev, `draft-${draftSeqRef.current++}`])
                       }
-                    />
-                  </LineItemsRow>
-                ))}
-              </LineItemsTable>
-              <LineItemsAddBar>
-                <LineItemsAddButton
-                  disabled={addingPart}
-                  onClick={() =>
-                    setDraftPartIds((prev) => [...prev, `draft-${draftSeqRef.current++}`])
-                  }
-                >
-                  Add part
-                </LineItemsAddButton>
-              </LineItemsAddBar>
+                    >
+                      Add part
+                    </LineItemsAddButton>
+                  </LineItemsAddBar>
+                </>
+              ) : (
+                <>
+                  <LineItemsTable
+                    minWidth="min-w-[68rem]"
+                    columns={[
+                      { id: "item", header: "Name", width: "w-[14rem]" },
+                      { id: "basePay", header: "Base Pay/hr", width: "w-[7.5rem]", align: "right" },
+                      { id: "benefit", header: "Benefit/hr", width: "w-[6.5rem]", align: "right" },
+                      { id: "margin", header: "Margin/hr", width: "w-[6.5rem]", align: "right" },
+                      { id: "other", header: "Other/hr", width: "w-[6.5rem]", align: "right" },
+                      { id: "clientCharge", header: "Client Charge/hr", width: "w-[8.5rem]", align: "right" },
+                      { id: "hours", header: "Install Hrs", width: "w-[6.5rem]", align: "center" },
+                      { id: "abbr", header: "Abbreviation", width: "w-[9rem]" },
+                    ]}
+                  >
+                    {labourLinkedItems.map((entry, index) => {
+                      const labourItem = itemById.get(entry.item);
+                      const itemName = entry.item_name ?? labourItem?.name ?? "—";
+                      return (
+                        <LineItemsRow key={`${entry.id ?? index}-${entry.item}`}>
+                          <LineItemsCell>
+                            <DetailEntityLink
+                              href={`${routes.dashboard.items}/${entry.item}`}
+                              className="block truncate text-sm font-medium text-blue-600 underline-offset-2 hover:underline"
+                            >
+                              {itemName}
+                            </DetailEntityLink>
+                          </LineItemsCell>
+                          <CompositeLabourPriceCells item={labourItem} />
+                          <LineItemsCell align="center" className="tabular-nums text-slate-600 dark:text-slate-400">
+                            {labourItem && parseItemNumber(labourItem.installation_hours) > 0
+                              ? parseItemNumber(labourItem.installation_hours)
+                              : "—"}
+                          </LineItemsCell>
+                          <LineItemsCell>
+                            <InlineEditCell
+                              value={entry.abbreviation?.trim() ?? ""}
+                              disabled={addingPart}
+                              editLabel={tActions("edit")}
+                              maxLength={GROUP_ABBREVIATION_MAX_LENGTH}
+                              normalize={normalizeGroupAbbreviation}
+                              inputClassName="uppercase"
+                              onSave={(next) => handleUpdateAbbreviation(entry.item, next)}
+                            />
+                          </LineItemsCell>
+                          <LineItemsRemoveCell
+                            label={t("modal.removeCompositeItem")}
+                            disabled={addingPart}
+                            onRemove={() => void handleRemovePart(entry.item)}
+                          />
+                        </LineItemsRow>
+                      );
+                    })}
+                    {(labourLinkedItems.length === 0 && draftLabourIds.length === 0
+                      ? ["initial-labour-draft"]
+                      : draftLabourIds
+                    ).map((draftId) => (
+                      <LineItemsRow key={draftId}>
+                        <LineItemsCell>
+                          <CheckmarkSelect
+                            listLabel="Labour"
+                            value=""
+                            emptyLabel="Select labour"
+                            disabled={addingPart}
+                            options={labourSelectOptions}
+                            onChange={(nextVal) => {
+                              const idNum = Number(nextVal);
+                              if (!Number.isFinite(idNum) || idNum <= 0) return;
+                              const opt = itemById.get(idNum);
+                              setDraftLabourIds((prev) => prev.filter((id) => id !== draftId));
+                              void handlePickPart({
+                                itemId: idNum,
+                                name: opt?.name ?? `#${idNum}`,
+                                item: opt ?? null,
+                                source: "item",
+                              });
+                            }}
+                          />
+                        </LineItemsCell>
+                        <CompositeLabourPriceCells item={null} />
+                        <LineItemsCell align="center" className="tabular-nums text-slate-400">
+                          —
+                        </LineItemsCell>
+                        <LineItemsCell>
+                          <input
+                            type="text"
+                            disabled
+                            placeholder="e.g. LA"
+                            className={cn(surfaceInputClassName, "w-full")}
+                          />
+                        </LineItemsCell>
+                        <LineItemsRemoveCell
+                          label={t("modal.removeCompositeItem")}
+                          disabled={addingPart || (labourLinkedItems.length === 0 && draftLabourIds.length <= 1)}
+                          onRemove={() =>
+                            setDraftLabourIds((prev) => prev.filter((id) => id !== draftId))
+                          }
+                        />
+                      </LineItemsRow>
+                    ))}
+                  </LineItemsTable>
+                  <LineItemsAddBar>
+                    <LineItemsAddButton
+                      disabled={addingPart}
+                      onClick={() =>
+                        setDraftLabourIds((prev) => [...prev, `draft-labour-${draftSeqRef.current++}`])
+                      }
+                    >
+                      Add labour
+                    </LineItemsAddButton>
+                  </LineItemsAddBar>
+                </>
+              )}
             </LineItemsCard>
           </DetailRelatedSection>
         ) : (

@@ -137,9 +137,6 @@ export function EntityAttachmentsLibraryRoot({
                             {folder.name}
                           </span>
                         </button>
-                        <span className="mt-0.5 block pl-7 text-[11px] text-slate-400 sm:hidden">
-                          {t("filesCount", { count })}
-                        </span>
                       </td>
                       <td className="hidden px-4 py-3 tabular-nums text-slate-600 sm:table-cell dark:text-slate-300">
                         {t("filesCount", { count })}

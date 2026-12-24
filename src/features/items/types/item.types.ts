@@ -100,6 +100,12 @@ export type Item = {
   dimension_unit?: DimensionUnit | string | null;
   weight?: string | number | null;
   weight_unit?: WeightUnit | string | null;
+  upc?: string | null;
+  purchase_tax_code?: number | { id: number; code?: string | null; name?: string | null; rate?: string | number | null } | null;
+  sales_tax_code?: number | { id: number; code?: string | null; name?: string | null; rate?: string | number | null } | null;
+  front_view?: string | null;
+  rear_view?: string | null;
+  other_images?: Array<string | { id?: number; url?: string; image?: string; file?: string; file_url?: string }> | null;
   attachments?: ItemAttachment[] | null;
   /** Linked vendor ids (write/read). */
   vendor_ids?: number[] | null;
@@ -107,6 +113,44 @@ export type Item = {
   vendors?: Array<number | ItemVendorRef> | null;
   /** Current API read key for expanded vendors. */
   vendor_details?: ItemVendorRef[] | null;
+} & Partial<LabourItemFields<string | number | null>>;
+
+export type LabourChargeType = "percentage" | "fixed";
+
+export type ItemLabourRateRef = {
+  id: number;
+  name?: string | null;
+  rate?: string | number | null;
+  rate_unit?: string | null;
+};
+
+/** Labour (`item_type: "service"`) pricing fields — read as strings/numbers, written as numbers. */
+export type LabourItemFields<N> = {
+  labour_rate?: number | ItemLabourRateRef | null;
+  base_pay_per_hour: N;
+  benefit_cost_per_hour_type: LabourChargeType | string | null;
+  benefit_cost_per_hour: N;
+  other_charges_per_hour_type: LabourChargeType | string | null;
+  other_charges_per_hour: N;
+  margin_cost_per_hour_type: LabourChargeType | string | null;
+  margin_cost_per_hour: N;
+  client_charge_per_hour: N;
+};
+
+export type LabourItemWritePayload = {
+  name: string;
+  item_type: "service";
+  is_composite?: false;
+  labour_rate?: number | null;
+  installation_hours: number | null;
+  base_pay_per_hour: number | null;
+  benefit_cost_per_hour_type: LabourChargeType;
+  benefit_cost_per_hour: number | null;
+  other_charges_per_hour_type: LabourChargeType;
+  other_charges_per_hour: number | null;
+  margin_cost_per_hour_type: LabourChargeType;
+  margin_cost_per_hour: number | null;
+  client_charge_per_hour: number | null;
 };
 
 export type ItemVendorRef = {
@@ -120,6 +164,12 @@ export type ItemVendorRef = {
 export type ItemCreatePayload = {
   name: string;
   sku: string;
+  upc?: string | null;
+  purchase_tax_code?: number | null;
+  sales_tax_code?: number | null;
+  front_view?: File | string | null;
+  rear_view?: File | string | null;
+  other_images?: File[] | null;
   item_type?: ItemType;
   is_composite: boolean;
   quantity: number;
@@ -150,7 +200,7 @@ export type ItemCreatePayload = {
   vendor_ids?: number[];
 };
 
-export type ItemUpdatePayload = Partial<ItemCreatePayload>;
+export type ItemUpdatePayload = Partial<ItemCreatePayload> | Partial<LabourItemWritePayload>;
 
 export type ItemListResponse = {
   success: boolean;

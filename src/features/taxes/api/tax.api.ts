@@ -15,13 +15,13 @@ import type {
   TaxUpdatePayload,
 } from "../types/tax.types";
 
-function normalizeTax(raw: Tax & { name?: string; rate?: string | number }): Tax {
-  return {
-    ...raw,
-    tax_name: raw.tax_name ?? raw.name ?? "",
-    tax_percentage: raw.tax_percentage ?? (raw.rate !== undefined && raw.rate !== null ? String(raw.rate) : ""),
-  };
-}
+// function normalizeTax(raw: Tax & { name?: string; rate?: string | number }): Tax {
+//   return {
+//     ...raw,
+//     tax_name: raw.tax_name ?? raw.name ?? "",
+//     tax_percentage: raw.tax_percentage ?? (raw.rate !== undefined && raw.rate !== null ? String(raw.rate) : ""),
+//   };
+// }
 
 function assertEnvelopeSuccess(envelope: { success: boolean; message?: string }) {
   if (!envelope.success) {
@@ -30,11 +30,34 @@ function assertEnvelopeSuccess(envelope: { success: boolean; message?: string })
   }
 }
 
+function normalizeTax(raw: Tax): Tax {
+  const name = (raw.name ?? raw.tax_name ?? "").trim();
+  const rate = raw.rate ?? raw.tax_percentage ?? "0.00";
+  const tax_type =
+    raw.tax_type === "purchase" || raw.tax_type === "sales" || raw.tax_type === "both"
+      ? raw.tax_type
+      : "both";
+  return {
+    ...raw,
+    code: (raw.code ?? "").trim(),
+    name,
+    rate,
+    tax_type,
+    tax_name: name,
+    tax_percentage: rate,
+  };
+}
+
 function toTaxWritePayload(body: TaxCreatePayload | TaxUpdatePayload): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  if (typeof body.tax_name === "string") out.name = body.tax_name.trim();
-  if (body.tax_percentage !== undefined && body.tax_percentage !== null) {
-    out.rate = String(body.tax_percentage).trim();
+  if (typeof body.code === "string") out.code = body.code.trim().toUpperCase();
+  if (typeof body.name === "string") out.name = body.name.trim();
+  if (body.rate !== undefined && body.rate !== null) {
+    const n = Number(body.rate);
+    out.rate = Number.isFinite(n) ? n.toFixed(2) : String(body.rate).trim();
+  }
+  if (body.tax_type === "both" || body.tax_type === "purchase" || body.tax_type === "sales") {
+    out.tax_type = body.tax_type;
   }
   if (typeof body.is_active === "boolean") {
     out.is_active = body.is_active;
@@ -64,10 +87,7 @@ export async function fetchTaxesPage(
     fetchFirst: async () => {
       const { data } = await api.get<TaxListResponse>(TAX_PATHS.list, { params });
       const parsed = parseListApiPage<Tax>(data, pageSize);
-      return {
-        ...parsed,
-        items: parsed.items.map(normalizeTax),
-      };
+      return { ...parsed, items: parsed.items.map(normalizeTax) };
     },
   });
 }

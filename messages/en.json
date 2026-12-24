@@ -3487,6 +3487,11 @@
         "createJobModalDescription": "Select forms and checklist for the job created from “{title}”.",
         "sectionOverview": "Overview",
         "sectionPeople": "People & Roles",
+        "peopleEmpty": "No content",
+        "peopleColRole": "Role",
+        "peopleColName": "Name",
+        "peopleColEmail": "Email",
+        "peopleColPhone": "Phone",
         "panelContactRoles": "Title & Contacts",
         "contactRolesEmpty": "No title & contacts linked to this quotation yet.",
         "sectionProject": "Project & Levels",
@@ -6064,8 +6069,8 @@
     },
     "items": {
       "barcode": {
-        "generate": "Generate barcodes",
-        "generateSingle": "Generate barcode",
+        "generate": "Print barcodes",
+        "generateSingle": "Print barcode",
         "generatingTitle": "Generating barcodes",
         "progressCount": "{processed} / {total}",
         "startedToast": "Barcode generation started. You can keep working while it finishes.",
@@ -6334,12 +6339,14 @@
         "fields": {
           "name": "Item Name",
           "id": "Item ID",
-          "sku": "SKU"
+          "sku": "SKU",
+          "upc": "UPC"
         },
         "fieldHints": {
           "name": "Display name of the item",
           "id": "System-generated item identifier",
-          "sku": "Stock keeping unit"
+          "sku": "Stock keeping unit",
+          "upc": "Universal product code (12-digit barcode number)"
         },
         "uniqueAria": "Make {field} unique",
         "lockedByBarcode": "Required because this field is used for barcodes",

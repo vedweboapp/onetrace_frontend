@@ -22,6 +22,7 @@ export const INVENTORY_UNIQUE_FIELDS: readonly InventoryUniqueField[] = [
   "name",
   "id",
   "sku",
+  "upc",
 ];
 
 export const BARCODE_FORMATS: readonly BarcodeFormat[] = ["code128", "ean13", "upca", "qr"];
@@ -76,7 +77,7 @@ export function normalizeInventorySettings(input: InventorySettings): InventoryS
   return { ...input, unique_fields: unique };
 }
 
-/** Builds the write payload for `PUT inventorysettings/itemmanage/`. */
+/** Builds the write payload for `PUT inventorysettings/itemmanage/{id}/`. */
 export function toInventorySettingsWritePayload(settings: InventorySettings): InventorySettingsWritePayload {
   const normalized = normalizeInventorySettings(settings);
   return {
@@ -155,11 +156,15 @@ export async function fetchInventorySettings(): Promise<InventorySettings> {
   return record ? mapSettingsFromApi(record) : { ...DEFAULT_INVENTORY_SETTINGS, id: null };
 }
 
-/** `PUT inventorysettings/itemmanage/` — updates the organization's inventory settings. */
+/** `PUT inventorysettings/itemmanage/{id}/` — updates the organization's inventory settings. */
 export async function saveInventorySettings(settings: InventorySettings): Promise<InventorySettings> {
   const payload = toInventorySettingsWritePayload(settings);
+  const url =
+    settings.id != null
+      ? INVENTORY_SETTINGS_PATHS.itemManageById(settings.id)
+      : INVENTORY_SETTINGS_PATHS.itemManage;
   const { data } = await api.put<ApiEnvelope<Record<string, unknown>>>(
-    INVENTORY_SETTINGS_PATHS.itemManage,
+    url,
     payload,
     { skipErrorToast: true },
   );
@@ -184,6 +189,30 @@ function toLabourRateWritePayload(
   if (typeof body.name === "string") out.name = body.name.trim();
   if (body.rate !== undefined && body.rate !== null) out.rate = Number(body.rate);
   if (typeof body.rate_unit === "string") out.rate_unit = body.rate_unit;
+  if (body.base_pay_per_hour !== undefined) {
+    out.base_pay_per_hour = body.base_pay_per_hour != null ? Number(body.base_pay_per_hour) : null;
+  }
+  if (body.benefit_cost_per_hour_type !== undefined) {
+    out.benefit_cost_per_hour_type = body.benefit_cost_per_hour_type ?? null;
+  }
+  if (body.benefit_cost_per_hour !== undefined) {
+    out.benefit_cost_per_hour = body.benefit_cost_per_hour != null ? Number(body.benefit_cost_per_hour) : null;
+  }
+  if (body.margin_cost_per_hour_type !== undefined) {
+    out.margin_cost_per_hour_type = body.margin_cost_per_hour_type ?? null;
+  }
+  if (body.margin_cost_per_hour !== undefined) {
+    out.margin_cost_per_hour = body.margin_cost_per_hour != null ? Number(body.margin_cost_per_hour) : null;
+  }
+  if (body.other_charges_per_hour_type !== undefined) {
+    out.other_charges_per_hour_type = body.other_charges_per_hour_type ?? null;
+  }
+  if (body.other_charges_per_hour !== undefined) {
+    out.other_charges_per_hour = body.other_charges_per_hour != null ? Number(body.other_charges_per_hour) : null;
+  }
+  if (body.client_charge_per_hour !== undefined) {
+    out.client_charge_per_hour = body.client_charge_per_hour != null ? Number(body.client_charge_per_hour) : null;
+  }
   if (body.description !== undefined) {
     out.description = typeof body.description === "string" ? body.description.trim() || null : null;
   }

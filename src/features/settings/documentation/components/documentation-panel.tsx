@@ -555,8 +555,9 @@ const SECTIONS: DocSection[] = [
       label("Create Job from Locations"),
       ol([
         "Filter pins as needed — for example, by Quotation Approved — then select the pins you want to create a job from.",
+        "The Create Job button is shown only when the selection includes eligible pins and the job-status filter is not set to Is a job.",
         "Click Create Job.",
-        "If any selected pins already belong to an existing job, a warning appears — those pins are skipped, confirming continues with the remaining eligible pins.",
+        "Pins that already belong to a job are not eligible for job creation. If the selection also contains eligible pins, a warning appears and the existing-job pins are skipped when you continue.",
         "If none of the selected pins belong to an existing job, the Create Job dialog opens directly.",
         "Fill in the Create Job fields (see below).",
         "Click Save / Create — the job is created and you're redirected to the new job detail page.",

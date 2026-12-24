@@ -12,10 +12,25 @@ export function formatCompositePriceInput(amount: number): string {
   return Number(amount.toFixed(decimals)).toString();
 }
 
-/** Sum of component (item price × quantity) for composite cost / selling defaults. */
+type PricedItem = Pick<Item, "id" | "cost_price" | "selling_price"> &
+  Partial<Pick<Item, "item_type" | "base_pay_per_hour" | "client_charge_per_hour">>;
+
+function firstFinite(...values: unknown[]): number {
+  for (const v of values) {
+    if (v == null || v === "") continue;
+    const n = Number(v);
+    if (Number.isFinite(n)) return n;
+  }
+  return Number.NaN;
+}
+
+/**
+ * Sum of component prices for composite cost / selling defaults.
+ * Parts: cost/selling price × quantity. Labour: base pay/hr (cost) and client charge/hr (sell) × install hours.
+ */
 export function sumCompositeComponentPrices(
   rows: CompositeComponentPriceRow[],
-  items: Pick<Item, "id" | "cost_price" | "selling_price">[],
+  items: PricedItem[],
 ): { cost: number; sell: number } {
   const byId = new Map(items.map((item) => [item.id, item]));
   let cost = 0;
@@ -27,8 +42,13 @@ export function sumCompositeComponentPrices(
     if (!item) continue;
     const qtyRaw = Number.parseFloat(row.quantity);
     const qty = Number.isFinite(qtyRaw) && qtyRaw > 0 ? qtyRaw : 0;
-    const itemCost = Number(item.cost_price);
-    const itemSell = Number(item.selling_price);
+    const isLabour = item.item_type === "service";
+    const itemCost = isLabour
+      ? firstFinite(item.base_pay_per_hour, item.cost_price)
+      : firstFinite(item.cost_price);
+    const itemSell = isLabour
+      ? firstFinite(item.client_charge_per_hour, item.selling_price)
+      : firstFinite(item.selling_price);
     if (Number.isFinite(itemCost)) cost += itemCost * qty;
     if (Number.isFinite(itemSell)) sell += itemSell * qty;
   }

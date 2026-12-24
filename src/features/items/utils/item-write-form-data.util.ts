@@ -1,4 +1,8 @@
-import type { ItemCreatePayload, ItemUpdatePayload } from "@/features/items/types/item.types";
+import type {
+  ItemCreatePayload,
+  ItemUpdatePayload,
+  LabourItemWritePayload,
+} from "@/features/items/types/item.types";
 
 /** New upload, or an existing attachment marked for deletion. */
 export type ItemAttachmentWriteRef =
@@ -26,7 +30,7 @@ function appendScalar(fd: FormData, key: string, value: unknown) {
  * - Removals → repeated `deleted_attachment_ids` (id)
  */
 export function buildItemWriteBody(
-  body: ItemCreatePayload | ItemUpdatePayload,
+  body: ItemCreatePayload | ItemUpdatePayload | LabourItemWritePayload,
   attachmentRefs?: ItemAttachmentWriteRef[],
 ): FormData {
   const refs = attachmentRefs ?? [];
@@ -41,6 +45,24 @@ export function buildItemWriteBody(
     if (value === undefined) continue;
     // Attachments are sent via dedicated FormData keys below, not as JSON on the body.
     if (key === "attachments") continue;
+    if (key === "front_view" || key === "rear_view") {
+      if (value instanceof File) {
+        fd.append(key, value, value.name);
+      } else if (value === null) {
+        fd.append(key, "");
+      }
+      continue;
+    }
+    if (key === "other_images") {
+      if (Array.isArray(value)) {
+        for (const entry of value) {
+          if (entry instanceof File) {
+            fd.append("other_images", entry, entry.name);
+          }
+        }
+      }
+      continue;
+    }
     appendScalar(fd, key, value);
   }
 

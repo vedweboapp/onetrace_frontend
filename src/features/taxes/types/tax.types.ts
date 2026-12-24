@@ -4,8 +4,15 @@ export type TaxUserRef = {
   username: string;
 };
 
+export type TaxType = "both" | "purchase" | "sales";
+
 export type Tax = {
   id: number;
+  code: string;
+  name: string;
+  rate: string | number;
+  tax_type: TaxType;
+  /** Legacy aliases kept populated from `name` / `rate` for existing consumers. */
   tax_name: string;
   tax_percentage: string | number;
   is_active: boolean;
@@ -37,8 +44,10 @@ export type TaxListResponse = {
 };
 
 export type TaxCreatePayload = {
-  tax_name: string;
-  tax_percentage: string | number;
+  code: string;
+  name: string;
+  rate: string | number;
+  tax_type: TaxType;
   is_active?: boolean;
 };
 

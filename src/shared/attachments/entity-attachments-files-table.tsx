@@ -210,9 +210,6 @@ export function EntityAttachmentsFilesTable({
                         {name}
                       </a>
                     </div>
-                    <p className="mt-0.5 pl-6 text-[11px] text-slate-400 sm:hidden">
-                      {formatFileSize(file.file_size)} · {formatAttachmentDate(file.created_at)}
-                    </p>
                   </td>
                   <td className="hidden px-4 py-3 tabular-nums text-slate-600 sm:table-cell dark:text-slate-300">
                     {formatFileSize(file.file_size)}

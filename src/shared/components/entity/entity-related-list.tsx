@@ -34,6 +34,7 @@ import { EntityDetailSummaryContext } from "@/shared/components/entity/entity-de
 import {
   RelatedListSlotsContext,
   RelatedSectionHeaderContext,
+  RelatedSummaryInlineContext,
   type RegisteredRelatedSection,
 } from "@/shared/components/entity/related-list-slots";
 import { CustomizableAppTabs } from "@/shared/ui/customizable-app-tabs";
@@ -83,6 +84,12 @@ function sectionIcon(section: RelatedListNavItem): LucideIcon {
   return section.icon ?? ICON_BY_ID[id] ?? ListTree;
 }
 
+function orderNotesFirst<T extends { id: string }>(list: T[]): T[] {
+  const notes = list.filter((item) => item.id === "notes");
+  if (notes.length === 0) return list;
+  return [...notes, ...list.filter((item) => item.id !== "notes")];
+}
+
 function sectionDomId(scope: string, id: string) {
   return `related-${scope}-${id}`;
 }
@@ -98,12 +105,8 @@ function RelatedListNav({
   onPick: (id: string) => void;
   compact?: boolean;
 }) {
-  const t = useTranslations("Dashboard.common.relatedList");
   return (
     <nav className={cn("space-y-0.5", compact ? "p-1.5" : "p-2")}>
-      <p className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-        {t("sections")}
-      </p>
       {sections.map((section) => {
         const Icon = sectionIcon(section);
         const active = activeId === section.id;
@@ -153,7 +156,7 @@ export function RelatedListToggle({
   const requestSection = useRelatedListStore((s) => s.requestSection);
   const bodySections = useRelatedListStore((s) => s.bodySections);
   const navSections = React.useMemo<RelatedListNavItem[]>(
-    () => [...bodySections.filter((b) => !sections.some((s) => s.id === b.id)), ...sections],
+    () => orderNotesFirst([...bodySections.filter((b) => !sections.some((s) => s.id === b.id)), ...sections]),
     [bodySections, sections],
   );
   const [hoverOpen, setHoverOpen] = React.useState(false);
@@ -196,7 +199,11 @@ export function RelatedListToggle({
   }
 
   return (
-    <div className={cn("relative shrink-0", className)} onMouseEnter={openHover} onMouseLeave={scheduleClose}>
+    <div
+      className={cn("relative shrink-0", panelOpen && "md:hidden", className)}
+      onMouseEnter={openHover}
+      onMouseLeave={scheduleClose}
+    >
       <button
         ref={buttonRef}
         type="button"
@@ -302,6 +309,21 @@ function useInViewOnce<T extends Element>(ref: React.RefObject<T | null>, enable
   return seen;
 }
 
+/** Ellipsized cell text gets its full value as a native tooltip. */
+function showTruncatedTitle(e: React.MouseEvent<HTMLElement>) {
+  const target = e.target as HTMLElement | null;
+  const cell = target?.closest("td");
+  if (!cell) return;
+  for (const el of [target, cell.firstElementChild as HTMLElement | null, cell]) {
+    if (!el || el.hasAttribute("title")) continue;
+    if (el.scrollWidth > el.clientWidth + 1) {
+      const text = el.textContent?.trim();
+      if (text) el.setAttribute("title", text);
+      return;
+    }
+  }
+}
+
 function RelatedSectionCard({
   scope,
   section,
@@ -372,7 +394,7 @@ function RelatedSectionCard({
       </div>
       {open ? (
         <RelatedSectionHeaderContext.Provider value={headerActionsEl}>
-          <div className="related-section-body px-4 py-3">
+          <div className="related-section-body px-4 py-3" onMouseOver={showTruncatedTitle}>
             {mounted ? section.render() : <div className="h-12" aria-hidden />}
           </div>
         </RelatedSectionHeaderContext.Provider>
@@ -420,12 +442,27 @@ export function EntityRelatedListLayout({
   const t = useTranslations("Dashboard.common.relatedList");
   const summaryCtx = React.useContext(EntityDetailSummaryContext);
   const panelOpen = useRelatedListStore((s) => s.panelOpen);
+  const togglePanel = useRelatedListStore((s) => s.togglePanel);
   const sectionOpen = useRelatedListStore((s) => s.sectionOpen);
 
   React.useLayoutEffect(() => {
     if (!summaryCtx) return;
-    return summaryCtx.claimSummary();
+    const unclaimSummary = summaryCtx.claimSummary();
+    const unclaimHeader = summaryCtx.claimHeaderExtension();
+    return () => {
+      unclaimSummary();
+      unclaimHeader();
+    };
   }, [summaryCtx]);
+  const [inlineSummaryClaims, setInlineSummaryClaims] = React.useState(0);
+  const claimInlineSummary = React.useCallback(() => {
+    setInlineSummaryClaims((c) => c + 1);
+    return () => setInlineSummaryClaims((c) => Math.max(0, c - 1));
+  }, []);
+  const inlineSummaryCtx = React.useMemo(
+    () => ({ summary: summaryCtx?.summary ?? null, claim: claimInlineSummary }),
+    [summaryCtx?.summary, claimInlineSummary],
+  );
   const setSectionOpen = useRelatedListStore((s) => s.setSectionOpen);
   const pendingSection = useRelatedListStore((s) => s.pendingSection);
   const clearPendingSection = useRelatedListStore((s) => s.clearPendingSection);
@@ -484,7 +521,7 @@ export function EntityRelatedListLayout({
   );
 
   const allSections = React.useMemo(
-    () => [...registeredSections, ...sections],
+    () => orderNotesFirst([...registeredSections, ...sections]),
     [registeredSections, sections],
   );
   const registeredIds = React.useMemo(() => new Set(registered.map((r) => r.id)), [registered]);
@@ -546,25 +583,51 @@ export function EntityRelatedListLayout({
 
   return (
     <RelatedListSlotsContext.Provider value={slotsCtx}>
-    <div ref={rootRef} className={cn("flex min-w-0 items-start gap-4 pt-3", className)}>
+    <div
+      ref={rootRef}
+      className={cn(
+        "flex min-w-0 items-start gap-4",
+        showPanel ? "md:-ml-4 lg:-ml-5" : "pt-3",
+        className,
+      )}
+    >
       {showPanel ? (
         <aside
           aria-label={t("title")}
-          className="sticky top-3 hidden max-h-[calc(100dvh-10rem)] w-52 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:flex dark:border-slate-800 dark:bg-slate-950"
+          className="sticky top-0 hidden min-h-[calc(100dvh-7.5rem)] max-h-[calc(100dvh-7.5rem)] w-52 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white md:flex dark:border-slate-800 dark:bg-slate-950"
         >
-          <div className="border-b border-slate-200/80 bg-slate-50/80 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
             <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
               {t("title")}
             </p>
+            <button
+              type="button"
+              title={t("title")}
+              aria-label={t("title")}
+              aria-expanded={true}
+              onClick={togglePanel}
+              className="inline-flex size-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            >
+              <PanelLeft className="size-4" aria-hidden />
+            </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <RelatedListNav sections={allSections} activeId={activeId} onPick={goTo} />
           </div>
         </aside>
       ) : null}
-      <div className="related-cards min-w-0 flex-1 space-y-3">
-        {summaryCtx?.summary ? <div className="related-summary">{summaryCtx.summary}</div> : null}
-        <div className="related-overview min-w-0">{overview}</div>
+      <div className={cn("related-cards min-w-0 flex-1 space-y-3", showPanel && "pt-3")}>
+        {summaryCtx?.headerExtension ? (
+          <div className="related-tabs-bar flex min-w-0 items-center border-b border-slate-200/80 pb-2 dark:border-slate-800">
+            {summaryCtx.headerExtension}
+          </div>
+        ) : null}
+        {summaryCtx?.summary && inlineSummaryClaims === 0 ? (
+          <div className="related-summary">{summaryCtx.summary}</div>
+        ) : null}
+        <RelatedSummaryInlineContext.Provider value={inlineSummaryCtx}>
+          <div className="related-overview min-w-0">{overview}</div>
+        </RelatedSummaryInlineContext.Provider>
         {allSections.map((section) => {
           const open = isOpen(section);
           return (

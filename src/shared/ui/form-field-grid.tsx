@@ -5,6 +5,7 @@ export function FormFieldRow({
   cols = "2",
   from = "md",
   labelTop = false,
+  fullWidth = false,
   className,
   children,
 }: {
@@ -13,9 +14,18 @@ export function FormFieldRow({
   from?: "sm" | "md" | "lg" | "xl";
   /** Stack label above control in every cell (e.g. fulfilment subsections). */
   labelTop?: boolean;
+  /** Let the grid stretch past the readable max width (wide screens otherwise cap it like detail pages). */
+  fullWidth?: boolean;
   className?: string;
   children: ReactNode;
 }) {
+  const maxWidth = fullWidth
+    ? undefined
+    : cols === "3"
+      ? "max-w-[88rem]"
+      : cols === "1"
+        ? "max-w-3xl"
+        : "max-w-5xl";
   const twoCol =
     from === "xl"
       ? "grid-cols-1 xl:grid-cols-2"
@@ -28,8 +38,10 @@ export function FormFieldRow({
   return (
     <div className="form-fields-host">
       <div
+        data-cols={cols}
         className={cn(
-          "form-field-row grid w-full gap-x-8 gap-y-[var(--form-field-row-gap-y,1.625rem)]",
+          "form-field-row grid w-full min-w-0 gap-x-8 gap-y-[var(--form-field-row-gap-y,1.625rem)]",
+          maxWidth,
           labelTop && "form-field-row--label-top",
           cols === "1" && "grid-cols-1",
           cols === "2" && twoCol,

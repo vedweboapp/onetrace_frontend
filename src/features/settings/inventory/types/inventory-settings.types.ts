@@ -2,7 +2,7 @@ import type { ApiEnvelope } from "@/core/types/api.types";
 import type { DimensionUnit, WeightUnit } from "@/features/items/types/item.types";
 
 /** Item fields that can be enforced as unique across the catalogue. */
-export type InventoryUniqueField = "name" | "id" | "sku";
+export type InventoryUniqueField = "name" | "id" | "sku" | "upc";
 
 export type BarcodeFormat = "code128" | "ean13" | "upca" | "qr";
 
@@ -41,6 +41,8 @@ export type InventorySettingsResponse = ApiEnvelope<InventorySettings | Inventor
 
 export type LabourRateUnit = "per_hour" | "per_day" | "fixed";
 
+export type LabourChargeType = "percentage" | "fixed";
+
 export type LabourRateUserRef = {
   id: number;
   email?: string;
@@ -52,6 +54,14 @@ export type LabourRate = {
   name: string;
   rate: string | number;
   rate_unit: LabourRateUnit | string;
+  base_pay_per_hour?: string | number | null;
+  benefit_cost_per_hour_type?: LabourChargeType | null;
+  benefit_cost_per_hour?: string | number | null;
+  margin_cost_per_hour_type?: LabourChargeType | null;
+  margin_cost_per_hour?: string | number | null;
+  other_charges_per_hour_type?: LabourChargeType | null;
+  other_charges_per_hour?: string | number | null;
+  client_charge_per_hour?: string | number | null;
   description?: string | null;
   is_default?: boolean;
   is_active: boolean;
@@ -64,8 +74,16 @@ export type LabourRate = {
 
 export type LabourRateCreatePayload = {
   name: string;
-  rate: number;
-  rate_unit: LabourRateUnit;
+  rate?: number;
+  rate_unit?: LabourRateUnit;
+  base_pay_per_hour?: number | null;
+  benefit_cost_per_hour_type?: LabourChargeType | null;
+  benefit_cost_per_hour?: number | null;
+  margin_cost_per_hour_type?: LabourChargeType | null;
+  margin_cost_per_hour?: number | null;
+  other_charges_per_hour_type?: LabourChargeType | null;
+  other_charges_per_hour?: number | null;
+  client_charge_per_hour?: number | null;
   description?: string | null;
   is_default?: boolean;
   is_active?: boolean;

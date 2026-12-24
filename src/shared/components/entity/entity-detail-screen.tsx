@@ -82,6 +82,8 @@ export type EntityDetailScreenProps<T> = {
 export type EntityDetailSummaryContextValue = {
   summary: ReactNode;
   claimSummary: () => () => void;
+  headerExtension: ReactNode;
+  claimHeaderExtension: () => () => void;
 };
 
 export const EntityDetailSummaryContext =
@@ -157,14 +159,25 @@ export function EntityDetailScreen<T>({
     return () => setSummaryClaimedCount((c) => Math.max(0, c - 1));
   }, []);
 
+  const [headerExtensionClaimedCount, setHeaderExtensionClaimedCount] = React.useState(0);
+  const claimHeaderExtension = React.useCallback(() => {
+    setHeaderExtensionClaimedCount((c) => c + 1);
+    return () => setHeaderExtensionClaimedCount((c) => Math.max(0, c - 1));
+  }, []);
+
   const summaryNode =
     !loading && !error && !notFound && detail && summary && showSummary
       ? summary(detail, { retry, reloadQuiet })
       : null;
 
   const summaryContextValue = React.useMemo<EntityDetailSummaryContextValue>(
-    () => ({ summary: summaryNode, claimSummary }),
-    [summaryNode, claimSummary],
+    () => ({
+      summary: summaryNode,
+      claimSummary,
+      headerExtension,
+      claimHeaderExtension,
+    }),
+    [summaryNode, claimSummary, headerExtension, claimHeaderExtension],
   );
 
   const surfaceBody = notFound
@@ -187,7 +200,7 @@ export function EntityDetailScreen<T>({
           onBack={onBack}
           backAriaLabel={labels.backAria}
           subtitle={detail && subtitle ? subtitle(detail) : undefined}
-          extension={headerExtension}
+          extension={headerExtensionClaimedCount > 0 ? undefined : headerExtension}
           actions={
             !loading && !error && !notFound && detail && actions
               ? actions({ detail, listBack, retry, reloadQuiet })
