@@ -39,6 +39,7 @@ import {
   DEFAULT_DOCUMENT_CONFIGURATION,
   serializeTemplatePages,
   serializeTemplateHtml,
+  shouldMoveEnterToNextPage,
   TEMPLATE_PAGE_LAYOUT,
   TEMPLATE_PAGE_GAP,
   type DocumentConfiguration,
@@ -1449,7 +1450,6 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles({
         box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
         border: 1px solid #cbd5e1;
         box-sizing: border-box;
-        min-height: ${documentConfiguration.pageHeight}px;
         print-color-adjust: exact;
         -webkit-print-color-adjust: exact;
       }
@@ -2964,6 +2964,7 @@ export default function TemplateDocEditor({
     }
   }, [documentConfiguration, pageRepeatFlags]);
 
+  const editorRef = useRef<Editor | null>(null);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -3053,6 +3054,164 @@ export default function TemplateDocEditor({
           }
           return false;
         },
+      },
+      handleKeyDown: (view, event) => {
+        if (event.key === "Backspace") {
+          const activeEditor = editorRef.current;
+          if (!activeEditor) return false;
+          const { selection } = activeEditor.state;
+          if (
+            !selection.empty ||
+            selection.$from.depth !== 1 ||
+            selection.$from.parent.type.name !== "paragraph" ||
+            selection.$from.parentOffset !== 0
+          ) {
+            return false;
+          }
+
+          const caret = view.coordsAtPos(selection.from);
+          const editorTop = view.dom.getBoundingClientRect().top;
+          const lineHeight = Math.max(caret.bottom - caret.top, 24);
+          const pageStride = documentConfiguration.pageHeight + TEMPLATE_PAGE_GAP;
+          const relativeBottom = caret.bottom - editorTop;
+          const currentPageIndex = Math.floor(relativeBottom / pageStride);
+          const pageOffset =
+            ((relativeBottom % pageStride) + pageStride) % pageStride;
+          const contentTop =
+            TEMPLATE_PAGE_LAYOUT.marginTop +
+            TEMPLATE_PAGE_LAYOUT.contentMarginTop;
+          const footerHeight =
+            view.dom.querySelector<HTMLElement>(
+              ".rm-page-footer-0 .rm-page-footer-content",
+            )?.clientHeight ?? 0;
+          const contentBottom =
+            documentConfiguration.pageHeight -
+            TEMPLATE_PAGE_LAYOUT.marginBottom -
+            TEMPLATE_PAGE_LAYOUT.contentMarginBottom -
+            footerHeight;
+
+          if (currentPageIndex > 0 && pageOffset <= contentTop + lineHeight) {
+            let attempts = 0;
+            const ensurePrevPageContent = () => {
+              if (activeEditor.isDestroyed || attempts >= 8) return;
+              attempts += 1;
+              const { selection: nextSel } = activeEditor.state;
+              if (
+                !nextSel.empty ||
+                nextSel.$from.depth !== 1 ||
+                nextSel.$from.parent.type.name !== "paragraph" ||
+                nextSel.$from.parent.content.size !== 0
+              ) {
+                return;
+              }
+              const nextCaret = activeEditor.view.coordsAtPos(nextSel.from);
+              const nextEditorTop =
+                activeEditor.view.dom.getBoundingClientRect().top;
+              const nextRelativeBottom = nextCaret.bottom - nextEditorTop;
+              const nextPageOffset =
+                ((nextRelativeBottom % pageStride) + pageStride) % pageStride;
+              if (
+                nextPageOffset < contentTop ||
+                nextPageOffset >= contentBottom
+              ) {
+                activeEditor.commands.joinBackward();
+                requestAnimationFrame(ensurePrevPageContent);
+              }
+            };
+            requestAnimationFrame(ensurePrevPageContent);
+          }
+
+          return false;
+        }
+
+        if (
+          event.key !== "Enter" ||
+          event.shiftKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.altKey
+        ) {
+          return false;
+        }
+        const activeEditor = editorRef.current;
+        if (!activeEditor) return false;
+
+        const { selection } = view.state;
+        if (
+          !selection.empty ||
+          selection.$from.depth !== 1 ||
+          selection.$from.parent.type.name !== "paragraph"
+        ) {
+          return false;
+        }
+
+        const caret = view.coordsAtPos(selection.from);
+        const editorTop = view.dom.getBoundingClientRect().top;
+        const lineHeight = Math.max(caret.bottom - caret.top, 24);
+        const footerHeight =
+          view.dom.querySelector<HTMLElement>(
+            ".rm-page-footer-0 .rm-page-footer-content",
+          )?.clientHeight ?? 0;
+        if (
+          !shouldMoveEnterToNextPage({
+            caretBottom: caret.bottom,
+            editorTop,
+            pageHeight: documentConfiguration.pageHeight,
+            pageGap: TEMPLATE_PAGE_GAP,
+            lineHeight,
+            marginBottom: TEMPLATE_PAGE_LAYOUT.marginBottom,
+            contentMarginBottom: TEMPLATE_PAGE_LAYOUT.contentMarginBottom,
+            footerHeight,
+          })
+        ) {
+          return false;
+        }
+
+        const pageStride = documentConfiguration.pageHeight + TEMPLATE_PAGE_GAP;
+        const currentPageIndex = Math.floor((caret.bottom - editorTop) / pageStride);
+
+        // Start a new page at the left text edge instead of inheriting margin alignment.
+        const handled = activeEditor
+          .chain()
+          .focus()
+          .splitBlock()
+          .setTextAlign("left")
+          .run();
+
+        if (handled) {
+          const contentTop =
+            TEMPLATE_PAGE_LAYOUT.marginTop +
+            TEMPLATE_PAGE_LAYOUT.contentMarginTop;
+          let attempts = 0;
+          const ensureNextPage = () => {
+            if (activeEditor.isDestroyed || attempts >= 8) return;
+            attempts += 1;
+            const nextCaret = activeEditor.view.coordsAtPos(
+              activeEditor.state.selection.from,
+            );
+            const nextEditorTop =
+              activeEditor.view.dom.getBoundingClientRect().top;
+            const nextRelativeBottom = nextCaret.bottom - nextEditorTop;
+            const nextPageIndex = Math.floor(nextRelativeBottom / pageStride);
+            const nextPageOffset =
+              ((nextRelativeBottom % pageStride) + pageStride) % pageStride;
+            if (
+              nextPageIndex === currentPageIndex ||
+              nextPageOffset < contentTop
+            ) {
+              activeEditor
+                .chain()
+                .focus()
+                .splitBlock()
+                .setTextAlign("left")
+                .run();
+              requestAnimationFrame(ensureNextPage);
+            }
+          };
+          requestAnimationFrame(ensureNextPage);
+        }
+
+        return handled;
       },
       handleDrop: (view, event) => {
         const isTakeoffPinSnapsBlock = event.dataTransfer?.getData(
@@ -3234,6 +3393,7 @@ export default function TemplateDocEditor({
       },
     },
   });
+  editorRef.current = editor;
 
   const handlePageRepeatToggle = useCallback(
     (pageIndex: number, canRepeat: boolean) => {
@@ -3286,13 +3446,13 @@ export default function TemplateDocEditor({
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
+    editor.view.dom.style.removeProperty("min-height");
     editor
       .chain()
       .updatePageWidth(documentConfiguration.pageWidth)
       .updatePageHeight(documentConfiguration.pageHeight)
       .run();
     editor.view.dom.style.backgroundColor = documentConfiguration.backgroundColor;
-    editor.view.dom.style.minHeight = `${documentConfiguration.pageHeight}px`;
     const pageWrapper = editor.view.dom.closest<HTMLElement>(".template-doc-editor");
     if (pageWrapper) pageWrapper.style.width = `${documentConfiguration.pageWidth}px`;
   }, [editor, documentConfiguration]);

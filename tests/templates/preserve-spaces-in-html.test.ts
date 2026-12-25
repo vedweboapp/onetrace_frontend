@@ -3,8 +3,54 @@ import { normalizeTableCellStyle } from "../../src/shared/templates/components/b
 import {
   readTemplatePageRepeatFlags,
   serializeTemplateHtml,
+  shouldMoveEnterToNextPage,
   stripTemplatePageContentWrapper,
 } from "../../src/shared/templates/components/builder/document-configuration";
+
+describe("shouldMoveEnterToNextPage", () => {
+  const pageLayout = {
+    editorTop: 0,
+    pageHeight: 1000,
+    pageGap: 28,
+    lineHeight: 40,
+    marginBottom: 80,
+    contentMarginBottom: 20,
+    footerHeight: 10,
+  };
+
+  it("moves Enter to a new page when the next line reaches the reserved bottom area", () => {
+    expect(
+      shouldMoveEnterToNextPage({
+        ...pageLayout,
+        caretBottom: 850,
+      }),
+    ).toBe(true);
+  });
+
+  it("keeps Enter on the current page when there is room and ignores the page gap", () => {
+    expect(
+      shouldMoveEnterToNextPage({
+        ...pageLayout,
+        caretBottom: 849,
+      }),
+    ).toBe(false);
+    expect(
+      shouldMoveEnterToNextPage({
+        ...pageLayout,
+        caretBottom: pageLayout.pageHeight + 10,
+      }),
+    ).toBe(false);
+  });
+
+  it("applies the same bottom boundary to later pages", () => {
+    expect(
+      shouldMoveEnterToNextPage({
+        ...pageLayout,
+        caretBottom: pageLayout.pageHeight + pageLayout.pageGap + 850,
+      }),
+    ).toBe(true);
+  });
+});
 
 describe("normalizeTableCellStyle", () => {
   it("removes cell padding and vertical centering from inline styles", () => {

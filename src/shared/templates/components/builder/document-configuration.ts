@@ -86,6 +86,35 @@ export const TEMPLATE_PAGE_LAYOUT = {
 } as const;
 export const TEMPLATE_PAGE_GAP = 28;
 
+export function shouldMoveEnterToNextPage({
+  caretBottom,
+  editorTop,
+  pageHeight,
+  pageGap,
+  lineHeight,
+  marginBottom,
+  contentMarginBottom,
+  footerHeight,
+}: {
+  caretBottom: number;
+  editorTop: number;
+  pageHeight: number;
+  pageGap: number;
+  lineHeight: number;
+  marginBottom: number;
+  contentMarginBottom: number;
+  footerHeight: number;
+}): boolean {
+  const pageStride = pageHeight + pageGap;
+  const pageOffset =
+    (((caretBottom - editorTop) % pageStride) + pageStride) % pageStride;
+  if (pageOffset >= pageHeight) return false;
+
+  const contentBottom =
+    pageHeight - marginBottom - contentMarginBottom - footerHeight;
+  return pageOffset + lineHeight >= contentBottom;
+}
+
 const DOCUMENT_CONFIGURATION_MARKER =
   /<!--\s*template-document-config:v1\s+([\s\S]*?)\s*-->/i;
 const DOCUMENT_CONFIGURATION_MARKER_GLOBAL =
@@ -216,13 +245,7 @@ export function serializeTemplatePages(
     const canRepeat = pageRepeatFlags[index] !== false;
     return `<div class="template-page-content" can-repeat="${canRepeat ? "" : "false"}" style="width: ${documentConfiguration.pageWidth}px; max-width: 100%; min-height: ${documentConfiguration.pageHeight}px; height: auto; padding: ${pagePaddingTop}px ${TEMPLATE_PAGE_LAYOUT.marginRight}px ${pagePaddingBottom}px ${TEMPLATE_PAGE_LAYOUT.marginLeft}px; background-color: ${documentConfiguration.backgroundColor}; box-sizing: border-box; ${pageBreakStyle}">${pages[index] ?? ""}</div>`;
   });
-  const pageSeparator = `<div class="rm-pagination-gap" aria-hidden="true" style="display: block; width: ${documentConfiguration.pageWidth}px; max-width: 100%; height: ${TEMPLATE_PAGE_GAP}px; box-sizing: border-box; background-color: #e2e8f0; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.06);"></div>`;
-
-  return pageHtml
-    .map((page, index) =>
-      index < pageCount - 1 ? `${page}${pageSeparator}` : page,
-    )
-    .join("");
+  return pageHtml.join("");
 }
 
 export function stripTemplatePageContentWrapper(html: string): string {
