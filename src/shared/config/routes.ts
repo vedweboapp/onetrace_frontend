@@ -96,6 +96,10 @@ export const routes = {
     settingsKiosk: "/settings/kiosks",
     settingsKioskMachines: "/settings/kiosk-machine",
     settingsTemplates: "/settings/templates",
+    settingsEmailTemplates: "/settings/email-templates",
+    settingsEmailTemplatesCreate: "/settings/email-templates/create",
+    settingsEmailTemplateDetail: (id: number | string) => `/settings/email-templates/${id}`,
+    settingsEmailTemplateEdit: (id: number | string) => `/settings/email-templates/${id}/edit`,
     settingsRules: "/settings/rules",
     settingsRulesDetail: (projectFormId: number | string) => `/settings/rules/${projectFormId}`,
     settingsRulesCreate: (projectFormId?: number | string) =>
