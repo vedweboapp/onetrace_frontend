@@ -12,14 +12,13 @@ import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format
 import { useListUrlState } from "@/shared/hooks/use-list-url-state";
 import { useSimpleListEmptyState } from "@/shared/hooks/use-simple-list-empty-state";
 import { listMassSelectionRowCheckboxClassName } from "@/shared/mass-actions/use-list-mass-selection";
-import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 import { listPageSizeSelectOptions } from "@/shared/utils/list-page-size.util";
 import { getListPageRange } from "@/shared/utils/list-pagination-range.util";
 import {
-  ActiveStatusBadge, AddButton, AppButton, CheckmarkSelect, ConfirmDialog, DashboardLoadErrorState,
-  DataTablePaginationBar, DataTableRowActionsMenu, type DataTableRowMenuItem, ListPageCard, ListPageCardFooter,
-  ListPageCardGrid, ListPageCardSkeleton, ListPageEmptyStates, ListPageHeader, ListPageSearchField, SurfaceShell,
-  listPageCardScrollClassName, listPageRootClassName, listPageSurfaceShellClassName,
+  AddButton, AppButton, CheckmarkSelect, ConfirmDialog, DashboardLoadErrorState,
+  DataTablePaginationBar, DataTableRowActionsMenu, type DataTableRowMenuItem,
+  ListPageEmptyStates, ListPageHeader, ListPageSearchField, SurfaceShell,
+  listPageRootClassName, listPageSurfaceShellClassName,
 } from "@/shared/ui";
 import {
   deleteEmailTemplate, fetchEmailTemplatesPage, updateEmailTemplate,
@@ -47,7 +46,7 @@ export function EmailTemplatesList() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { modules } = useEmailModules();
-  const { page, pageSize, listViewMode, search, setUrl, setPage, setPageSize, setListViewMode } = useListUrlState();
+  const { page, pageSize, search, setUrl, setPage, setPageSize } = useListUrlState();
   const moduleFilter = searchParams.get("module_name") ?? "";
   const statusParam = searchParams.get("is_active") ?? "";
   const statusFilter = statusParam === "true" || statusParam === "false" ? statusParam : "";
@@ -234,7 +233,7 @@ export function EmailTemplatesList() {
     ];
   }, [allSelected, dateFmt, modules, rowMenu, rows, selected, t, toggle]);
 
-  const { hideListChrome, listLoading, emptyStateKind, filtersActive } = useSimpleListEmptyState({
+  const { hideListChrome, listLoading, emptyStateKind } = useSimpleListEmptyState({
     loading,
     loadError,
     itemsLength: rows.length,
@@ -247,11 +246,10 @@ export function EmailTemplatesList() {
     <div className={listPageRootClassName()}>
       {!hideListChrome ? (
         <ListPageHeader
-          filtersActive={filtersActive}
-          viewMode={listViewMode}
-          onViewModeChange={setListViewMode}
-          tableViewLabel={tList("tableView")}
-          listViewLabel={tList("listView")}
+          variant="page"
+          title={t("listTitle")}
+          description={t("listSubtitle")}
+          showViewToggle={false}
           action={<AddButton type="button" onClick={() => router.push(routes.dashboard.settingsEmailTemplatesCreate)} />}
           controls={
             <div className="flex min-w-0 w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -309,59 +307,15 @@ export function EmailTemplatesList() {
         {loadError ? (
           <DashboardLoadErrorState message={loadError} onRetry={() => setRefreshNonce((n) => n + 1)} />
         ) : listLoading ? (
-          listViewMode === "list" ? (
-            <div className={listPageCardScrollClassName()}>
-              <ListPageCardGrid>
-                {Array.from({ length: 6 }, (_, i) => <ListPageCardSkeleton key={i} />)}
-              </ListPageCardGrid>
-            </div>
-          ) : (
-            <div className="space-y-2 p-6">
-              {[0, 1, 2].map((i) => <div key={i} className="h-8 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />)}
-            </div>
-          )
+          <div className="space-y-2 p-6">
+            {[0, 1, 2].map((i) => <div key={i} className="h-8 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />)}
+          </div>
         ) : rows.length === 0 ? (
           <ListPageEmptyStates
             emptyStateKind={emptyStateKind}
             onboarding={{ icon: Mail, title: t("empty"), description: t("listSubtitle") }}
             onClearFilters={() => setUrl({ search: null, module_name: null, is_active: null, page: null }, { replace: true })}
           />
-        ) : listViewMode === "list" ? (
-          <div className={listPageCardScrollClassName()}>
-            <ListPageCardGrid>
-              {rows.map((row) => (
-                <ListPageCard
-                  key={row.id}
-                  dataListRowId={row.id}
-                  leading={
-                    <input
-                      type="checkbox"
-                      className={listMassSelectionRowCheckboxClassName}
-                      aria-label={t("selectRow", { name: row.template_name })}
-                      checked={selected.has(row.id)}
-                      onChange={() => toggle(row.id)}
-                    />
-                  }
-                  title={row.template_name}
-                  subtitle={row.subject || undefined}
-                  badge={row.is_default ? <EmailTemplateDefaultBadge /> : undefined}
-                  meta={emailModuleLabel(row, modules)}
-                  footer={
-                    <ListPageCardFooter
-                      start={<ActiveStatusBadge active={row.is_active} label={row.is_active ? t("active") : t("inactive")} />}
-                      end={
-                        <span className="truncate text-xs text-slate-500 dark:text-slate-400">
-                          {formatFlexibleApiDate(row.modified_at ?? row.created_at, dateFmt)}
-                        </span>
-                      }
-                    />
-                  }
-                  onCardClick={() => openDetail(row)}
-                  menu={rowMenu(row)}
-                />
-              ))}
-            </ListPageCardGrid>
-          </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <EntityDataTable columns={columns} rows={rows} onRowClick={openDetail} />
