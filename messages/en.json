@@ -694,6 +694,11 @@
     },
     "emailTemplates": {
       "listTitle": "Email Templates",
+      "pageLabel": "Showing {start}-{end} of {total}",
+      "prev": "Previous",
+      "next": "Next",
+      "deleteError": "Could not delete the email template.",
+      "imageUploadError": "Could not upload the image.",
       "listSubtitle": "Create and manage email templates",
       "newTemplate": "New Template",
       "searchPlaceholder": "Search template by name...",

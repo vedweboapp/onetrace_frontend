@@ -1,4 +1,5 @@
 import api from "@/core/api/axios";
+import { EMAIL_TEMPLATE_PATHS } from "./email-template.paths";
 import {
   formatFieldLabel,
   parseModuleVariables,
@@ -8,6 +9,15 @@ import type { EmailVariable, EmailVariableGroup } from "@/features/email-templat
 
 export function emailVariableToken(key: string): string {
   return `{{${key}}}`;
+}
+
+/** Unique `{{key}}` merge variables used in the given subject/body strings. */
+export function extractEmailVariables(...sources: string[]): string[] {
+  const found = new Set<string>();
+  for (const source of sources) {
+    for (const match of source.matchAll(/\{\{\s*([\w.\-]+)\s*\}\}/g)) found.add(match[1]);
+  }
+  return Array.from(found);
 }
 
 function toVariable(item: VariableItem): EmailVariable {
@@ -41,11 +51,17 @@ export function buildEmailVariableGroups(
   return groups;
 }
 
+/** `modules/names/` values that `listmodules/` expects under a different name. */
+const LIST_MODULES_ALIASES: Record<string, string> = {
+  quotation: "quotations",
+};
+
 /** GET listmodules/?module_name= — fields available as merge variables. */
 export async function fetchEmailVariables(moduleName: string, moduleLabel: string): Promise<EmailVariableGroup[]> {
-  const { data } = await api.get("listmodules/", {
-    params: { module_name: moduleName },
+  const param = LIST_MODULES_ALIASES[moduleName.trim().toLowerCase()] ?? moduleName;
+  const { data } = await api.get(EMAIL_TEMPLATE_PATHS.moduleVariables, {
+    params: { module_name: param },
     skipErrorToast: true,
   });
-  return buildEmailVariableGroups(data, moduleName, moduleLabel);
+  return buildEmailVariableGroups(data, param, moduleLabel);
 }

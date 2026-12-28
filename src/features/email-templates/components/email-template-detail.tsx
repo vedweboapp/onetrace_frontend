@@ -1,24 +1,26 @@
 "use client";
 
 import * as React from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { ArrowLeft, Download, Info, Paperclip } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { routes } from "@/shared/config/routes";
-import { toastError, toastSuccess } from "@/shared/feedback/app-toast";
+import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
+import { downloadEntityAttachment, getEntityAttachmentUrl } from "@/shared/attachments/download-entity-attachment.util";
+import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
+import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
 import { AppButton, ConfirmDialog, DashboardLoadErrorState } from "@/shared/ui";
-import { deleteEmailTemplates, fetchEmailTemplate } from "@/features/email-templates/api/email-template.api";
+import { deleteEmailTemplate } from "@/features/email-templates/api/email-template.api";
 import { EmailPreviewPanel } from "@/features/email-templates/components/email-preview";
-import type { EmailTemplate, EmailTemplateAttachment } from "@/features/email-templates/types/email-template.types";
-import { formatEmailDate, formatFileSize } from "@/features/email-templates/utils/email-html.util";
+import { useEmailModules } from "@/features/email-templates/hooks/use-email-modules";
+import { useEmailTemplate } from "@/features/email-templates/hooks/use-email-template";
+import type { EmailTemplateAttachment } from "@/features/email-templates/types/email-template.types";
+import {
+  emailAttachmentView, emailModuleLabel, emailUserName, formatFileSize, resolveEmailMediaUrl,
+} from "@/features/email-templates/utils/email-html.util";
 
 function download(a: EmailTemplateAttachment) {
-  const url = URL.createObjectURL(a.blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = a.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void downloadEntityAttachment({ ...a, file: resolveEmailMediaUrl(getEntityAttachmentUrl(a)) });
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -32,35 +34,27 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export function EmailTemplateDetail({ templateId }: { templateId: string }) {
   const t = useTranslations("Dashboard.emailTemplates");
-  const locale = useLocale();
+  const dateFmt = useDashboardDateFormat();
   const router = useRouter();
-  const [template, setTemplate] = React.useState<EmailTemplate | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const { modules } = useEmailModules();
+  const { template, loading, error, retry } = useEmailTemplate(templateId);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
 
-  React.useEffect(() => {
-    let cancelled = false;
-    fetchEmailTemplate(templateId)
-      .then((row) => !cancelled && setTemplate(row))
-      .catch(() => !cancelled && setTemplate(null))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [templateId]);
-
   if (loading) return <div className="my-6 h-64 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />;
+  if (error) return <DashboardLoadErrorState title={t("loadError")} message={error} onRetry={retry} />;
   if (!template) return <DashboardLoadErrorState title={t("notFound")} />;
+
+  const attachments = template.attachments ?? [];
 
   const remove = async () => {
     setDeleting(true);
     try {
-      await deleteEmailTemplates([template.id]);
+      await deleteEmailTemplate(template.id);
       toastSuccess(t("deleted"));
       router.push(routes.dashboard.settingsEmailTemplates);
-    } catch {
-      toastError(t("saveError"));
+    } catch (err) {
+      toastApiError(err, t("deleteError"));
       setDeleting(false);
     }
   };
@@ -73,7 +67,7 @@ export function EmailTemplateDetail({ templateId }: { templateId: string }) {
             <Link href={routes.dashboard.settingsEmailTemplates} aria-label={t("back")} className="rounded p-1 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
               <ArrowLeft className="size-4" aria-hidden />
             </Link>
-            <h1 className="truncate text-xl font-semibold text-slate-900 dark:text-slate-50">{template.name}</h1>
+            <h1 className="truncate text-xl font-semibold text-slate-900 dark:text-slate-50">{template.template_name}</h1>
           </div>
           <p className="mt-0.5 pl-8 text-xs text-slate-500">{t("templateId", { id: template.id })}</p>
         </div>
@@ -91,37 +85,40 @@ export function EmailTemplateDetail({ templateId }: { templateId: string }) {
           <Info className="size-4 text-slate-300" aria-hidden />
         </div>
         <dl className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label={t("colName")}>{template.name}</Field>
-          <Field label={t("colModule")}>{template.moduleLabel || template.module}</Field>
+          <Field label={t("colName")}>{template.template_name}</Field>
+          <Field label={t("colModule")}>{emailModuleLabel(template, modules)}</Field>
           <Field label={t("colFolder")}>{template.folder || "—"}</Field>
-          <Field label={t("createdBy")}>{template.createdBy || "—"}</Field>
+          <Field label={t("createdBy")}>{emailUserName(template.created_by) || "—"}</Field>
           <div className="sm:col-span-2 lg:col-span-4">
             <Field label={t("attachments")}>
-              {template.attachments.length === 0 ? (
+              {attachments.length === 0 ? (
                 <span className="text-slate-400">{t("noAttachments")}</span>
               ) : (
                 <ul className="flex flex-wrap gap-2">
-                  {template.attachments.map((a) => (
-                    <li key={a.id}>
-                      <button type="button" onClick={() => download(a)} className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">
-                        <Paperclip className="size-3.5 text-slate-400" aria-hidden />
-                        {a.name}
-                        <span className="text-slate-400">{formatFileSize(a.size)}</span>
-                        <Download className="size-3.5 text-slate-400" aria-hidden />
-                      </button>
-                    </li>
-                  ))}
+                  {attachments.map((a) => {
+                    const view = emailAttachmentView(a);
+                    return (
+                      <li key={a.id}>
+                        <button type="button" onClick={() => download(a)} className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">
+                          <Paperclip className="size-3.5 text-slate-400" aria-hidden />
+                          {view.name}
+                          {view.size > 0 ? <span className="text-slate-400">{formatFileSize(view.size)}</span> : null}
+                          <Download className="size-3.5 text-slate-400" aria-hidden />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </Field>
           </div>
         </dl>
         <p className="border-t border-slate-100 bg-slate-50 px-5 py-2.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-          {t("createdAt", { date: formatEmailDate(template.createdAt, locale) })}
+          {t("createdAt", { date: formatFlexibleApiDate(template.created_at, dateFmt) })}
         </p>
       </section>
 
-      <EmailPreviewPanel subject={template.subject} body={template.body} attachments={template.attachments} />
+      <EmailPreviewPanel subject={template.subject} body={template.body ?? ""} attachments={attachments.map(emailAttachmentView)} />
 
       <ConfirmDialog
         open={confirmOpen}
@@ -130,7 +127,7 @@ export function EmailTemplateDetail({ templateId }: { templateId: string }) {
         isBusy={deleting}
         title={t("deleteTitle")}
         body={t("deleteBody")}
-        highlight={template.name}
+        highlight={template.template_name}
         confirmLabel={t("delete")}
         cancelLabel={t("cancel")}
       />
