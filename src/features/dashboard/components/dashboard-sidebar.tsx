@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
-import { BookUser, Boxes, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Database, PackageCheck, Plug, Settings, FileText, FolderKanban, Home, Layers, LayoutTemplate, ListTodo, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
+import { BookUser, Boxes, Building2, CalendarDays, ShieldCheck, ChevronRight, ClipboardList, ClipboardPen, Database, PackageCheck, Plug, Settings, FileText, FolderKanban, Home, Layers, LayoutTemplate, ListTodo, Mail, MapPinHouse, MonitorSmartphone, Package, Palette, QrCode, Receipt, RotateCcw, Store, Truck, UserRound } from "lucide-react";
 import { isCustomizationSettingsPath } from "@/shared/config/customization-settings-nav";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -828,6 +828,7 @@ function DashboardSettingsSidebar({
   const kiosksHref = routes.dashboard.settingsKiosks;
   const projectFormsHref = routes.dashboard.settingsProjectForms;
   const templatesHref = routes.dashboard.settingsTemplates;
+  const emailTemplatesHref = routes.dashboard.settingsEmailTemplates;
   const rulesHref = routes.dashboard.settingsRules;
   const integrationsHref = routes.dashboard.settingsIntegrations;
   const dataAdministrationHref = routes.dashboard.settingsDataAdministration;
@@ -855,6 +856,8 @@ function DashboardSettingsSidebar({
   const kiosksActive = pathname === kiosksHref || pathname.startsWith(`${kiosksHref}/`);
   const projectFormsActive = pathname === projectFormsHref || pathname.startsWith(`${projectFormsHref}/`);
   const templatesActive = pathname === templatesHref || pathname.startsWith(`${templatesHref}/`);
+  const emailTemplatesActive =
+    pathname === emailTemplatesHref || pathname.startsWith(`${emailTemplatesHref}/`);
   const rulesActive = pathname === rulesHref || pathname.startsWith(`${rulesHref}/`);
   const integrationsActive =
     pathname === integrationsHref || pathname.startsWith(`${integrationsHref}/`);
@@ -942,6 +945,14 @@ function DashboardSettingsSidebar({
           active={templatesActive}
           label={t("templates")}
           icon={LayoutTemplate}
+          expanded={expanded}
+          resolved={resolved}
+        />
+        <SidebarNavLink
+          href={emailTemplatesHref}
+          active={emailTemplatesActive}
+          label={t("emailTemplates")}
+          icon={Mail}
           expanded={expanded}
           resolved={resolved}
         />
