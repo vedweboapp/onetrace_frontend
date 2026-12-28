@@ -2,57 +2,197 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Download, Info, Paperclip } from "lucide-react";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Download, Paperclip } from "lucide-react";
+import { useRouter } from "@/i18n/navigation";
+import { cn } from "@/core/utils/http.util";
 import { routes } from "@/shared/config/routes";
 import { toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { downloadEntityAttachment, getEntityAttachmentUrl } from "@/shared/attachments/download-entity-attachment.util";
+import {
+  DetailSystemMetadataSection, EntityDetailErrorState, EntityDetailLoadingSkeleton, EntityDetailNotFoundState,
+} from "@/shared/components/entity";
+import { DetailBusinessCard } from "@/shared/components/layout/detail-business-card";
+import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
+import {
+  DetailActiveStatusField, DetailMetricCard, DetailPagePadding, DetailPanelCard, activeStatusSelectOptions,
+  detailPageBodyPaddingClassName, detailPageStackClassName, detailRecordInnerClassName, detailRecordSurfaceShellClassName,
+} from "@/shared/components/layout/detail-metric-card";
+import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
+import {
+  entityDetailPageClassName, entityDetailSurfaceClassName, entityDetailSurfaceInnerClassName,
+} from "@/shared/components/layout/detail-tab-layout";
+import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
-import { formatFlexibleApiDate } from "@/shared/utils/api-date-parse.util";
-import { AppButton, ConfirmDialog, DashboardLoadErrorState } from "@/shared/ui";
-import { deleteEmailTemplate } from "@/features/email-templates/api/email-template.api";
+import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
+import { ConfirmDialog, DeleteButton, EditButton, SurfaceShell } from "@/shared/ui";
+import { deleteEmailTemplate, updateEmailTemplate } from "@/features/email-templates/api/email-template.api";
 import { EmailPreviewPanel } from "@/features/email-templates/components/email-preview";
+import { EmailTemplateDefaultBadge } from "@/features/email-templates/components/email-template-default-badge";
 import { useEmailModules } from "@/features/email-templates/hooks/use-email-modules";
 import { useEmailTemplate } from "@/features/email-templates/hooks/use-email-template";
-import type { EmailTemplateAttachment } from "@/features/email-templates/types/email-template.types";
+import type {
+  EmailTemplate, EmailTemplateAttachment, EmailTemplateUpdatePayload,
+} from "@/features/email-templates/types/email-template.types";
 import {
-  emailAttachmentView, emailModuleLabel, emailUserName, formatFileSize, resolveEmailMediaUrl,
+  emailAttachmentView, emailModuleLabel, formatFileSize, resolveEmailMediaUrl,
 } from "@/features/email-templates/utils/email-html.util";
 
 function download(a: EmailTemplateAttachment) {
   void downloadEntityAttachment({ ...a, file: resolveEmailMediaUrl(getEntityAttachmentUrl(a)) });
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function EmailTemplateDetailBody({
+  detail,
+  onSaved,
+}: {
+  detail: EmailTemplate;
+  onSaved: (next: EmailTemplate) => void;
+}) {
+  const t = useTranslations("Dashboard.emailTemplates");
+  const tMeta = useTranslations("Dashboard.common.detail");
+  const tActions = useTranslations("Dashboard.common.actions");
+  const dateFmt = useDashboardDateFormat();
+  const { modules } = useEmailModules();
+  const attachments = detail.attachments ?? [];
+
+  const patchField = useDetailPatch(
+    async (body: EmailTemplateUpdatePayload) => {
+      const saved = await updateEmailTemplate(detail.id, body);
+      onSaved({
+        ...detail,
+        ...saved,
+        body: saved.body || detail.body,
+        attachments: saved.attachments?.length ? saved.attachments : detail.attachments,
+      });
+    },
+    { success: t("updated"), error: t("toggleActiveError") },
+  );
+
   return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</dt>
-      <dd className="mt-1 break-words text-sm text-slate-900 dark:text-slate-100">{children}</dd>
-    </div>
+    <DetailPagePadding className={detailPageBodyPaddingClassName}>
+      <div className={detailPageStackClassName}>
+        <DetailBusinessCard
+          sectionTitle={t("details")}
+          fields={[
+            {
+              key: "template_name",
+              node: (
+                <DetailEditableField
+                  label={t("colName")}
+                  value={detail.template_name}
+                  kind="text"
+                  required
+                  requiredMessage={t("nameRequired")}
+                  editAriaLabel={tActions("edit")}
+                  onSave={(next) => patchField({ template_name: next })}
+                >
+                  {detail.template_name}
+                </DetailEditableField>
+              ),
+            },
+            {
+              key: "module_name",
+              node: <DetailMetricCard label={t("colModule")}>{emailModuleLabel(detail, modules) || "—"}</DetailMetricCard>,
+            },
+            {
+              key: "status",
+              node: (
+                <DetailActiveStatusField
+                  label={t("status")}
+                  isActive={detail.is_active}
+                  activeLabel={t("active")}
+                  inactiveLabel={t("inactive")}
+                  editAriaLabel={tActions("edit")}
+                  onSave={(next) => patchField(next ? { is_active: true } : { is_active: false, is_default: false })}
+                />
+              ),
+            },
+            {
+              key: "is_default",
+              node: (
+                <DetailEditableField
+                  label={t("default")}
+                  value={detail.is_default ? "true" : "false"}
+                  kind="select"
+                  options={activeStatusSelectOptions(t("yes"), t("no"))}
+                  editAriaLabel={tActions("edit")}
+                  locked={!detail.is_active}
+                  lockedHint={t("defaultInactiveHint")}
+                  onSave={(next) => patchField({ is_default: next === "true" })}
+                >
+                  {detail.is_default ? <EmailTemplateDefaultBadge /> : t("no")}
+                </DetailEditableField>
+              ),
+            },
+            {
+              key: "id",
+              node: <DetailMetricCard label="ID">#{detail.id}</DetailMetricCard>,
+            },
+          ]}
+        />
+
+        <DetailPanelCard title={t("attachments")} variant="flat">
+          {attachments.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("noAttachments")}</p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {attachments.map((a) => {
+                const view = emailAttachmentView(a);
+                return (
+                  <li key={a.id}>
+                    <button type="button" onClick={() => download(a)} className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">
+                      <Paperclip className="size-3.5 text-slate-400" aria-hidden />
+                      {view.name}
+                      {view.size > 0 ? <span className="text-slate-400">{formatFileSize(view.size)}</span> : null}
+                      <Download className="size-3.5 text-slate-400" aria-hidden />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </DetailPanelCard>
+
+        <div className="px-4 py-4 sm:px-5">
+          <EmailPreviewPanel subject={detail.subject} body={detail.body ?? ""} attachments={attachments.map(emailAttachmentView)} />
+        </div>
+
+        <DetailSystemMetadataSection
+          createdAt={detail.created_at}
+          modifiedAt={detail.modified_at}
+          dateFmt={dateFmt}
+          createdBy={detail.created_by}
+          modifiedBy={detail.modified_by}
+          defaultOpen
+          labels={{
+            sectionTitle: tMeta("systemMetadata"),
+            createdAt: t("createdOn"),
+            updatedAt: t("colLastModified"),
+            createdBy: t("createdBy"),
+            modifiedBy: t("colModifiedBy"),
+            notModifiedYet: tMeta("notModifiedYet"),
+          }}
+        />
+      </div>
+    </DetailPagePadding>
   );
 }
 
 export function EmailTemplateDetail({ templateId }: { templateId: string }) {
   const t = useTranslations("Dashboard.emailTemplates");
-  const dateFmt = useDashboardDateFormat();
   const router = useRouter();
-  const { modules } = useEmailModules();
-  const { template, loading, error, retry } = useEmailTemplate(templateId);
+  const { template, loading, error, retry, replace } = useEmailTemplate(templateId);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
-
-  if (loading) return <div className="my-6 h-64 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />;
-  if (error) return <DashboardLoadErrorState title={t("loadError")} message={error} onRetry={retry} />;
-  if (!template) return <DashboardLoadErrorState title={t("notFound")} />;
-
-  const attachments = template.attachments ?? [];
+  const listHref = routes.dashboard.settingsEmailTemplates;
 
   const remove = async () => {
+    if (!template) return;
     setDeleting(true);
     try {
       await deleteEmailTemplate(template.id);
       toastSuccess(t("deleted"));
-      router.push(routes.dashboard.settingsEmailTemplates);
+      router.push(listHref);
     } catch (err) {
       toastApiError(err, t("deleteError"));
       setDeleting(false);
@@ -60,65 +200,46 @@ export function EmailTemplateDetail({ templateId }: { templateId: string }) {
   };
 
   return (
-    <div className="w-full shrink-0 space-y-4 py-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Link href={routes.dashboard.settingsEmailTemplates} aria-label={t("back")} className="rounded p-1 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
-              <ArrowLeft className="size-4" aria-hidden />
-            </Link>
-            <h1 className="truncate text-xl font-semibold text-slate-900 dark:text-slate-50">{template.template_name}</h1>
-          </div>
-          <p className="mt-0.5 pl-8 text-xs text-slate-500">{t("templateId", { id: template.id })}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <AppButton variant="secondary" className="!border-red-100 !bg-red-50 !text-red-600 hover:!bg-red-100 dark:!border-red-900 dark:!bg-red-950/40 dark:!text-red-300" onClick={() => setConfirmOpen(true)}>
-            {t("delete")}
-          </AppButton>
-          <AppButton onClick={() => router.push(routes.dashboard.settingsEmailTemplateEdit(template.id))}>{t("editTemplate")}</AppButton>
-        </div>
-      </header>
+    <div className={cn(entityDetailPageClassName, "pb-4")}>
+      <DetailPageHeader
+        title={
+          template ? (
+            <EntityPathBreadcrumb
+              segments={[
+                { label: t("listTitle"), href: listHref },
+                { label: template.template_name },
+              ]}
+            />
+          ) : (
+            t("details")
+          )
+        }
+        titleLoading={loading}
+        backHref={listHref}
+        backAriaLabel={t("back")}
+        actions={
+          template ? (
+            <div className="flex flex-wrap gap-2">
+              <DeleteButton onClick={() => setConfirmOpen(true)} />
+              <EditButton onClick={() => router.push(routes.dashboard.settingsEmailTemplateEdit(template.id))} />
+            </div>
+          ) : null
+        }
+      />
 
-      <section className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t("details")}</h2>
-          <Info className="size-4 text-slate-300" aria-hidden />
+      <SurfaceShell className={cn(detailRecordSurfaceShellClassName, entityDetailSurfaceClassName)}>
+        <div className={cn(detailRecordInnerClassName, entityDetailSurfaceInnerClassName)}>
+          {loading ? (
+            <EntityDetailLoadingSkeleton />
+          ) : error ? (
+            <EntityDetailErrorState message={error} retryLabel={t("retry")} onRetry={retry} />
+          ) : template ? (
+            <EmailTemplateDetailBody detail={template} onSaved={replace} />
+          ) : (
+            <EntityDetailNotFoundState backHref={listHref} fill />
+          )}
         </div>
-        <dl className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label={t("colName")}>{template.template_name}</Field>
-          <Field label={t("colModule")}>{emailModuleLabel(template, modules)}</Field>
-          <Field label={t("colFolder")}>{template.folder || "—"}</Field>
-          <Field label={t("createdBy")}>{emailUserName(template.created_by) || "—"}</Field>
-          <div className="sm:col-span-2 lg:col-span-4">
-            <Field label={t("attachments")}>
-              {attachments.length === 0 ? (
-                <span className="text-slate-400">{t("noAttachments")}</span>
-              ) : (
-                <ul className="flex flex-wrap gap-2">
-                  {attachments.map((a) => {
-                    const view = emailAttachmentView(a);
-                    return (
-                      <li key={a.id}>
-                        <button type="button" onClick={() => download(a)} className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">
-                          <Paperclip className="size-3.5 text-slate-400" aria-hidden />
-                          {view.name}
-                          {view.size > 0 ? <span className="text-slate-400">{formatFileSize(view.size)}</span> : null}
-                          <Download className="size-3.5 text-slate-400" aria-hidden />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Field>
-          </div>
-        </dl>
-        <p className="border-t border-slate-100 bg-slate-50 px-5 py-2.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-          {t("createdAt", { date: formatFlexibleApiDate(template.created_at, dateFmt) })}
-        </p>
-      </section>
-
-      <EmailPreviewPanel subject={template.subject} body={template.body ?? ""} attachments={attachments.map(emailAttachmentView)} />
+      </SurfaceShell>
 
       <ConfirmDialog
         open={confirmOpen}
@@ -127,7 +248,7 @@ export function EmailTemplateDetail({ templateId }: { templateId: string }) {
         isBusy={deleting}
         title={t("deleteTitle")}
         body={t("deleteBody")}
-        highlight={template.template_name}
+        highlight={template?.template_name}
         confirmLabel={t("delete")}
         cancelLabel={t("cancel")}
       />
