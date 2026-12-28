@@ -7,12 +7,11 @@ import { EMAIL_TEMPLATE_PATHS } from "./email-template.paths";
 import type {
   EmailTemplate,
   EmailTemplateFileChanges,
-  EmailTemplateFolder,
-  EmailTemplateImageUpload,
   EmailTemplateListFilters,
   EmailTemplateListResponse,
   EmailTemplatePagination,
   EmailTemplatePayload,
+  EmailTemplateUpdatePayload,
 } from "../types/email-template.types";
 
 function normalizeEmailTemplate(raw: EmailTemplate): EmailTemplate {
@@ -25,25 +24,20 @@ function normalizeEmailTemplate(raw: EmailTemplate): EmailTemplate {
     variables: Array.isArray(raw.variables) ? raw.variables : [],
     attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
     usage_count: Number(raw.usage_count) || 0,
+    is_active: raw.is_active !== false,
+    is_default: Boolean(raw.is_default),
   };
 }
 
-/** JSON body, or multipart/form-data when files are added or removed. */
-export function toEmailTemplateWriteBody(
-  payload: EmailTemplatePayload,
+/** multipart/form-data with the fields as `JSONString` and files under `attachments`. */
+export function toEmailTemplateFormData(
+  payload: EmailTemplateUpdatePayload,
   files?: EmailTemplateFileChanges,
-): EmailTemplatePayload | FormData {
-  const added = files?.attachments ?? [];
-  const removed = files?.deleted_attachment_ids ?? [];
-  if (added.length === 0 && removed.length === 0) return payload;
-
+): FormData {
   const fd = new FormData();
-  for (const [key, value] of Object.entries(payload)) {
-    if (value === undefined) continue;
-    fd.append(key, Array.isArray(value) ? JSON.stringify(value) : String(value));
-  }
-  for (const file of added) fd.append("attachments", file, file.name);
-  for (const id of removed) fd.append("deleted_attachment_ids", String(id));
+  fd.append("JSONString", JSON.stringify(payload));
+  for (const file of files?.attachments ?? []) fd.append("attachments", file, file.name);
+  for (const id of files?.deleted_attachment_ids ?? []) fd.append("deleted_attachment_ids", String(id));
   return fd;
 }
 
@@ -56,8 +50,8 @@ export async function fetchEmailTemplatesPage(
   const q = filters?.search?.trim();
   if (q) params.search = q;
   if (filters?.module_name) params.module_name = filters.module_name;
-  if (filters?.folder) params.folder = filters.folder;
   if (typeof filters?.is_active === "boolean") params.is_active = String(filters.is_active);
+  if (typeof filters?.is_default === "boolean") params.is_default = String(filters.is_default);
   applyDropdownListParam(params, filters?.dropdown);
 
   const { data } = await api.get<EmailTemplateListResponse>(EMAIL_TEMPLATE_PATHS.list, { params });
@@ -71,53 +65,46 @@ export async function fetchEmailTemplate(id: number | string): Promise<EmailTemp
   return normalizeEmailTemplate(data.data);
 }
 
+/** Keeps a single default template per module. */
+async function clearOtherDefaults(saved: EmailTemplate): Promise<void> {
+  if (!saved.is_default || !saved.module_name) return;
+  const { items } = await fetchEmailTemplatesPage(1, 100, { module_name: saved.module_name, is_default: true });
+  const others = items.filter((t) => t.id !== saved.id && t.is_default && t.module_name === saved.module_name);
+  await Promise.all(
+    others.map((t) => api.patch(EMAIL_TEMPLATE_PATHS.detail(t.id), toEmailTemplateFormData({ is_default: false }))),
+  );
+}
+
 export async function createEmailTemplate(
   payload: EmailTemplatePayload,
   files?: EmailTemplateFileChanges,
 ): Promise<EmailTemplate> {
   const { data } = await api.post<ApiEnvelope<EmailTemplate>>(
     EMAIL_TEMPLATE_PATHS.list,
-    toEmailTemplateWriteBody(payload, files),
+    toEmailTemplateFormData(payload, files),
   );
   assertApiSuccess(data);
-  return normalizeEmailTemplate(data.data);
+  const saved = normalizeEmailTemplate(data.data);
+  if (payload.is_default) await clearOtherDefaults(saved).catch(() => undefined);
+  return saved;
 }
 
 export async function updateEmailTemplate(
   id: number | string,
-  payload: EmailTemplatePayload,
+  payload: EmailTemplateUpdatePayload,
   files?: EmailTemplateFileChanges,
 ): Promise<EmailTemplate> {
   const { data } = await api.patch<ApiEnvelope<EmailTemplate>>(
     EMAIL_TEMPLATE_PATHS.detail(id),
-    toEmailTemplateWriteBody(payload, files),
+    toEmailTemplateFormData(payload, files),
   );
   assertApiSuccess(data);
-  return normalizeEmailTemplate(data.data);
+  const saved = normalizeEmailTemplate(data.data);
+  if (payload.is_default) await clearOtherDefaults(saved).catch(() => undefined);
+  return saved;
 }
 
 export async function deleteEmailTemplate(id: number | string): Promise<void> {
   const { data } = await api.delete<ApiEnvelope<unknown>>(EMAIL_TEMPLATE_PATHS.detail(id));
   assertApiSuccess(data);
-}
-
-export async function massDeleteEmailTemplates(ids: number[]): Promise<void> {
-  const { data } = await api.post<ApiEnvelope<unknown>>(EMAIL_TEMPLATE_PATHS.massDelete, {
-    email_template_ids: ids,
-  });
-  assertApiSuccess(data);
-}
-
-export async function fetchEmailTemplateFolders(): Promise<EmailTemplateFolder[]> {
-  const { data } = await api.get<ApiEnvelope<EmailTemplateFolder[]>>(EMAIL_TEMPLATE_PATHS.folders);
-  assertApiSuccess(data);
-  return Array.isArray(data.data) ? data.data : [];
-}
-
-export async function uploadEmailTemplateImage(file: File): Promise<EmailTemplateImageUpload> {
-  const fd = new FormData();
-  fd.append("file", file, file.name);
-  const { data } = await api.post<ApiEnvelope<EmailTemplateImageUpload>>(EMAIL_TEMPLATE_PATHS.uploadImage, fd);
-  assertApiSuccess(data);
-  return data.data;
 }

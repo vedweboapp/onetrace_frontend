@@ -74,7 +74,7 @@ export function EmailVariablePicker({ moduleName, variables, onInsert, disabled 
         <ChevronDown className={cn("size-3 text-slate-400 transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open ? (
-        <div className="absolute right-0 top-full z-40 mt-1.5 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+        <div className="absolute right-0 top-full z-40 mt-1.5 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
           {!moduleName ? (
             message(t("selectModuleFirst"))
           ) : variables.loading ? (
@@ -127,10 +127,9 @@ export function EmailVariablePicker({ moduleName, variables, onInsert, disabled 
                               setOpen(false);
                               onInsert(v.token);
                             }}
-                            className="flex w-full flex-col px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="block w-full truncate px-3 py-1.5 text-left text-sm text-slate-800 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800"
                           >
-                            <span className="text-sm text-slate-800 dark:text-slate-100">{v.label}</span>
-                            <span className="font-mono text-xs text-slate-400">{v.token}</span>
+                            {v.label}
                           </button>
                         ))}
                       </div>

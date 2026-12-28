@@ -16,13 +16,12 @@ import {
   Underline, Undo2, Unlink, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/core/utils/http.util";
-import { toastApiError, toastError } from "@/shared/feedback/app-toast";
-import { uploadEmailTemplateImage } from "@/features/email-templates/api/email-template.api";
+import { toastError } from "@/shared/feedback/app-toast";
 import { AppButton, AppModal, FieldErrorText, FieldLabel, surfaceInputClassName } from "@/shared/ui";
 import {
   EmailButton, EmailImage, EmailIndent, MAX_INDENT, normalizeAlign, type EmailAlign,
 } from "@/features/email-templates/components/email-editor-extensions";
-import { emailContentCss, isSafeEmailUrl, resolveEmailMediaUrl, sanitizeEmailHtml } from "@/features/email-templates/utils/email-html.util";
+import { emailContentCss, isSafeEmailUrl, sanitizeEmailHtml } from "@/features/email-templates/utils/email-html.util";
 
 const FONTS = [
   { label: "Sans Serif", value: "Arial, Helvetica, sans-serif" },
@@ -287,15 +286,19 @@ export function EmailBodyEditor({ initialValue, onChange, onAttach, invalid, ref
     }
     setUploading(true);
     try {
-      const uploaded = await uploadEmailTemplateImage(file);
-      const src = resolveEmailMediaUrl(uploaded?.url);
+      const src = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ""));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
       if (!isSafeEmailUrl(src, true)) {
         toastError(t("imageUploadError"));
         return;
       }
       if (!editor.isDestroyed) editor.chain().focus().setImage({ src, alt: file.name, width: 320 }).run();
-    } catch (error) {
-      toastApiError(error, t("imageUploadError"));
+    } catch {
+      toastError(t("imageUploadError"));
     } finally {
       setUploading(false);
     }

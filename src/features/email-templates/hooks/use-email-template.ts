@@ -39,7 +39,11 @@ export function useEmailTemplate(id: string | undefined) {
 
   const ready = Boolean(key) && state.key === key;
   const retry = React.useCallback(() => setAttempt((n) => n + 1), []);
+  const replace = React.useCallback((template: EmailTemplate) => {
+    setState((prev) => (prev.template?.id === template.id ? { ...prev, template } : prev));
+  }, []);
   return {
+    replace,
     template: ready ? state.template : null,
     loading: Boolean(key) && !ready,
     error: ready ? state.error : null,

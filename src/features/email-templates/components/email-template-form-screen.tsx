@@ -2,14 +2,16 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Eye, FileText, Paperclip, X } from "lucide-react";
+import { Eye, Paperclip, X } from "lucide-react";
+import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/core/utils/http.util";
 import { routes } from "@/shared/config/routes";
 import { getRawApiErrors } from "@/core/errors/api-field-errors.util";
 import { toastApiError, toastError, toastSuccess } from "@/shared/feedback/app-toast";
 import {
-  AppButton, CheckmarkSelect, ConfirmDialog, DashboardLoadErrorState, FieldErrorText, FieldLabel, surfaceInputClassName,
+  AppButton, CheckmarkSelect, ConfirmDialog, DashboardLoadErrorState, FieldErrorText, FieldLabel, SurfaceShell,
+  dashboardFormBodyClassName, dashboardPageSurfaceClassName, dashboardScrollablePageClassName, surfaceInputClassName,
 } from "@/shared/ui";
 import { createEmailTemplate, updateEmailTemplate } from "@/features/email-templates/api/email-template.api";
 import { extractEmailVariables } from "@/features/email-templates/api/email-variables.api";
@@ -31,9 +33,29 @@ export function EmailTemplateFormScreen({ templateId }: { templateId?: string })
   const t = useTranslations("Dashboard.emailTemplates");
   const { template, loading, error, retry } = useEmailTemplate(templateId);
 
-  if (loading) return <div className="my-6 h-64 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />;
-  if (error) return <DashboardLoadErrorState title={t("loadError")} message={error} onRetry={retry} />;
-  if (templateId && !template) return <DashboardLoadErrorState title={t("notFound")} />;
+  if (loading || error || (templateId && !template)) {
+    return (
+      <div className={dashboardScrollablePageClassName()}>
+        <DetailPageHeader
+          title={templateId ? t("editTitle") : t("createTitle")}
+          titleLoading={loading}
+          backHref={routes.dashboard.settingsEmailTemplates}
+          backAriaLabel={t("back")}
+        />
+        <SurfaceShell className={dashboardPageSurfaceClassName()}>
+          {loading ? (
+            <div className={`${dashboardFormBodyClassName()} !gap-3`}>
+              {[0, 1, 2].map((i) => <div key={i} className="h-10 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />)}
+            </div>
+          ) : error ? (
+            <DashboardLoadErrorState title={t("loadError")} message={error} onRetry={retry} />
+          ) : (
+            <DashboardLoadErrorState title={t("notFound")} />
+          )}
+        </SurfaceShell>
+      </div>
+    );
+  }
   return <EmailTemplateForm key={template?.id ?? "new"} template={template} />;
 }
 
@@ -67,6 +89,8 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
   const [moduleName, setModuleName] = React.useState(template?.module_name ?? "");
   const [subject, setSubject] = React.useState(template?.subject ?? "");
   const [body, setBody] = React.useState(template?.body ?? "");
+  const [isActive, setIsActive] = React.useState(template?.is_active ?? true);
+  const [isDefault, setIsDefault] = React.useState(template?.is_default ?? false);
   const [attachments, setAttachments] = React.useState<FormAttachment[]>(() =>
     (template?.attachments ?? []).map((a) => ({ ...emailAttachmentView(a), savedId: a.id })),
   );
@@ -161,11 +185,11 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
       const payload: EmailTemplatePayload = {
         template_name: name.trim(),
         module_name: moduleName,
-        folder: template?.module_name === moduleName && template.folder ? template.folder : moduleLabel,
         subject: cleanSubject,
         body: cleanBody,
         variables: extractEmailVariables(cleanSubject, cleanBody),
-        is_active: template?.is_active ?? true,
+        is_active: isActive,
+        is_default: isActive && isDefault,
       };
       const files = {
         attachments: attachments.flatMap((a) => (a.file ? [a.file] : [])),
@@ -186,29 +210,28 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
   };
 
   return (
-    <form onSubmit={save} noValidate className="flex w-full shrink-0 flex-col pb-10">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 py-5 dark:border-slate-800">
-        <div className="min-w-0">
-          <button type="button" onClick={leave} className="mb-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">
-            <ArrowLeft className="size-3.5" aria-hidden />
-            {t("back")}
-          </button>
-          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-50">{template ? t("editTitle") : t("createTitle")}</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("formSubtitle")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <AppButton variant="secondary" onClick={() => setPreviewOpen(true)}>
-            <Eye className="size-3.5" aria-hidden />
-            {t("preview")}
-          </AppButton>
-          <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[color:var(--dash-accent)]/10 px-3 text-xs font-medium text-[color:var(--dash-accent)]">
-            <FileText className="size-3.5" aria-hidden />
-            {template ? t("badgeEdit") : t("badgeNew")}
-          </span>
-        </div>
-      </header>
+    <div className={dashboardScrollablePageClassName()}>
+      <DetailPageHeader
+        title={template ? t("editTitle") : t("createTitle")}
+        onBack={leave}
+        backAriaLabel={t("back")}
+        subtitle={t("formSubtitle")}
+        actions={
+          <div className="flex items-center gap-2">
+            <AppButton type="button" variant="secondary" size="sm" onClick={() => setPreviewOpen(true)}>
+              <Eye className="size-3.5" aria-hidden />
+              {t("preview")}
+            </AppButton>
+            <AppButton type="button" variant="secondary" size="sm" disabled={saving} onClick={leave}>{t("cancel")}</AppButton>
+            <AppButton type="submit" form="email-template-form" variant="primary" size="sm" loading={saving}>
+              {template ? t("saveButton") : t("createButton")}
+            </AppButton>
+          </div>
+        }
+      />
 
-      <div className="space-y-5 py-5">
+      <SurfaceShell className={dashboardPageSurfaceClassName()}>
+      <form id="email-template-form" onSubmit={save} noValidate className={`${dashboardFormBodyClassName()} !gap-5`}>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
             <FieldLabel htmlFor="email-template-name" required>{t("templateName")}</FieldLabel>
@@ -321,11 +344,37 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
           <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         </div>
 
-        <div className="flex justify-end gap-2 pt-2">
-          <AppButton variant="secondary" size="md" disabled={saving} onClick={leave}>{t("cancel")}</AppButton>
-          <AppButton type="submit" size="md" loading={saving}>{template ? t("saveButton") : t("createButton")}</AppButton>
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={isActive}
+              disabled={saving}
+              onChange={(e) => {
+                setIsActive(e.target.checked);
+                if (!e.target.checked) setIsDefault(false);
+                touch();
+              }}
+              className="size-4 rounded border-slate-300 accent-[color:var(--dash-accent)]"
+            />
+            {t("active")}
+          </label>
+          <div className="space-y-0.5">
+            <label className={cn("inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200", isActive ? "cursor-pointer" : "cursor-not-allowed opacity-50")}>
+              <input
+                type="checkbox"
+                checked={isActive && isDefault}
+                disabled={saving || !isActive}
+                onChange={(e) => { setIsDefault(e.target.checked); touch(); }}
+                className="size-4 rounded border-slate-300 accent-[color:var(--dash-accent)]"
+              />
+              {t("makeDefault")}
+            </label>
+            <p className="pl-6 text-xs text-slate-400">{t("defaultHint")}</p>
+          </div>
         </div>
-      </div>
+      </form>
+      </SurfaceShell>
 
       <EmailPreviewModal open={previewOpen} onClose={() => setPreviewOpen(false)} subject={subject} body={body} attachments={attachments} />
       <ConfirmDialog
@@ -337,6 +386,6 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
         confirmLabel={t("discard")}
         cancelLabel={t("cancel")}
       />
-    </form>
+    </div>
   );
 }
