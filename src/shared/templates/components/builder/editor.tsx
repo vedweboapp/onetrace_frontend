@@ -2879,7 +2879,7 @@ const TemplateParagraphExtension = TiptapNode.create({
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-template-paragraph": "true",
-        style: `display: block; margin: 0.375rem 0; white-space: pre-wrap; font-family: ${DEFAULT_FONT_FAMILY};`,
+        style: `display: block; margin: 0.375rem 0; white-space: pre-wrap; overflow-wrap: anywhere; word-wrap: break-word; font-family: ${DEFAULT_FONT_FAMILY};`,
       }),
       0,
     ];

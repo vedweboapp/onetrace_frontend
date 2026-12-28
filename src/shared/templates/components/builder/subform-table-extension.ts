@@ -131,7 +131,7 @@ export const SubformTableExtension = Node.create({
       "th",
       {
         style:
-          "border:1px solid #cbd5e1;padding:6px 8px;text-align:left;background:#f8fafc;",
+          "border:1px solid #cbd5e1;padding:6px 8px;text-align:left;background:#2b394b;color:#ffffff;font-size:12px;",
       },
       columnLabels[col] || col,
     ]);
@@ -149,7 +149,10 @@ export const SubformTableExtension = Node.create({
       }),
       [
         "table",
-        { style: "width:100%;border-collapse:collapse;" },
+        {
+          attribute: "{type: 'subform'}",
+          style: "width:100%;border-collapse:collapse;",
+        },
         ["thead", ["tr", ...headerCells]],
         ["tbody", ["tr", ...bodyCells]],
       ],

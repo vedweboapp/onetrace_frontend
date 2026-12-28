@@ -280,19 +280,11 @@ export function DoorSurveyPdfPreviewModal({
         display: flex;
         flex-direction: column;
         align-items: center;
+        gap: 20px;
         min-height: 100%;
       }
-      .page-sheet {
-        margin: 0 auto;
-        background: #ffffff;
-        box-shadow: 0 4px 14px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04);
-        border-radius: 4px;
-        width: 100%;
-        max-width: 8.27in;
-        min-height: 11.69in;
-        padding: 40px;
-        box-sizing: border-box;
-        line-height: 1.5;
+      .template-page-content {
+        background-color: #ffffff;
       }
       table { width: 100%; border-collapse: collapse; }
       table th, table td { padding: 6px 8px; border: 1px solid #e2e8f0; }
@@ -307,6 +299,7 @@ export function DoorSurveyPdfPreviewModal({
       td.borderless-cell, td[data-borderless="true"] {
         border: none !important; outline: none !important; padding: 4px 10px !important;
         vertical-align: middle !important; box-sizing: border-box !important;
+        width: auto !important;
       }
       img { max-width: 100%; height: auto; display: block; }
       p { margin: 0 0 0.5em 0; }
@@ -327,7 +320,7 @@ export function DoorSurveyPdfPreviewModal({
   <style>${sharedStyles}</style>
 </head>
 <body>
-  <div class="page-sheet">${html}</div>
+  ${html}
 </body>
 </html>`;
   }, [html]);

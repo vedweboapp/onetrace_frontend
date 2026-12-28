@@ -768,20 +768,8 @@ export function extractTemplateKeys(
 export function serializeContentWithTableComments(html: string): string {
   if (!html) return html;
 
-    // 1. Serialize pins/items/subform table blocks → <!-- key --> or <!-- subform -->
-  let result = html.replace(
-    /<div\b[^>]*\b(?:data-pins-table|data-subform-table)=["']?true["']?[^>]*>(?:[\s\S]*?<\/div>|)/gi,
-    (match) => {
-      const isSubformBlock = /\bdata-subform-table=["']?true["']?/i.test(match);
-      if (isSubformBlock) {
-        // Always emit <!-- subform --> for subform table blocks
-        return `<!-- subform -->`;
-      }
-      const keyMatch = match.match(/\bdata-key=["']([^"']*)["']/i);
-      const key = keyMatch?.[1] || "items_table";
-      return `<!-- ${key} -->`;
-    },
-  );
+  // 1. Preserve pins/items/subform table blocks as real HTML
+  let result = html;
 
   // 2. Format signature blocks: Do NOT send comment!
   // Send the clean signature div with the key name in the image src (<key>),

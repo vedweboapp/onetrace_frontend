@@ -131,17 +131,41 @@ async function downloadPdfFromUrl(pdfUrl: string, fallbackFilename: string) {
 
 function createHtmlPreviewDocument(html: string) {
   const baseTag = `<base href="${resolveBackendOrigin()}/" target="_blank" />`;
+  const previewStyles = `<style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      margin: 0;
+      padding: 0;
+      background-color: #f8fafc;
+      overflow: auto;
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      min-height: 100%;
+      overflow: auto;
+    }
+    .template-page-content {
+      background-color: #ffffff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
+    }
+  </style>`;
   const doctype = html.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? "<!DOCTYPE html>";
   const content = html.replace(/^\s*<!doctype[^>]*>/i, "");
 
   if (/<html(?:\s|>)/i.test(content)) {
     if (/<head(?:\s|>)/i.test(content)) {
-      return content.replace(/<head(?:\s[^>]*)?>/i, (headTag) => `${headTag}${baseTag}`);
+      return content.replace(/<head(?:\s[^>]*)?>/i, (headTag) => `${headTag}${baseTag}${previewStyles}`);
     }
-    return content.replace(/<html([^>]*)>/i, (htmlTag) => `${htmlTag}<head>${baseTag}</head>`);
+    return content.replace(/<html([^>]*)>/i, (htmlTag) => `${htmlTag}<head>${baseTag}${previewStyles}</head>`);
   }
 
-  return `${doctype}<html><head><meta charset="utf-8" />${baseTag}</head><body>${content}</body></html>`;
+  return `${doctype}<html><head><meta charset="utf-8" />${baseTag}${previewStyles}</head><body>${content}</body></html>`;
 }
 
 type Props = {

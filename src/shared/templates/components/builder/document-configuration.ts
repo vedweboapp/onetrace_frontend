@@ -243,7 +243,7 @@ export function serializeTemplatePages(
     const pagePaddingBottom =
       TEMPLATE_PAGE_LAYOUT.marginBottom + TEMPLATE_PAGE_LAYOUT.contentMarginBottom;
     const canRepeat = pageRepeatFlags[index] !== false;
-    return `<div class="template-page-content" can-repeat="${canRepeat ? "" : "false"}" style="width: ${documentConfiguration.pageWidth}px; max-width: 100%; min-height: ${documentConfiguration.pageHeight}px; height: auto; padding: ${pagePaddingTop}px ${TEMPLATE_PAGE_LAYOUT.marginRight}px ${pagePaddingBottom}px ${TEMPLATE_PAGE_LAYOUT.marginLeft}px; background-color: ${documentConfiguration.backgroundColor}; box-sizing: border-box; ${pageBreakStyle}">${pages[index] ?? ""}</div>`;
+    return `<div class="template-page-content" can-repeat="${canRepeat ? "" : "false"}" style="width: ${documentConfiguration.pageWidth}px; max-width: 100%; min-height: ${documentConfiguration.pageHeight}px; height: auto; padding: ${pagePaddingTop}px ${TEMPLATE_PAGE_LAYOUT.marginRight}px ${pagePaddingBottom}px ${TEMPLATE_PAGE_LAYOUT.marginLeft}px; background-color: ${documentConfiguration.backgroundColor}; box-sizing: border-box; overflow-wrap: anywhere; word-wrap: break-word; ${pageBreakStyle}">${pages[index] ?? ""}</div>`;
   });
   return pageHtml.join("");
 }
