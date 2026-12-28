@@ -89,8 +89,6 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
   const [moduleName, setModuleName] = React.useState(template?.module_name ?? "");
   const [subject, setSubject] = React.useState(template?.subject ?? "");
   const [body, setBody] = React.useState(template?.body ?? "");
-  const [isActive, setIsActive] = React.useState(template?.is_active ?? true);
-  const [isDefault, setIsDefault] = React.useState(template?.is_default ?? false);
   const [attachments, setAttachments] = React.useState<FormAttachment[]>(() =>
     (template?.attachments ?? []).map((a) => ({ ...emailAttachmentView(a), savedId: a.id })),
   );
@@ -119,9 +117,9 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const touch = (field?: keyof Errors) => {
+  const touch = (field: keyof Errors) => {
     setDirty(true);
-    if (field) setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
   };
 
   const rememberCaret = () => {
@@ -188,8 +186,6 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
         subject: cleanSubject,
         body: cleanBody,
         variables: extractEmailVariables(cleanSubject, cleanBody),
-        is_active: isActive,
-        is_default: isActive && isDefault,
       };
       const files = {
         attachments: attachments.flatMap((a) => (a.file ? [a.file] : [])),
@@ -197,7 +193,7 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
       };
       const saved = template
         ? await updateEmailTemplate(template.id, payload, files)
-        : await createEmailTemplate(payload, files);
+        : await createEmailTemplate({ ...payload, is_active: true, is_default: false }, files);
       setDirty(false);
       toastSuccess(template ? t("updated") : t("created"));
       router.push(routes.dashboard.settingsEmailTemplateDetail(saved.id));
@@ -342,36 +338,6 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
           </div>
           <FieldErrorText>{errors.attachments}</FieldErrorText>
           <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-        </div>
-
-        <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-            <input
-              type="checkbox"
-              checked={isActive}
-              disabled={saving}
-              onChange={(e) => {
-                setIsActive(e.target.checked);
-                if (!e.target.checked) setIsDefault(false);
-                touch();
-              }}
-              className="size-4 rounded border-slate-300 accent-[color:var(--dash-accent)]"
-            />
-            {t("active")}
-          </label>
-          <div className="space-y-0.5">
-            <label className={cn("inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200", isActive ? "cursor-pointer" : "cursor-not-allowed opacity-50")}>
-              <input
-                type="checkbox"
-                checked={isActive && isDefault}
-                disabled={saving || !isActive}
-                onChange={(e) => { setIsDefault(e.target.checked); touch(); }}
-                className="size-4 rounded border-slate-300 accent-[color:var(--dash-accent)]"
-              />
-              {t("makeDefault")}
-            </label>
-            <p className="pl-6 text-xs text-slate-400">{t("defaultHint")}</p>
-          </div>
         </div>
       </form>
       </SurfaceShell>

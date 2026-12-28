@@ -14,20 +14,19 @@ import {
 import { DetailBusinessCard } from "@/shared/components/layout/detail-business-card";
 import { DetailEditableField } from "@/shared/components/layout/detail-editable-field";
 import {
-  DetailActiveStatusField, DetailMetricCard, DetailPagePadding, DetailPanelCard, activeStatusSelectOptions,
+  DetailMetricCard, DetailPagePadding, DetailPanelCard, DetailStatusMetric,
   detailPageBodyPaddingClassName, detailPageStackClassName, detailRecordInnerClassName, detailRecordSurfaceShellClassName,
 } from "@/shared/components/layout/detail-metric-card";
 import { DetailPageHeader } from "@/shared/components/layout/detail-page-header";
 import {
   entityDetailPageClassName, entityDetailSurfaceClassName, entityDetailSurfaceInnerClassName,
 } from "@/shared/components/layout/detail-tab-layout";
-import { EntityPathBreadcrumb } from "@/shared/components/layout/entity-path-breadcrumb";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
 import { useDetailPatch } from "@/shared/hooks/use-entity-detail-screen";
-import { ConfirmDialog, DeleteButton, EditButton, SurfaceShell } from "@/shared/ui";
+import { AppButton, ConfirmDialog, DeleteButton, EditButton, SurfaceShell } from "@/shared/ui";
+import { SettingsSwitch } from "@/features/settings/inventory/components/inventory-settings-ui";
 import { deleteEmailTemplate, updateEmailTemplate } from "@/features/email-templates/api/email-template.api";
 import { EmailPreviewPanel } from "@/features/email-templates/components/email-preview";
-import { EmailTemplateDefaultBadge } from "@/features/email-templates/components/email-template-default-badge";
 import { useEmailModules } from "@/features/email-templates/hooks/use-email-modules";
 import { useEmailTemplate } from "@/features/email-templates/hooks/use-email-template";
 import type {
@@ -39,6 +38,16 @@ import {
 
 function download(a: EmailTemplateAttachment) {
   void downloadEntityAttachment({ ...a, file: resolveEmailMediaUrl(getEntityAttachmentUrl(a)) });
+}
+
+async function patchEmailTemplate(detail: EmailTemplate, body: EmailTemplateUpdatePayload): Promise<EmailTemplate> {
+  const saved = await updateEmailTemplate(detail.id, body);
+  return {
+    ...detail,
+    ...saved,
+    body: saved.body || detail.body,
+    attachments: saved.attachments?.length ? saved.attachments : detail.attachments,
+  };
 }
 
 function EmailTemplateDetailBody({
@@ -55,18 +64,24 @@ function EmailTemplateDetailBody({
   const { modules } = useEmailModules();
   const attachments = detail.attachments ?? [];
 
+  const [savingDefault, setSavingDefault] = React.useState(false);
+
   const patchField = useDetailPatch(
-    async (body: EmailTemplateUpdatePayload) => {
-      const saved = await updateEmailTemplate(detail.id, body);
-      onSaved({
-        ...detail,
-        ...saved,
-        body: saved.body || detail.body,
-        attachments: saved.attachments?.length ? saved.attachments : detail.attachments,
-      });
-    },
+    async (body: EmailTemplateUpdatePayload) => onSaved(await patchEmailTemplate(detail, body)),
     { success: t("updated"), error: t("toggleActiveError") },
   );
+
+  const toggleDefault = async (next: boolean) => {
+    setSavingDefault(true);
+    try {
+      onSaved(await patchEmailTemplate(detail, { is_default: next }));
+      toastSuccess(next ? t("defaultSetToast") : t("defaultRemovedToast"));
+    } catch (err) {
+      toastApiError(err, t("toggleActiveError"));
+    } finally {
+      setSavingDefault(false);
+    }
+  };
 
   return (
     <DetailPagePadding className={detailPageBodyPaddingClassName}>
@@ -97,36 +112,31 @@ function EmailTemplateDetailBody({
             {
               key: "status",
               node: (
-                <DetailActiveStatusField
+                <DetailStatusMetric
                   label={t("status")}
                   isActive={detail.is_active}
                   activeLabel={t("active")}
                   inactiveLabel={t("inactive")}
-                  editAriaLabel={tActions("edit")}
-                  onSave={(next) => patchField(next ? { is_active: true } : { is_active: false, is_default: false })}
                 />
               ),
             },
             {
               key: "is_default",
               node: (
-                <DetailEditableField
-                  label={t("default")}
-                  value={detail.is_default ? "true" : "false"}
-                  kind="select"
-                  options={activeStatusSelectOptions(t("yes"), t("no"))}
-                  editAriaLabel={tActions("edit")}
-                  locked={!detail.is_active}
-                  lockedHint={t("defaultInactiveHint")}
-                  onSave={(next) => patchField({ is_default: next === "true" })}
-                >
-                  {detail.is_default ? <EmailTemplateDefaultBadge /> : t("no")}
-                </DetailEditableField>
+                <DetailMetricCard label={t("defaultTemplate")}>
+                  <span
+                    className="inline-flex items-center gap-2"
+                    title={detail.is_active ? undefined : t("defaultInactiveHint")}
+                  >
+                    <SettingsSwitch
+                      checked={detail.is_default}
+                      onChange={(next) => void toggleDefault(next)}
+                      disabled={savingDefault || !detail.is_active}
+                      ariaLabel={t("defaultTemplate")}
+                    />
+                  </span>
+                </DetailMetricCard>
               ),
-            },
-            {
-              key: "id",
-              node: <DetailMetricCard label="ID">#{detail.id}</DetailMetricCard>,
             },
           ]}
         />
@@ -184,7 +194,22 @@ export function EmailTemplateDetail({ templateId }: { templateId: string }) {
   const { template, loading, error, retry, replace } = useEmailTemplate(templateId);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [togglingActive, setTogglingActive] = React.useState(false);
   const listHref = routes.dashboard.settingsEmailTemplates;
+
+  const toggleActive = async () => {
+    if (!template) return;
+    const next = !template.is_active;
+    setTogglingActive(true);
+    try {
+      replace(await patchEmailTemplate(template, next ? { is_active: true } : { is_active: false, is_default: false }));
+      toastSuccess(next ? t("activatedToast") : t("deactivatedToast"));
+    } catch (err) {
+      toastApiError(err, t("toggleActiveError"));
+    } finally {
+      setTogglingActive(false);
+    }
+  };
 
   const remove = async () => {
     if (!template) return;
@@ -202,24 +227,23 @@ export function EmailTemplateDetail({ templateId }: { templateId: string }) {
   return (
     <div className={cn(entityDetailPageClassName, "pb-4")}>
       <DetailPageHeader
-        title={
-          template ? (
-            <EntityPathBreadcrumb
-              segments={[
-                { label: t("listTitle"), href: listHref },
-                { label: template.template_name },
-              ]}
-            />
-          ) : (
-            t("details")
-          )
-        }
+        title={template ? template.template_name : t("details")}
         titleLoading={loading}
         backHref={listHref}
         backAriaLabel={t("back")}
         actions={
           template ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <AppButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={togglingActive}
+                disabled={togglingActive}
+                onClick={() => void toggleActive()}
+              >
+                {template.is_active ? t("deactivate") : t("activate")}
+              </AppButton>
               <DeleteButton onClick={() => setConfirmOpen(true)} />
               <EditButton onClick={() => router.push(routes.dashboard.settingsEmailTemplateEdit(template.id))} />
             </div>
