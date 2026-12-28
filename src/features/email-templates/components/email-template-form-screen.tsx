@@ -6,54 +6,71 @@ import { ArrowLeft, Eye, FileText, Paperclip, X } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/core/utils/http.util";
 import { routes } from "@/shared/config/routes";
-import { toastError, toastSuccess } from "@/shared/feedback/app-toast";
+import { getRawApiErrors } from "@/core/errors/api-field-errors.util";
+import { toastApiError, toastError, toastSuccess } from "@/shared/feedback/app-toast";
 import {
   AppButton, CheckmarkSelect, ConfirmDialog, DashboardLoadErrorState, FieldErrorText, FieldLabel, surfaceInputClassName,
 } from "@/shared/ui";
-import { createEmailTemplate, fetchEmailTemplate, updateEmailTemplate } from "@/features/email-templates/api/email-template.api";
+import { createEmailTemplate, updateEmailTemplate } from "@/features/email-templates/api/email-template.api";
+import { extractEmailVariables } from "@/features/email-templates/api/email-variables.api";
+import { useEmailTemplate } from "@/features/email-templates/hooks/use-email-template";
 import { EmailBodyEditor, type EmailBodyEditorHandle } from "@/features/email-templates/components/email-body-editor";
 import { EmailPreviewModal } from "@/features/email-templates/components/email-preview";
 import { EmailVariablePicker } from "@/features/email-templates/components/email-variable-picker";
 import { useEmailModules, useEmailVariables } from "@/features/email-templates/hooks/use-email-modules";
-import type { EmailTemplate, EmailTemplateAttachment } from "@/features/email-templates/types/email-template.types";
-import { formatFileSize, isEmailBodyEmpty, sanitizeEmailHtml } from "@/features/email-templates/utils/email-html.util";
+import type { EmailTemplate, EmailTemplatePayload } from "@/features/email-templates/types/email-template.types";
+import {
+  emailAttachmentView, formatFileSize, isEmailBodyEmpty, sanitizeEmailHtml, type EmailAttachmentView,
+} from "@/features/email-templates/utils/email-html.util";
 
 const MAX_FILE_MB = 10;
 
+type FormAttachment = EmailAttachmentView & { savedId?: number; file?: File };
+
 export function EmailTemplateFormScreen({ templateId }: { templateId?: string }) {
   const t = useTranslations("Dashboard.emailTemplates");
-  const [state, setState] = React.useState<{ loading: boolean; template: EmailTemplate | null }>({
-    loading: Boolean(templateId),
-    template: null,
-  });
+  const { template, loading, error, retry } = useEmailTemplate(templateId);
 
-  React.useEffect(() => {
-    if (!templateId) return;
-    let cancelled = false;
-    fetchEmailTemplate(templateId)
-      .then((template) => !cancelled && setState({ loading: false, template }))
-      .catch(() => !cancelled && setState({ loading: false, template: null }));
-    return () => {
-      cancelled = true;
-    };
-  }, [templateId]);
-
-  if (state.loading) return <div className="m-6 h-64 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />;
-  if (templateId && !state.template) return <DashboardLoadErrorState title={t("notFound")} />;
-  return <EmailTemplateForm key={state.template?.id ?? "new"} template={state.template} />;
+  if (loading) return <div className="my-6 h-64 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />;
+  if (error) return <DashboardLoadErrorState title={t("loadError")} message={error} onRetry={retry} />;
+  if (templateId && !template) return <DashboardLoadErrorState title={t("notFound")} />;
+  return <EmailTemplateForm key={template?.id ?? "new"} template={template} />;
 }
 
-type Errors = Partial<Record<"name" | "module" | "subject" | "body", string>>;
+type Errors = Partial<Record<"name" | "module" | "subject" | "body" | "attachments", string>>;
+
+const API_FIELD_MAP: Record<string, keyof Errors> = {
+  template_name: "name",
+  module_name: "module",
+  subject: "subject",
+  body: "body",
+  attachments: "attachments",
+};
+
+function mapApiFieldErrors(error: unknown): Errors {
+  const raw = getRawApiErrors(error);
+  const out: Errors = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [apiKey, field] of Object.entries(API_FIELD_MAP)) {
+    const value = (raw as Record<string, unknown>)[apiKey];
+    const message = Array.isArray(value) ? value.find((v) => typeof v === "string") : value;
+    if (typeof message === "string" && message.trim()) out[field] = message;
+  }
+  return out;
+}
 
 function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
   const t = useTranslations("Dashboard.emailTemplates");
   const router = useRouter();
   const modules = useEmailModules();
-  const [name, setName] = React.useState(template?.name ?? "");
-  const [moduleName, setModuleName] = React.useState(template?.module ?? "");
+  const [name, setName] = React.useState(template?.template_name ?? "");
+  const [moduleName, setModuleName] = React.useState(template?.module_name ?? "");
   const [subject, setSubject] = React.useState(template?.subject ?? "");
   const [body, setBody] = React.useState(template?.body ?? "");
-  const [attachments, setAttachments] = React.useState<EmailTemplateAttachment[]>(template?.attachments ?? []);
+  const [attachments, setAttachments] = React.useState<FormAttachment[]>(() =>
+    (template?.attachments ?? []).map((a) => ({ ...emailAttachmentView(a), savedId: a.id })),
+  );
+  const [removedIds, setRemovedIds] = React.useState<number[]>([]);
   const [errors, setErrors] = React.useState<Errors>({});
   const [saving, setSaving] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false);
@@ -66,7 +83,7 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
 
   const moduleLabel =
     modules.modules.find((m) => m.value === moduleName)?.label ??
-    (template?.module === moduleName ? template.moduleLabel : moduleName);
+    (template?.module_name === moduleName ? template.module_label || moduleName : moduleName);
   const variables = useEmailVariables(moduleName, moduleLabel);
 
   const backHref = template ? routes.dashboard.settingsEmailTemplateDetail(template.id) : routes.dashboard.settingsEmailTemplates;
@@ -103,18 +120,27 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
 
   const addFiles = (files: FileList | null) => {
     if (!files?.length) return;
-    const added: EmailTemplateAttachment[] = [];
+    const added: FormAttachment[] = [];
     for (const file of Array.from(files)) {
       if (file.size > MAX_FILE_MB * 1024 * 1024) {
         toastError(t("fileTooLarge", { name: file.name, limit: MAX_FILE_MB }));
         continue;
       }
-      added.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: file.name, size: file.size, type: file.type, blob: file });
+      added.push({ key: `new-${Date.now()}-${Math.random().toString(36).slice(2)}`, name: file.name, size: file.size, file });
     }
     if (added.length) {
       setAttachments((prev) => [...prev, ...added]);
-      touch();
+      touch("attachments");
     }
+  };
+
+  const removeFile = (a: FormAttachment) => {
+    setAttachments((prev) => prev.filter((x) => x.key !== a.key));
+    if (a.savedId != null) {
+      const id = a.savedId;
+      setRemovedIds((prev) => [...prev, id]);
+    }
+    touch("attachments");
   };
 
   const leave = () => (dirty ? setDiscardOpen(true) : router.push(backHref));
@@ -130,21 +156,31 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
     if (Object.keys(next).length) return;
     setSaving(true);
     try {
-      const input = {
-        name: name.trim(),
-        module: moduleName,
-        moduleLabel,
-        folder: moduleLabel,
-        subject: subject.trim(),
-        body: sanitizeEmailHtml(body),
-        attachments,
+      const cleanSubject = subject.trim();
+      const cleanBody = sanitizeEmailHtml(body);
+      const payload: EmailTemplatePayload = {
+        template_name: name.trim(),
+        module_name: moduleName,
+        folder: template?.module_name === moduleName && template.folder ? template.folder : moduleLabel,
+        subject: cleanSubject,
+        body: cleanBody,
+        variables: extractEmailVariables(cleanSubject, cleanBody),
+        is_active: template?.is_active ?? true,
       };
-      const saved = template ? await updateEmailTemplate(template.id, input) : await createEmailTemplate(input);
+      const files = {
+        attachments: attachments.flatMap((a) => (a.file ? [a.file] : [])),
+        deleted_attachment_ids: removedIds,
+      };
+      const saved = template
+        ? await updateEmailTemplate(template.id, payload, files)
+        : await createEmailTemplate(payload, files);
       setDirty(false);
       toastSuccess(template ? t("updated") : t("created"));
       router.push(routes.dashboard.settingsEmailTemplateDetail(saved.id));
-    } catch {
-      toastError(t("saveError"));
+    } catch (error) {
+      const fieldErrors = mapApiFieldErrors(error);
+      if (Object.keys(fieldErrors).length > 0) setErrors(fieldErrors);
+      else toastApiError(error, t("saveError"));
       setSaving(false);
     }
   };
@@ -264,11 +300,11 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
             ) : (
               <ul className="space-y-1.5">
                 {attachments.map((a) => (
-                  <li key={a.id} className="flex items-center gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900">
+                  <li key={a.key} className="flex items-center gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900">
                     <Paperclip className="size-3.5 shrink-0 text-slate-400" aria-hidden />
                     <span className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-200">{a.name}</span>
-                    <span className="shrink-0 text-xs text-slate-400">{formatFileSize(a.size)}</span>
-                    <button type="button" aria-label={t("removeFile", { name: a.name })} onClick={() => { setAttachments((p) => p.filter((x) => x.id !== a.id)); touch(); }} className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+                    {a.size > 0 ? <span className="shrink-0 text-xs text-slate-400">{formatFileSize(a.size)}</span> : null}
+                    <button type="button" aria-label={t("removeFile", { name: a.name })} onClick={() => removeFile(a)} className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700">
                       <X className="size-3.5" aria-hidden />
                     </button>
                   </li>
@@ -281,6 +317,7 @@ function EmailTemplateForm({ template }: { template: EmailTemplate | null }) {
               </ul>
             )}
           </div>
+          <FieldErrorText>{errors.attachments}</FieldErrorText>
           <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         </div>
 

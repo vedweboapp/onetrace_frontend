@@ -687,6 +687,11 @@
     },
     "emailTemplates": {
       "listTitle": "Plantillas de correo",
+      "pageLabel": "Mostrando {start}-{end} de {total}",
+      "prev": "Anterior",
+      "next": "Siguiente",
+      "deleteError": "No se pudo eliminar la plantilla de correo.",
+      "imageUploadError": "No se pudo subir la imagen.",
       "listSubtitle": "Crea y administra plantillas de correo",
       "newTemplate": "Nueva plantilla",
       "searchPlaceholder": "Buscar plantilla por nombre...",

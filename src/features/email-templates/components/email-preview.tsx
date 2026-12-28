@@ -5,15 +5,16 @@ import { useTranslations } from "next-intl";
 import { Monitor, Paperclip, Smartphone, X } from "lucide-react";
 import { cn } from "@/core/utils/http.util";
 import { AppModal } from "@/shared/ui";
-import type { EmailTemplateAttachment } from "@/features/email-templates/types/email-template.types";
-import { emailContentCss, formatFileSize, sanitizeEmailHtml } from "@/features/email-templates/utils/email-html.util";
+import {
+  emailContentCss, formatFileSize, sanitizeEmailHtml, type EmailAttachmentView,
+} from "@/features/email-templates/utils/email-html.util";
 
 type Device = "desktop" | "mobile";
 
 type PreviewProps = {
   subject: string;
   body: string;
-  attachments?: EmailTemplateAttachment[];
+  attachments?: EmailAttachmentView[];
 };
 
 function DeviceToggle({ value, onChange }: { value: Device; onChange: (d: Device) => void }) {
@@ -96,10 +97,10 @@ function PreviewFrame({ subject, body, attachments = [], device, wide }: Preview
         {attachments.length > 0 ? (
           <ul className="flex flex-wrap gap-2 border-t border-slate-100 px-6 py-3">
             {attachments.map((a) => (
-              <li key={a.id} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600">
+              <li key={a.key} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600">
                 <Paperclip className="size-3 shrink-0" aria-hidden />
                 <span className="truncate">{a.name}</span>
-                <span className="shrink-0 text-slate-400">{formatFileSize(a.size)}</span>
+                {a.size > 0 ? <span className="shrink-0 text-slate-400">{formatFileSize(a.size)}</span> : null}
               </li>
             ))}
           </ul>

@@ -16,12 +16,13 @@ import {
   Underline, Undo2, Unlink, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/core/utils/http.util";
-import { toastError } from "@/shared/feedback/app-toast";
+import { toastApiError, toastError } from "@/shared/feedback/app-toast";
+import { uploadEmailTemplateImage } from "@/features/email-templates/api/email-template.api";
 import { AppButton, AppModal, FieldErrorText, FieldLabel, surfaceInputClassName } from "@/shared/ui";
 import {
   EmailButton, EmailImage, EmailIndent, MAX_INDENT, normalizeAlign, type EmailAlign,
 } from "@/features/email-templates/components/email-editor-extensions";
-import { emailContentCss, isSafeEmailUrl, sanitizeEmailHtml } from "@/features/email-templates/utils/email-html.util";
+import { emailContentCss, isSafeEmailUrl, resolveEmailMediaUrl, sanitizeEmailHtml } from "@/features/email-templates/utils/email-html.util";
 
 const FONTS = [
   { label: "Sans Serif", value: "Arial, Helvetica, sans-serif" },
@@ -169,6 +170,7 @@ export function EmailBodyEditor({ initialValue, onChange, onAttach, invalid, ref
   const [source, setSource] = React.useState<string | null>(null);
   const [dialog, setDialog] = React.useState<Dialog | null>(null);
   const [dialogError, setDialogError] = React.useState("");
+  const [uploading, setUploading] = React.useState(false);
   const imageInput = React.useRef<HTMLInputElement>(null);
   const sourceRef = React.useRef<HTMLTextAreaElement>(null);
   const onChangeRef = React.useRef(onChange);
@@ -277,19 +279,26 @@ export function EmailBodyEditor({ initialValue, onChange, onAttach, invalid, ref
     setDialog(null);
   };
 
-  const onImage = (file: File | undefined) => {
+  const onImage = async (file: File | undefined) => {
     if (!file || !editor) return;
     if (file.size > MAX_IMAGE) {
       toastError(t("toolbar.imageTooLarge"));
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const src = String(reader.result);
-      if (!isSafeEmailUrl(src, true)) return;
-      editor.chain().focus().setImage({ src, alt: file.name, width: 320 }).run();
-    };
-    reader.readAsDataURL(file);
+    setUploading(true);
+    try {
+      const uploaded = await uploadEmailTemplateImage(file);
+      const src = resolveEmailMediaUrl(uploaded?.url);
+      if (!isSafeEmailUrl(src, true)) {
+        toastError(t("imageUploadError"));
+        return;
+      }
+      if (!editor.isDestroyed) editor.chain().focus().setImage({ src, alt: file.name, width: 320 }).run();
+    } catch (error) {
+      toastApiError(error, t("imageUploadError"));
+    } finally {
+      setUploading(false);
+    }
   };
 
   const alignIcons: Array<[EmailAlign, LucideIcon, string]> = [
@@ -335,7 +344,7 @@ export function EmailBodyEditor({ initialValue, onChange, onAttach, invalid, ref
         <ToolButton icon={LinkIcon} label={t("toolbar.link")} active={s?.link} disabled={off} onClick={() => openDialog({ kind: "link", url: String(editor?.getAttributes("link").href ?? "") })} />
         <ToolButton icon={Unlink} label={t("toolbar.unlink")} disabled={off || !s?.link} onClick={run((c) => c.extendMarkRange("link").unsetLink())} />
         <ToolButton icon={MousePointerClick} label={t("toolbar.button")} disabled={off} onClick={() => openDialog({ kind: "button", url: "", label: "", bg: "#0f766e", editing: false })} />
-        <ToolButton icon={ImagePlus} label={t("toolbar.image")} disabled={off} onClick={() => imageInput.current?.click()} />
+        <ToolButton icon={ImagePlus} label={t("toolbar.image")} disabled={off || uploading} onClick={() => imageInput.current?.click()} />
         <ToolButton icon={Table} label={t("toolbar.table")} active={s?.table} disabled={off || s?.table} onClick={run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))} />
         <ToolButton icon={Minus} label={t("toolbar.divider")} disabled={off} onClick={run((c) => c.setHorizontalRule())} />
         <ToolButton icon={CodeXml} label={t("toolbar.code")} active={source !== null} disabled={!editor} onClick={toggleSource} />
@@ -394,7 +403,7 @@ export function EmailBodyEditor({ initialValue, onChange, onAttach, invalid, ref
         />
       ) : null}
 
-      <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(e) => { onImage(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(e) => { void onImage(e.target.files?.[0]); e.target.value = ""; }} />
 
       <AppModal
         open={dialog !== null}

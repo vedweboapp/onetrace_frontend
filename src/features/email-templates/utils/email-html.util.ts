@@ -1,3 +1,13 @@
+import { resolveBackendOrigin } from "@/core/config/api-url.util";
+import { getEntityAttachmentName } from "@/shared/attachments/download-entity-attachment.util";
+import type {
+  EmailTemplate,
+  EmailTemplateAttachment,
+  EmailTemplateUserRef,
+} from "@/features/email-templates/types/email-template.types";
+
+export type EmailAttachmentView = { key: string; name: string; size: number };
+
 const ALLOWED_TAGS = new Set([
   "p", "br", "div", "span", "strong", "b", "em", "i", "u", "s", "strike", "mark", "a", "img",
   "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "code", "pre", "hr",
@@ -93,9 +103,30 @@ ${scope} [data-email-button] a { display: inline-block; padding: 10px 20px; bord
 `;
 }
 
-export function formatEmailDate(value: string, locale: string): string {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString(locale);
+export function emailUserName(user: EmailTemplateUserRef | null | undefined): string {
+  return user?.username?.trim() || user?.email?.trim() || "";
+}
+
+export function emailModuleLabel(template: EmailTemplate, modules: Array<{ value: string; label: string }>): string {
+  return (
+    template.module_label?.trim() ||
+    modules.find((m) => m.value === template.module_name)?.label ||
+    template.module_name
+  );
+}
+
+export function resolveEmailMediaUrl(raw: string | null | undefined): string {
+  const url = raw?.trim() ?? "";
+  if (!url || /^(https?:|data:|blob:)/i.test(url)) return url;
+  return `${resolveBackendOrigin().replace(/\/$/, "")}${url.startsWith("/") ? url : `/${url}`}`;
+}
+
+export function emailAttachmentView(a: EmailTemplateAttachment): EmailAttachmentView {
+  return {
+    key: `saved-${a.id}`,
+    name: getEntityAttachmentName(a),
+    size: Number(a.file_size) || 0,
+  };
 }
 
 export function formatFileSize(bytes: number): string {
