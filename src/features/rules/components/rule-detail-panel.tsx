@@ -222,7 +222,7 @@ function RulesList({ rules }: { rules: FormRenderRuleItem[] }) {
             </LabeledField>
 
             {/* Item */}
-            <LabeledField label="Item">
+            <LabeledField label="Prebuilt">
               {parseRuleItem(rule.items) ? (
                 <p className="text-xs text-slate-700 dark:text-slate-300">
                   {parseRuleItem(rule.items)?.label}

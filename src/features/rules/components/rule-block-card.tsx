@@ -461,7 +461,7 @@ export function RuleBlockCard({
             </div>
 
             <div>
-              <FieldLabel>Item</FieldLabel>
+              <FieldLabel>Prebuilt</FieldLabel>
               <div className="flex items-center gap-2">
                 <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
                   <button
@@ -494,7 +494,7 @@ export function RuleBlockCard({
                         : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
                     }`}
                   >
-                    Composite
+                    Prebuilt
                   </button>
                 </div>
                 <div className="min-w-0 flex-1">
@@ -511,12 +511,12 @@ export function RuleBlockCard({
                     clearable
                     emptyLabel={
                       itemMode === "composite"
-                        ? "Select a composite item..."
+                        ? "Select a prebuilt item..."
                         : "Select an item..."
                     }
                     searchPlaceholder={
                       itemMode === "composite"
-                        ? "Search composite items..."
+                        ? "Search prebuilt items..."
                         : "Search items..."
                     }
                     onOpenChange={handleItemOpenChange}
