@@ -209,6 +209,7 @@ export function QuotationSendClientModal({
       margin: 0;
       padding: 0;
       background-color: #f8fafc;
+      overflow: auto;
     }
     body {
       margin: 0;
@@ -220,21 +221,23 @@ export function QuotationSendClientModal({
       display: flex;
       flex-direction: column;
       align-items: center;
+      gap: 20px;
       min-height: 100%;
+      overflow: auto;
     }
-    .page-sheet {
-      margin: 0 auto;
-      background: #ffffff;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04);
-      border-radius: 4px;
-      width: 100%;
-      max-width: ${width};
-      min-height: ${minHeight};
-      padding: 40px;
-      box-sizing: border-box;
-      line-height: 1.5;
+    .template-page-content {
+      background-color: #ffffff;
     }
     table { width: 100%; border-collapse: collapse; }
+    .pins-table-placeholder th,
+    .subform-table-placeholder th {
+      background-color: #2b394b !important;
+      color: #ffffff !important;
+      font-size: 12px !important;
+      padding: 6px 8px !important;
+      text-align: left !important;
+      border: 1px solid #cbd5e1 !important;
+    }
     table.pcs-itemtable { width:100%; border-collapse:collapse; margin-top:15px; font-size:12px; }
     table.pcs-itemtable th { background-color:#3c3d3a; color:#fff; padding:8px; border:1px solid #ddd; font-weight:600; text-align:left; }
     table.pcs-itemtable td { padding:8px; border:1px solid #ddd; }
@@ -249,6 +252,7 @@ export function QuotationSendClientModal({
     td.borderless-cell, td[data-borderless="true"] {
       border:none !important; outline:none !important; padding:4px 10px !important;
       vertical-align:middle !important; box-sizing:border-box !important;
+      width:auto !important;
     }
     .container-box-block { box-sizing:border-box !important; }
     strong, b { font-weight:700 !important; }
@@ -283,7 +287,7 @@ export function QuotationSendClientModal({
   <style>${sharedStyles}</style>
 </head>
 <body>
-  <div>${rawHtml}</div>
+  ${rawHtml}
 </body>
 </html>`;
 
@@ -298,7 +302,7 @@ export function QuotationSendClientModal({
       open={open}
       onClose={() => (!busy ? onClose() : undefined)}
       title="Send Quotation to Customer"
-      size="4xl"
+      size="5xl"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">

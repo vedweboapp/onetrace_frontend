@@ -203,7 +203,7 @@ export function RuleBlockCard({
   };
 
   return (
-    <SurfaceShell className="p-5 space-y-5 rounded-sm">
+    <SurfaceShell className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/50">
       {/* Card header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">

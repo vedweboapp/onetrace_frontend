@@ -15,6 +15,14 @@ import type {
   TaxUpdatePayload,
 } from "../types/tax.types";
 
+// function normalizeTax(raw: Tax & { name?: string; rate?: string | number }): Tax {
+//   return {
+//     ...raw,
+//     tax_name: raw.tax_name ?? raw.name ?? "",
+//     tax_percentage: raw.tax_percentage ?? (raw.rate !== undefined && raw.rate !== null ? String(raw.rate) : ""),
+//   };
+// }
+
 function assertEnvelopeSuccess(envelope: { success: boolean; message?: string }) {
   if (!envelope.success) {
     const msg = typeof envelope.message === "string" ? envelope.message : "Request failed";

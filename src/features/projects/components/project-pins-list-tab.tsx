@@ -1852,7 +1852,10 @@ const ProjectPinsListTab = ({
             </div>
 
 
-            {effectiveSelectedIds.size > 0 && selectedQuoteStatus == "approved" && (
+            {effectiveSelectedIds.size > 0 &&
+              selectedQuoteStatus === "approved" &&
+              selectedJobStatus !== "true" &&
+              jobEligiblePinIds.length > 0 && (
               <AppButton
                 variant="primary"
                 size="sm"

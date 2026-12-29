@@ -31,6 +31,7 @@ import {
 import { WorkflowColourStatusChip } from "@/shared/components/workflow-colour-status-chip";
 import { JOB_CATEGORY } from "@/features/jobs/constants/job-category";
 import { routes } from "@/shared/config/routes";
+import { resolveBackendOrigin } from "@/core/config/api-url.util";
 import { getApiErrorDisplayMessage, toastApiError, toastSuccess } from "@/shared/feedback/app-toast";
 import { useDashboardDateFormat } from "@/shared/hooks/use-dashboard-date-format";
 import { useListRowHighlight } from "@/shared/hooks/use-list-row-highlight";
@@ -55,6 +56,7 @@ import { triggerBlobDownload } from "@/shared/mass-actions/mass-action.util";
 import {
   CheckmarkSelect,
   ConfirmDialog,
+  AppModal,
   DashboardLoadErrorState,
   DataTableRowActionsMenu,
   ListPageEmptyStates,
@@ -127,6 +129,45 @@ async function downloadPdfFromUrl(pdfUrl: string, fallbackFilename: string) {
   }
 }
 
+function createHtmlPreviewDocument(html: string) {
+  const baseTag = `<base href="${resolveBackendOrigin()}/" target="_blank" />`;
+  const previewStyles = `<style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      margin: 0;
+      padding: 0;
+      background-color: #f8fafc;
+      overflow: auto;
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      min-height: 100%;
+      overflow: auto;
+    }
+    .template-page-content {
+      background-color: #ffffff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
+    }
+  </style>`;
+  const doctype = html.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? "<!DOCTYPE html>";
+  const content = html.replace(/^\s*<!doctype[^>]*>/i, "");
+
+  if (/<html(?:\s|>)/i.test(content)) {
+    if (/<head(?:\s|>)/i.test(content)) {
+      return content.replace(/<head(?:\s[^>]*)?>/i, (headTag) => `${headTag}${baseTag}${previewStyles}`);
+    }
+    return content.replace(/<html([^>]*)>/i, (htmlTag) => `${htmlTag}<head>${baseTag}${previewStyles}</head>`);
+  }
+
+  return `${doctype}<html><head><meta charset="utf-8" />${baseTag}${previewStyles}</head><body>${content}</body></html>`;
+}
+
 type Props = {
   projectId: number;
 };
@@ -191,6 +232,12 @@ export function ProjectJobsTab({ projectId }: Props) {
   const [deleting, setDeleting] = React.useState(false);
   const [fetchMassOptions, setFetchMassOptions] = React.useState(false);
   const [exportingPdf, setExportingPdf] = React.useState(false);
+  const [exportHtml, setExportHtml] = React.useState<string | null>(null);
+  const [exportPreviewOpen, setExportPreviewOpen] = React.useState(false);
+  const exportPreviewDocument = React.useMemo(
+    () => (exportHtml ? createHtmlPreviewDocument(exportHtml) : ""),
+    [exportHtml],
+  );
 
   const handleExportForms = async () => {
     if (exportingPdf) return;
@@ -206,24 +253,49 @@ export function ProjectJobsTab({ projectId }: Props) {
         data?: {
           pdf_url?: string;
           url?: string;
+          html?: string;
+          html_string?: string;
+          rendered_html?: string;
+          template_html?: string;
+          preview_html?: string;
           mode?: string;
           task_id?: string;
           status?: string;
           [key: string]: unknown;
         };
+        html?: string;
+        html_string?: string;
+        rendered_html?: string;
       }>(
         "door-survey/export-pdf/",
         {
           project_id: projectId,
         },
         {
-          params: { project_id: projectId },
+          params: { project_id: projectId, include: "html" },
         },
       );
 
       const respData = response?.data;
       if (respData && respData.success === false) {
         throw new Error(respData.message || "Failed to export forms");
+      }
+
+      const htmlContent =
+        respData?.data?.html ||
+        respData?.data?.html_string ||
+        respData?.data?.rendered_html ||
+        respData?.data?.template_html ||
+        respData?.data?.preview_html ||
+        respData?.html ||
+        respData?.html_string ||
+        respData?.rendered_html;
+
+      if (htmlContent?.trim()) {
+        setExportHtml(htmlContent);
+        setExportPreviewOpen(true);
+        toastSuccess(respData?.message || "Forms exported successfully");
+        return;
       }
 
       // 1. Direct synchronous URL in response (legacy or small exports)
@@ -853,6 +925,23 @@ export function ProjectJobsTab({ projectId }: Props) {
         cancelLabel={tJobs("modal.cancel")}
         isBusy={deleting}
       />
+
+      <AppModal
+        open={exportPreviewOpen}
+        onClose={() => setExportPreviewOpen(false)}
+        title="Export Forms Preview"
+        size="5xl"
+        className="max-w-7xl"
+      >
+        <div className="h-[70vh] min-h-[400px] overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+          <iframe
+            srcDoc={exportPreviewDocument}
+            title="Exported forms preview"
+            className="h-full w-full bg-white"
+            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          />
+        </div>
+      </AppModal>
     </div>
   );
 }
