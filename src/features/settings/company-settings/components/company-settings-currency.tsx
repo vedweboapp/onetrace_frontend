@@ -203,14 +203,22 @@ const CompanySettingsCurrency = ({
     tempSettings.decimalPlaces,
   );
 
-  const currencyOptions = React.useMemo(
-    () =>
-      currencyList.map((currency) => ({
-        value: currency.value,
-        label: `${currency.label} — ${currency.value}`,
-      })),
-    [],
-  );
+  const currencyOptions = React.useMemo(() => {
+    const seen = new Set<string>();
+    return currencyList.reduce<Array<{ value: string; label: string }>>(
+      (acc, currency) => {
+        if (!seen.has(currency.value)) {
+          seen.add(currency.value);
+          acc.push({
+            value: currency.value,
+            label: `${currency.label} — ${currency.value}`,
+          });
+        }
+        return acc;
+      },
+      [],
+    );
+  }, []);
 
   const numberFormatOptions = React.useMemo(
     () => ORG_NUMBER_FORMATS.map((fmt) => ({ value: fmt, label: fmt })),
