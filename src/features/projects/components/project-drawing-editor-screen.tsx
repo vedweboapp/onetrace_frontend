@@ -1786,13 +1786,7 @@ export function ProjectDrawingEditorScreen({ projectId, drawingId }: Props) {
         </div>
       ) : null}
 
-      <div
-        className={cn(
-          "fixed top-14 right-0 z-40 flex flex-col space-y-3 border-y border-slate-200 bg-white p-3  transition-all dark:border-slate-800 dark:bg-slate-950",
-          sidebarOpen ? "md:left-56" : "md:left-14",
-          "left-0"
-        )}
-      >
+      <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <input
@@ -1832,9 +1826,6 @@ export function ProjectDrawingEditorScreen({ projectId, drawingId }: Props) {
           </div>
         </div>
       </div>
-
-      {/* Header Spacer - matches the height of the fixed top header. Adjust 'h-[64px]' to change the gap below the header. */}
-      <div className="h-[64px]" />
 
       <SurfaceShell className="relative flex-1 overflow-hidden p-0">
         <div className="absolute bottom-10 left-6 z-[60] flex flex-col gap-1">
