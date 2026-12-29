@@ -154,6 +154,24 @@ function createHtmlPreviewDocument(html: string) {
       background-color: #ffffff;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
     }
+    table.borderless-table, table[data-borderless="true"],
+    table:has(td.borderless-cell), table:has(td[data-borderless="true"]),
+    table:has(td[colwidth]), table:has(th[colwidth]) {
+      width: 100% !important;
+      border-collapse: collapse !important;
+      border: none !important;
+      table-layout: fixed !important;
+    }
+    table.borderless-table td, table.borderless-table th,
+    table[data-borderless="true"] td, table[data-borderless="true"] th,
+    td.borderless-cell, td[data-borderless="true"] {
+      border: none !important;
+      outline: none !important;
+      padding: 4px 10px !important;
+      vertical-align: middle !important;
+      box-sizing: border-box !important;
+      width: auto !important;
+    }
   </style>`;
   const doctype = html.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? "<!DOCTYPE html>";
   const content = html.replace(/^\s*<!doctype[^>]*>/i, "");
