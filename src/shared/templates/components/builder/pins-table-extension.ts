@@ -205,7 +205,7 @@ export const PinsTableExtension = Node.create({
       "th",
       {
         style:
-          "border:1px solid #cbd5e1;padding:6px 8px;text-align:left;background:#1e293b;color:#ffffff;font-size:12px;",
+          "border:1px solid #cbd5e1;padding:6px 8px;text-align:left;background:#2b394b;color:#ffffff;font-size:12px;",
       },
       columnLabels[col] || col,
     ]);

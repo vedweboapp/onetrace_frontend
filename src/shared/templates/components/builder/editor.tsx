@@ -29,11 +29,21 @@ import { ImageLayoutExtension } from "./image-layout-extension";
 import { SubformTableExtension } from "./subform-table-extension";
 import { RulesBlockExtension } from "./rules-block-extension";
 import { TakeoffPinSnapsBlockExtension } from "./takeoff-pin-snaps-block-extension";
-import { PaginationPlus, PAGE_SIZES } from "tiptap-pagination-plus";
+import { PaginationPlus } from "tiptap-pagination-plus";
 import { ImageUploaderModal } from "./image-uploader-modal";
 import { PinsListModal } from "./pins-list-modal";
 import { HeaderModal } from "./header-modal";
 import { FooterModal } from "./footer-modal";
+import { DocumentConfigurationModal } from "./document-configuration-modal";
+import {
+  DEFAULT_DOCUMENT_CONFIGURATION,
+  serializeTemplatePages,
+  serializeTemplateHtml,
+  shouldMoveEnterToNextPage,
+  TEMPLATE_PAGE_LAYOUT,
+  TEMPLATE_PAGE_GAP,
+  type DocumentConfiguration,
+} from "./document-configuration";
 import {
   TEMPLATE_BUTTON_STYLE,
   TemplateVariablesSidebar,
@@ -84,6 +94,8 @@ import {
   PanelTop,
   PanelBottom,
   Printer,
+  Settings2,
+  Repeat2,
 } from "lucide-react";
 
 // ── Table Grid Picker ──────────────────────────────────────────────────────────
@@ -1408,13 +1420,25 @@ const TableFloatingActions = React.memo(function TableFloatingActions({ editor }
   );
 });
 
-const TemplateDocStyles = React.memo(function TemplateDocStyles() {
+const TemplateDocStyles = React.memo(function TemplateDocStyles({
+  documentConfiguration,
+}: {
+  documentConfiguration: DocumentConfiguration;
+}) {
   return (
     <style>{`
       @import url("https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Carlito:wght@400;700&family=Comic+Neue:wght@400;700&family=Cousine:wght@400;700&family=EB+Garamond:wght@400;600&family=Fira+Code:wght@400;600&family=Gelasio:wght@400;600&family=Inter:wght@400;500;600;700&family=Lato:wght@400;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700&family=Open+Sans:wght@400;600;700&family=Playfair+Display:wght@400;600;700&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Tinos:wght@400;700&display=swap");
 
       .template-doc-editor {
-        width: 794px;
+        width: ${documentConfiguration.pageWidth}px;
+      }
+      .template-page-content {
+        width: ${documentConfiguration.pageWidth}px;
+        max-width: 100%;
+        min-height: ${documentConfiguration.pageHeight}px;
+        height: auto;
+        background-color: ${documentConfiguration.backgroundColor};
+        box-sizing: border-box;
       }
       .template-doc-editor .ProseMirror {
         outline: none;
@@ -1422,11 +1446,12 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
       }
       .template-doc-editor .ProseMirror.rm-with-pagination {
         outline: none;
-        background-color: #ffffff;
+        background-color: ${documentConfiguration.backgroundColor};
         box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
         border: 1px solid #cbd5e1;
         box-sizing: border-box;
-        min-height: 1123px;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
       }
       .dark .template-doc-editor .ProseMirror.rm-with-pagination {
         background-color: #0f172a;
@@ -1461,7 +1486,7 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
       }
       @media print {
         @page {
-          size: A4;
+          size: ${documentConfiguration.pageWidth}px ${documentConfiguration.pageHeight}px;
           margin: 0;
         }
         html, body {
@@ -1471,6 +1496,11 @@ const TemplateDocStyles = React.memo(function TemplateDocStyles() {
         }
         .template-doc-editor {
           width: 100% !important;
+        }
+        .template-page-content {
+          width: 100% !important;
+          min-height: unset !important;
+          height: auto !important;
         }
         .template-doc-editor .ProseMirror.rm-with-pagination {
           box-shadow: none !important;
@@ -1907,6 +1937,7 @@ interface TemplateEditorRibbonProps {
   hasGlobalHeader?: boolean;
   onOpenFooterModal?: () => void;
   hasGlobalFooter?: boolean;
+  onOpenDocumentConfiguration: () => void;
 }
 
 const TemplateEditorRibbon = React.memo(function TemplateEditorRibbon({
@@ -1919,6 +1950,7 @@ const TemplateEditorRibbon = React.memo(function TemplateEditorRibbon({
   hasGlobalHeader = false,
   onOpenFooterModal,
   hasGlobalFooter = false,
+  onOpenDocumentConfiguration,
 }: TemplateEditorRibbonProps) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [tablePickerOpen, setTablePickerOpen] = useState(false);
@@ -2372,10 +2404,19 @@ const TemplateEditorRibbon = React.memo(function TemplateEditorRibbon({
       {/* Print / Download PDF */}
       <ToolbarButton
         onClick={() => window.print()}
-        title="Print / Save as PDF (A4)"
+        title="Print / Save as PDF"
       >
         <Printer size={14} className="text-slate-600 dark:text-slate-400" />
       </ToolbarButton>
+
+      <div className="ml-auto flex items-center border-l border-slate-200 pl-1 dark:border-slate-700">
+        <ToolbarButton
+          onClick={onOpenDocumentConfiguration}
+          title="Configure document size and background"
+        >
+          <Settings2 size={14} className="text-indigo-600 dark:text-indigo-400" />
+        </ToolbarButton>
+      </div>
     </div>
   );
 });
@@ -2390,6 +2431,79 @@ interface TemplateEditorProps {
   moduleName?: string;
   formId?: string | number | null;
   onSectionWithLabelChange?: (withLabelKeys: Set<string>) => void;
+  documentConfiguration?: DocumentConfiguration;
+  onDocumentConfigurationChange?: (configuration: DocumentConfiguration) => void;
+  pageRepeatFlags?: boolean[];
+}
+
+function PageRepeatControls({
+  editor,
+  pageRepeatFlags,
+  pageHeight,
+  onToggle,
+}: {
+  editor: Editor;
+  pageRepeatFlags: boolean[];
+  pageHeight: number;
+  onToggle: (pageIndex: number, canRepeat: boolean) => void;
+}) {
+  const [pageCount, setPageCount] = useState(1);
+
+  useEffect(() => {
+    let animationFrame: number | null = null;
+    const updatePageCount = () => {
+      if (animationFrame !== null) return;
+      animationFrame = requestAnimationFrame(() => {
+        animationFrame = null;
+        if (editor.isDestroyed) return;
+        const count = editor.view.dom.querySelectorAll(
+          "[data-rm-pagination] > .rm-page-break",
+        ).length;
+        setPageCount(Math.max(1, count));
+      });
+    };
+
+    const observer = new MutationObserver(updatePageCount);
+    observer.observe(editor.view.dom, { childList: true, subtree: true });
+    editor.on("update", updatePageCount);
+    updatePageCount();
+
+    return () => {
+      observer.disconnect();
+      editor.off("update", updatePageCount);
+      if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+    };
+  }, [editor]);
+
+  return (
+    <>
+      {Array.from({ length: pageCount }, (_, pageIndex) => {
+        const canRepeat = pageRepeatFlags[pageIndex] !== false;
+        return (
+          <button
+            key={pageIndex}
+            type="button"
+            title={`Page ${pageIndex + 1}: ${canRepeat ? "repeat enabled" : "repeat disabled"}`}
+            aria-label={`Toggle repeat for page ${pageIndex + 1}`}
+            aria-pressed={canRepeat}
+            onClick={() => onToggle(pageIndex, !canRepeat)}
+            className={cn(
+              "absolute right-[-80px] z-50 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-medium shadow-sm transition-colors",
+              canRepeat
+                ? "border-teal-700 bg-teal-600 text-white hover:bg-teal-700"
+                : "border-slate-300 bg-white text-slate-500 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300",
+            )}
+            style={{
+              top: `${pageIndex * (pageHeight + TEMPLATE_PAGE_GAP) + 8}px`,
+            }}
+          >
+            <Repeat2 size={15} />
+            <span>Repeat</span>
+          </button>
+        );
+      })}
+    </>
+  );
 }
 
 export function preserveSpacesInHtml(html: string): string {
@@ -2483,6 +2597,57 @@ export function preserveSpacesInHtml(html: string): string {
   });
 
   return out;
+}
+
+function serializeEditorPages(
+  editor: Editor,
+  documentConfiguration: DocumentConfiguration,
+  pageRepeatFlags: boolean[],
+): string {
+  const htmlRoot = document.createElement("div");
+  htmlRoot.innerHTML = preserveSpacesInHtml(editor.getHTML());
+  const serializedNodes = Array.from(htmlRoot.children);
+  if (serializedNodes.length !== editor.state.doc.childCount) {
+    return serializeTemplateHtml(htmlRoot.innerHTML, documentConfiguration);
+  }
+
+  const pageBreaks = Array.from(
+    editor.view.dom.querySelectorAll<HTMLElement>(
+      "[data-rm-pagination] > .rm-page-break",
+    ),
+  );
+  const pageBoundaries = pageBreaks
+    .slice(0, -1)
+    .map((page) => page.querySelector<HTMLElement>(".breaker"))
+    .filter((breaker): breaker is HTMLElement => Boolean(breaker))
+    .map((breaker) => breaker.getBoundingClientRect().bottom);
+  const pages = Array.from({ length: pageBoundaries.length + 1 }, () => "");
+  let nodeIndex = 0;
+  let isPageMappingValid = true;
+
+  editor.state.doc.forEach((_node, position) => {
+    const nodeDom = editor.view.nodeDOM(position);
+    if (!nodeDom || nodeDom.nodeType !== Node.ELEMENT_NODE) {
+      isPageMappingValid = false;
+      return;
+    }
+
+    const nodeTop = (nodeDom as HTMLElement).getBoundingClientRect().top;
+    const pageIndex = pageBoundaries.filter((boundary) => nodeTop >= boundary).length;
+    pages[Math.min(pageIndex, pages.length - 1)] +=
+      serializedNodes[nodeIndex].outerHTML;
+    nodeIndex += 1;
+  });
+
+  if (!isPageMappingValid || nodeIndex !== serializedNodes.length) {
+    return serializeTemplateHtml(htmlRoot.innerHTML, documentConfiguration);
+  }
+
+  return serializeTemplatePages(
+    pages,
+    documentConfiguration,
+    pageRepeatFlags,
+  );
 }
 
 const CustomTable = Table.extend({
@@ -2714,7 +2879,7 @@ const TemplateParagraphExtension = TiptapNode.create({
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-template-paragraph": "true",
-        style: `display: block; margin: 0.375rem 0; white-space: pre-wrap; font-family: ${DEFAULT_FONT_FAMILY};`,
+        style: `display: block; margin: 0.375rem 0; white-space: pre-wrap; overflow-wrap: anywhere; word-wrap: break-word; font-family: ${DEFAULT_FONT_FAMILY};`,
       }),
       0,
     ];
@@ -2730,6 +2895,9 @@ export default function TemplateDocEditor({
   moduleName = "quotations",
   formId,
   onSectionWithLabelChange,
+  documentConfiguration = DEFAULT_DOCUMENT_CONFIGURATION,
+  onDocumentConfigurationChange,
+  pageRepeatFlags = [],
 }: TemplateEditorProps) {
   const uploadedFilesRef = useRef<Map<string, File>>(new Map());
   const imageSelectionRef = useRef<Selection | null>(null);
@@ -2743,6 +2911,7 @@ export default function TemplateDocEditor({
   const [pinsModalOpen, setPinsModalOpen] = useState(false);
   const [headerModalOpen, setHeaderModalOpen] = useState(false);
   const [footerModalOpen, setFooterModalOpen] = useState(false);
+  const [documentConfigurationModalOpen, setDocumentConfigurationModalOpen] = useState(false);
   const [variablesSidebarCollapsed, setVariablesSidebarCollapsed] = useState(false);
   const [templateVariables, setTemplateVariables] = useState<VariableItem[]>([]);
   const [buttonDropRequest, setButtonDropRequest] = useState<{
@@ -2786,11 +2955,16 @@ export default function TemplateDocEditor({
     }
     const target = ed || editor;
     if (target) {
-      const html = preserveSpacesInHtml(target.getHTML());
+      const html = serializeEditorPages(
+        target,
+        documentConfiguration,
+        pageRepeatFlags,
+      );
       onChangeRef.current?.(html, Array.from(uploadedFilesRef.current.values()));
     }
-  }, []);
+  }, [documentConfiguration, pageRepeatFlags]);
 
+  const editorRef = useRef<Editor | null>(null);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -2830,13 +3004,10 @@ export default function TemplateDocEditor({
       GenericDivExtension,
       Placeholder.configure({ placeholder }),
       PaginationPlus.configure({
-        pageWidth: PAGE_SIZES.A4.pageWidth,
-        pageHeight: PAGE_SIZES.A4.pageHeight,
-        marginTop: 48,
-        marginBottom: 48,
-        marginLeft: 64,
-        marginRight: 64,
-        pageGap: 28,
+        pageWidth: documentConfiguration.pageWidth,
+        pageHeight: documentConfiguration.pageHeight,
+        ...TEMPLATE_PAGE_LAYOUT,
+        pageGap: TEMPLATE_PAGE_GAP,
         pageGapBorderSize: 1,
         pageGapBorderColor: "#cbd5e1",
         pageBreakBackground: "#e2e8f0",
@@ -2856,7 +3027,11 @@ export default function TemplateDocEditor({
         clearTimeout(updateTimerRef.current);
       }
       updateTimerRef.current = setTimeout(() => {
-        const html = preserveSpacesInHtml(ed.getHTML());
+        const html = serializeEditorPages(
+          ed,
+          documentConfiguration,
+          pageRepeatFlags,
+        );
         onChangeRef.current?.(html, Array.from(uploadedFilesRef.current.values()));
         syncGlobalHeaderState(ed);
         syncGlobalFooterState(ed);
@@ -2869,12 +3044,174 @@ export default function TemplateDocEditor({
             clearTimeout(updateTimerRef.current);
             updateTimerRef.current = null;
             if (editor) {
-              const html = preserveSpacesInHtml(editor.getHTML());
+              const html = serializeEditorPages(
+                editor,
+                documentConfiguration,
+                pageRepeatFlags,
+              );
               onChangeRef.current?.(html, Array.from(uploadedFilesRef.current.values()));
             }
           }
           return false;
         },
+      },
+      handleKeyDown: (view, event) => {
+        if (event.key === "Backspace") {
+          const activeEditor = editorRef.current;
+          if (!activeEditor) return false;
+          const { selection } = activeEditor.state;
+          if (
+            !selection.empty ||
+            selection.$from.depth !== 1 ||
+            selection.$from.parent.type.name !== "paragraph" ||
+            selection.$from.parentOffset !== 0
+          ) {
+            return false;
+          }
+
+          const caret = view.coordsAtPos(selection.from);
+          const editorTop = view.dom.getBoundingClientRect().top;
+          const lineHeight = Math.max(caret.bottom - caret.top, 24);
+          const pageStride = documentConfiguration.pageHeight + TEMPLATE_PAGE_GAP;
+          const relativeBottom = caret.bottom - editorTop;
+          const currentPageIndex = Math.floor(relativeBottom / pageStride);
+          const pageOffset =
+            ((relativeBottom % pageStride) + pageStride) % pageStride;
+          const contentTop =
+            TEMPLATE_PAGE_LAYOUT.marginTop +
+            TEMPLATE_PAGE_LAYOUT.contentMarginTop;
+          const footerHeight =
+            view.dom.querySelector<HTMLElement>(
+              ".rm-page-footer-0 .rm-page-footer-content",
+            )?.clientHeight ?? 0;
+          const contentBottom =
+            documentConfiguration.pageHeight -
+            TEMPLATE_PAGE_LAYOUT.marginBottom -
+            TEMPLATE_PAGE_LAYOUT.contentMarginBottom -
+            footerHeight;
+
+          if (currentPageIndex > 0 && pageOffset <= contentTop + lineHeight) {
+            let attempts = 0;
+            const ensurePrevPageContent = () => {
+              if (activeEditor.isDestroyed || attempts >= 8) return;
+              attempts += 1;
+              const { selection: nextSel } = activeEditor.state;
+              if (
+                !nextSel.empty ||
+                nextSel.$from.depth !== 1 ||
+                nextSel.$from.parent.type.name !== "paragraph" ||
+                nextSel.$from.parent.content.size !== 0
+              ) {
+                return;
+              }
+              const nextCaret = activeEditor.view.coordsAtPos(nextSel.from);
+              const nextEditorTop =
+                activeEditor.view.dom.getBoundingClientRect().top;
+              const nextRelativeBottom = nextCaret.bottom - nextEditorTop;
+              const nextPageOffset =
+                ((nextRelativeBottom % pageStride) + pageStride) % pageStride;
+              if (
+                nextPageOffset < contentTop ||
+                nextPageOffset >= contentBottom
+              ) {
+                activeEditor.commands.joinBackward();
+                requestAnimationFrame(ensurePrevPageContent);
+              }
+            };
+            requestAnimationFrame(ensurePrevPageContent);
+          }
+
+          return false;
+        }
+
+        if (
+          event.key !== "Enter" ||
+          event.shiftKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.altKey
+        ) {
+          return false;
+        }
+        const activeEditor = editorRef.current;
+        if (!activeEditor) return false;
+
+        const { selection } = view.state;
+        if (
+          !selection.empty ||
+          selection.$from.depth !== 1 ||
+          selection.$from.parent.type.name !== "paragraph"
+        ) {
+          return false;
+        }
+
+        const caret = view.coordsAtPos(selection.from);
+        const editorTop = view.dom.getBoundingClientRect().top;
+        const lineHeight = Math.max(caret.bottom - caret.top, 24);
+        const footerHeight =
+          view.dom.querySelector<HTMLElement>(
+            ".rm-page-footer-0 .rm-page-footer-content",
+          )?.clientHeight ?? 0;
+        if (
+          !shouldMoveEnterToNextPage({
+            caretBottom: caret.bottom,
+            editorTop,
+            pageHeight: documentConfiguration.pageHeight,
+            pageGap: TEMPLATE_PAGE_GAP,
+            lineHeight,
+            marginBottom: TEMPLATE_PAGE_LAYOUT.marginBottom,
+            contentMarginBottom: TEMPLATE_PAGE_LAYOUT.contentMarginBottom,
+            footerHeight,
+          })
+        ) {
+          return false;
+        }
+
+        const pageStride = documentConfiguration.pageHeight + TEMPLATE_PAGE_GAP;
+        const currentPageIndex = Math.floor((caret.bottom - editorTop) / pageStride);
+
+        // Start a new page at the left text edge instead of inheriting margin alignment.
+        const handled = activeEditor
+          .chain()
+          .focus()
+          .splitBlock()
+          .setTextAlign("left")
+          .run();
+
+        if (handled) {
+          const contentTop =
+            TEMPLATE_PAGE_LAYOUT.marginTop +
+            TEMPLATE_PAGE_LAYOUT.contentMarginTop;
+          let attempts = 0;
+          const ensureNextPage = () => {
+            if (activeEditor.isDestroyed || attempts >= 8) return;
+            attempts += 1;
+            const nextCaret = activeEditor.view.coordsAtPos(
+              activeEditor.state.selection.from,
+            );
+            const nextEditorTop =
+              activeEditor.view.dom.getBoundingClientRect().top;
+            const nextRelativeBottom = nextCaret.bottom - nextEditorTop;
+            const nextPageIndex = Math.floor(nextRelativeBottom / pageStride);
+            const nextPageOffset =
+              ((nextRelativeBottom % pageStride) + pageStride) % pageStride;
+            if (
+              nextPageIndex === currentPageIndex ||
+              nextPageOffset < contentTop
+            ) {
+              activeEditor
+                .chain()
+                .focus()
+                .splitBlock()
+                .setTextAlign("left")
+                .run();
+              requestAnimationFrame(ensureNextPage);
+            }
+          };
+          requestAnimationFrame(ensureNextPage);
+        }
+
+        return handled;
       },
       handleDrop: (view, event) => {
         const isTakeoffPinSnapsBlock = event.dataTransfer?.getData(
@@ -2971,6 +3308,28 @@ export default function TemplateDocEditor({
             .setTextSelection(pos + 1)
             .run();
           flushChange(editor);
+          syncGlobalHeaderState(editor);
+          return true;
+        }
+
+        const isFooter = event.dataTransfer?.getData("application/x-footer-block");
+        if (isFooter) {
+          event.preventDefault();
+          if (!editor) return true;
+          const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          const pos = coordinates ? coordinates.pos : view.state.doc.content.size;
+          editor
+            .chain()
+            .focus()
+            .insertContentAt(pos, {
+              type: "documentFooter",
+              attrs: { copyToWhole: false },
+              content: [{ type: "paragraph" }],
+            })
+            .setTextSelection(pos + 1)
+            .run();
+          flushChange(editor);
+          syncGlobalFooterState(editor);
           return true;
         }
 
@@ -3034,6 +3393,31 @@ export default function TemplateDocEditor({
       },
     },
   });
+  editorRef.current = editor;
+
+  const handlePageRepeatToggle = useCallback(
+    (pageIndex: number, canRepeat: boolean) => {
+      if (!editor) return;
+      const pageCount = Math.max(
+        1,
+        editor.view.dom.querySelectorAll(
+          "[data-rm-pagination] > .rm-page-break",
+        ).length,
+      );
+      const nextFlags = Array.from({ length: pageCount }, (_, index) =>
+        index === pageIndex
+          ? canRepeat
+          : pageRepeatFlags[index] !== false,
+      );
+      const html = serializeEditorPages(
+        editor,
+        documentConfiguration,
+        nextFlags,
+      );
+      onChangeRef.current?.(html, Array.from(uploadedFilesRef.current.values()));
+    },
+    [editor, documentConfiguration, pageRepeatFlags],
+  );
 
   // Sync external value changes (e.g. initial load), avoiding cursor resets while typing
   const lastLoadedValueRef = useRef(value);
@@ -3059,6 +3443,19 @@ export default function TemplateDocEditor({
   useEffect(() => {
     if (editor) editor.setEditable(!readOnly);
   }, [editor, readOnly]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dom.style.removeProperty("min-height");
+    editor
+      .chain()
+      .updatePageWidth(documentConfiguration.pageWidth)
+      .updatePageHeight(documentConfiguration.pageHeight)
+      .run();
+    editor.view.dom.style.backgroundColor = documentConfiguration.backgroundColor;
+    const pageWrapper = editor.view.dom.closest<HTMLElement>(".template-doc-editor");
+    if (pageWrapper) pageWrapper.style.width = `${documentConfiguration.pageWidth}px`;
+  }, [editor, documentConfiguration]);
 
   // Sync hasGlobalHeader on initial mount and after external content loads
   useEffect(() => {
@@ -3209,11 +3606,15 @@ export default function TemplateDocEditor({
   const handleOpenPinsModal = useCallback(() => setPinsModalOpen(true), []);
   const handleOpenHeaderModal = useCallback(() => setHeaderModalOpen(true), []);
   const handleOpenFooterModal = useCallback(() => setFooterModalOpen(true), []);
+  const handleOpenDocumentConfiguration = useCallback(
+    () => setDocumentConfigurationModalOpen(true),
+    [],
+  );
   const handleVariablesLoaded = useCallback((vars: VariableItem[]) => setTemplateVariables(vars), []);
 
   return (
     <div className="flex flex-col w-full h-full min-h-0">
-      <TemplateDocStyles />
+      <TemplateDocStyles documentConfiguration={documentConfiguration} />
 
       {/* === WORD-LIKE RIBBON TOOLBAR === */}
       {!readOnly && editor && (
@@ -3227,6 +3628,7 @@ export default function TemplateDocEditor({
           hasGlobalHeader={hasGlobalHeader}
           onOpenFooterModal={handleOpenFooterModal}
           hasGlobalFooter={hasGlobalFooter}
+          onOpenDocumentConfiguration={handleOpenDocumentConfiguration}
         />
       )}
 
@@ -3239,6 +3641,7 @@ export default function TemplateDocEditor({
             onToggleCollapse={handleToggleVariablesSidebar}
             onOpenPinsListModal={handleOpenPinsModal}
             onOpenHeaderModal={handleOpenHeaderModal}
+            onOpenFooterModal={handleOpenFooterModal}
             buttonDropRequest={buttonDropRequest}
             rulesDropRequest={rulesDropRequest}
             moduleName={moduleName}
@@ -3251,8 +3654,19 @@ export default function TemplateDocEditor({
         {/* === DOCUMENT CANVAS === */}
         <div className="flex-1 overflow-y-auto bg-slate-200 dark:bg-slate-950 min-h-0">
           <div className="flex justify-center px-8 py-10">
-            <div className="template-doc-editor relative w-[794px]">
+            <div
+              className="template-doc-editor relative"
+              style={{ width: `${documentConfiguration.pageWidth}px` }}
+            >
               <TableFloatingActions editor={editor} />
+              {editor && !readOnly && (
+                <PageRepeatControls
+                  editor={editor}
+                  pageRepeatFlags={pageRepeatFlags}
+                  pageHeight={documentConfiguration.pageHeight}
+                  onToggle={handlePageRepeatToggle}
+                />
+              )}
               <EditorContent editor={editor} />
             </div>
           </div>
@@ -3350,6 +3764,19 @@ export default function TemplateDocEditor({
           }
           flushChange(editor);
           syncGlobalFooterState(editor);
+        }}
+      />
+      <DocumentConfigurationModal
+        key={
+          documentConfigurationModalOpen
+            ? `${documentConfiguration.preset}:${documentConfiguration.pageWidth}:${documentConfiguration.pageHeight}:${documentConfiguration.backgroundColor}`
+            : "closed"
+        }
+        open={documentConfigurationModalOpen}
+        value={documentConfiguration}
+        onClose={() => setDocumentConfigurationModalOpen(false)}
+        onApply={(configuration) => {
+          onDocumentConfigurationChange?.(configuration);
         }}
       />
     </div>

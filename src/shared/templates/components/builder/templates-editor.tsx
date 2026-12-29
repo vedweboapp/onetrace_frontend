@@ -15,6 +15,15 @@ import {
   hydrateTablesFromKeys,
 } from "../../api/template-variables.api";
 import TemplateDocEditor, { preserveSpacesInHtml } from "./editor";
+import {
+  readTemplatePageRepeatFlags,
+  readDocumentConfiguration,
+  stripDocumentConfiguration,
+  stripTemplatePageContentWrapper,
+  toPageConfigurationPayload,
+  serializeTemplateHtml,
+} from "./document-configuration";
+import type { DocumentConfiguration } from "./document-configuration";
 import { AppButton } from "@/shared/ui";
 
 interface TemplatesEditorProps {
@@ -194,28 +203,56 @@ export default function TemplatesEditor({
     moduleName ||
     "quotations"
   ).trim();
+  const rawTemplateContent = template?.content ?? "";
   const [name, setName] = useState(template?.name || template?.template_name || "Untitled Template");
+  const [documentConfiguration, setDocumentConfiguration] = useState<DocumentConfiguration>(
+    () => readDocumentConfiguration(template?.page_config, template?.content ?? ""),
+  );
 
-  // Hydrate the initial content: replace bare filenames with full attachment URLs and table signatures with preview divs
-  const hydratedInitialContent = useMemo(
+  // Hydrate content without discarding saved page wrappers or repeat flags.
+  const hydratedTemplateHtml = useMemo(
     () =>
       hydrateContentWithAttachments(
-        template?.content ?? "",
+        stripDocumentConfiguration(template?.content ?? ""),
         template?.attachments,
         template?.keys || template?.Keys,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [template?.id, template?.content, template?.attachments, template?.keys, template?.Keys],
   );
+  const hydratedInitialContent = useMemo(
+    () => stripTemplatePageContentWrapper(hydratedTemplateHtml),
+    [hydratedTemplateHtml],
+  );
 
-  const contentRef = useRef(hydratedInitialContent);
+  const contentRef = useRef(hydratedTemplateHtml);
   const filesRef = useRef<File[]>([]);
   const dirtyRef = useRef(false);
+  const [pageRepeatOverride, setPageRepeatOverride] = useState<{
+    base: string;
+    flags: boolean[];
+  } | null>(null);
+  const pageRepeatFlags =
+    pageRepeatOverride?.base === rawTemplateContent
+      ? pageRepeatOverride.flags
+      : readTemplatePageRepeatFlags(rawTemplateContent) ?? [];
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [viewMode, setViewMode] = useState<"compose" | "html">("compose");
-  const [htmlDraft, setHtmlDraft] = useState(hydratedInitialContent);
-  const htmlSnapshotRef = useRef(hydratedInitialContent);
+  const [composeOverride, setComposeOverride] = useState<{
+    base: string;
+    content: string;
+  } | null>(null);
+  const composeContent =
+    composeOverride?.base === hydratedInitialContent
+      ? composeOverride.content
+      : hydratedInitialContent;
+  const [htmlDraft, setHtmlDraft] = useState(() =>
+    serializeTemplateHtml(hydratedTemplateHtml, documentConfiguration),
+  );
+  const htmlSnapshotRef = useRef(
+    serializeTemplateHtml(hydratedTemplateHtml, documentConfiguration),
+  );
   const [editingName, setEditingName] = useState(false);
 
   // Track which attachments were ACTUALLY present in the initial content when opened
@@ -240,21 +277,43 @@ export default function TemplatesEditor({
 
   useEffect(() => {
     // Re-hydrate when the template is (re-)loaded after a save
-    const hydrated = hydrateContentWithAttachments(
-      template?.content ?? "",
-      template?.attachments,
-      template?.keys || template?.Keys,
+    const serialized = serializeTemplateHtml(
+      hydratedTemplateHtml,
+      documentConfiguration,
     );
-    contentRef.current = hydrated;
+    contentRef.current = hydratedTemplateHtml;
+    setHtmlDraft(formatHtml(serialized));
+    htmlSnapshotRef.current = formatHtml(serialized);
 
     const tName = template?.name || template?.template_name;
     if (tName) setName(tName);
-  }, [template?.content, template?.name, template?.template_name, template?.attachments, template?.keys, template?.Keys]);
+  }, [hydratedTemplateHtml, template?.name, template?.template_name]);
 
   const withLabelKeysRef = useRef<Set<string>>(new Set());
 
+  const syncPageRepeatFlags = useCallback(
+    (html: string) => {
+      const nextFlags = readTemplatePageRepeatFlags(html) ?? [];
+      setPageRepeatOverride((current) => {
+        const currentFlags =
+          current?.base === rawTemplateContent
+            ? current.flags
+            : readTemplatePageRepeatFlags(rawTemplateContent) ?? [];
+        if (
+          currentFlags.length === nextFlags.length &&
+          currentFlags.every((flag, index) => flag === nextFlags[index])
+        ) {
+          return current;
+        }
+        return { base: rawTemplateContent, flags: nextFlags };
+      });
+    },
+    [rawTemplateContent],
+  );
+
   const handleContentChange = useCallback((html: string, newFiles?: File[]) => {
     contentRef.current = html;
+    syncPageRepeatFlags(html);
     if (newFiles && newFiles.length > 0) {
       filesRef.current = newFiles;
     }
@@ -262,10 +321,23 @@ export default function TemplatesEditor({
       dirtyRef.current = true;
       setDirty(true);
     }
-  }, []);
+  }, [syncPageRepeatFlags]);
+
+  const handleDocumentConfigurationChange = useCallback(
+    (configuration: DocumentConfiguration) => {
+      setDocumentConfiguration(configuration);
+      dirtyRef.current = true;
+      setDirty(true);
+    },
+    [],
+  );
 
   /** Builds the shared save payload (FormData + raw object). */
   const buildPayload = () => {
+    const content = serializeTemplateHtml(
+      contentRef.current,
+      documentConfiguration,
+    );
     const formRuleMatch = contentRef.current.match(
       /\bdata-rule-id=["'](\d+)["']/i,
     );
@@ -293,7 +365,8 @@ export default function TemplatesEditor({
 
     const templateData: any = {
       name: name.trim(),
-      content: contentRef.current,
+      content,
+      page_config: toPageConfigurationPayload(documentConfiguration),
       moduleName: resolvedModuleName,
       files: filesRef.current,
       is_global_header: isGlobalHeader,
@@ -312,7 +385,7 @@ export default function TemplatesEditor({
     payload.delete("keys");
     const rawObject = {
       ...buildTemplateSaveObject(templateData),
-      content: contentRef.current,
+      content,
     };
 
     // Only detect removed attachments if they were genuinely in the initial content and removed by the user
@@ -325,15 +398,15 @@ export default function TemplatesEditor({
       payload.append("delete_attachment_ids", JSON.stringify(deletedAttachmentIds));
     }
 
-    return { payload, rawObject };
+    return { payload, rawObject, content };
   };
 
   const handleSave = async () => {
     if (!name.trim()) return;
     setSaving(true);
     try {
-      const { payload, rawObject } = buildPayload();
-      await onSave?.(name.trim(), contentRef.current, payload, rawObject);
+      const { payload, rawObject, content } = buildPayload();
+      await onSave?.(name.trim(), content, payload, rawObject);
       dirtyRef.current = false;
       setDirty(false);
     } catch {
@@ -394,8 +467,13 @@ export default function TemplatesEditor({
               if (viewMode === "html") {
                 if (htmlDraft !== htmlSnapshotRef.current) {
                   contentRef.current = htmlDraft.replace(/>\s+</g, "><");
+                  syncPageRepeatFlags(contentRef.current);
                   setDirty(true);
                 }
+                setComposeOverride({
+                  base: hydratedInitialContent,
+                  content: stripTemplatePageContentWrapper(contentRef.current),
+                });
                 setViewMode("compose");
               }
             }}
@@ -411,7 +489,9 @@ export default function TemplatesEditor({
             type="button"
             onClick={() => {
               if (viewMode === "compose") {
-                const formatted = formatHtml(contentRef.current);
+                const formatted = formatHtml(
+                  serializeTemplateHtml(contentRef.current, documentConfiguration),
+                );
                 htmlSnapshotRef.current = formatted;
                 setHtmlDraft(formatted);
                 setViewMode("html");
@@ -452,11 +532,14 @@ export default function TemplatesEditor({
           />
         ) : (
           <TemplateDocEditor
-            value={contentRef.current || hydratedInitialContent}
+            value={composeContent}
             onChange={handleContentChange}
             autoFocus={isNew}
             moduleName={resolvedModuleName}
             formId={effectiveFormId}
+            documentConfiguration={documentConfiguration}
+            pageRepeatFlags={pageRepeatFlags}
+            onDocumentConfigurationChange={handleDocumentConfigurationChange}
             onSectionWithLabelChange={(keys) => {
               withLabelKeysRef.current = keys;
             }}
