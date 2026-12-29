@@ -205,7 +205,7 @@ export function CheckmarkSelect({
   onTriggerBlur,
   className,
   menuMinWidth,
-  portalZIndex = 200,
+  portalZIndex = 10000000,
   listLabel = "Options",
   disabled,
   invalid,
